@@ -13,6 +13,8 @@
 - Extract, normalize and chunk documents.
 - Preserve source metadata and references.
 
+Phase 1.2 local extraction and Phase 1.3 local chunking are complete and approved following independent review: 1,600-character chunks, 200-character target overlap, conservative structural boundaries, exact source spans, deterministic IDs and separate atomic output snapshots. No embeddings or retrieval are included. Phase 2 requires separate approval before work starts.
+
 ## Phase 2 — Embeddings and retrieval
 
 - Select and test a local embedding model.

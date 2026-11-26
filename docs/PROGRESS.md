@@ -2,7 +2,7 @@
 
 ## Current status
 
-Phase 1.2 is complete and approved following successful independent re-review. Both medium findings are closed. Phase 1.3 has not started and awaits approval. The approved three-PDF corpus remains extracted; chunking, embeddings and LLM integration have not started. Public redistribution remains unapproved.
+Phase 1.3 is complete and approved following successful independent re-review. Both medium findings are closed, and the implementation learning session is complete. All three approved extraction snapshots have been processed as local chunks. Phase 2 has not started; embeddings, retrieval and LLM integration remain unimplemented. Public redistribution remains unapproved.
 
 ## Completed
 
@@ -15,12 +15,13 @@ Phase 1.2 is complete and approved following successful independent re-review. B
 - Phase 0 frontend and backend foundation, environment examples, Git exclusions and basic automated tests.
 - Phase 1 local data directories, reviewed source metadata and default exclusion of document content from Git.
 - Phase 1.2 bounded local PDF extraction, normalized page records, atomic snapshots and automated tests; independently re-reviewed and approved.
+- Phase 1.3 hybrid chunking, exact page/text spans, control IDs, deterministic records and separate atomic snapshots; independently re-reviewed and approved, with the learning session complete.
 
 ## Current milestone
 
 Phase 1 — Document ingestion.
 
-Status: Phase 1.2 complete and approved. Phase 1 remains in progress; Phase 1.3 is pending approval.
+Status: Phase 1.3 complete and approved. Phase 2 requires separate approval and has not started.
 
 ## Phase 0 results — 2026-11-26
 
@@ -165,6 +166,115 @@ No blocker to the completed local PDF extraction task. Public redistribution rem
 - Existing nonblocking limitations remain documented: TestClient deprecation, Agentic font/quality warnings, sampled-memory overshoot, incomplete OS isolation, local filesystem races, retention growth and future pointer/termination cleanup tests. Licensing and attribution questions remain open for public content use.
 - Prepared the Conventional Commit `feat(ingestion): implement secure local PDF extraction`. Reviewed the diff and staged content for secrets, personal paths, original documents and derived content; only code, tests, dependency pins, project documentation and reviewed source metadata are included. Raw/processed content and local environment files remain excluded.
 - No GitHub push or Phase 1.3 work is authorized by this milestone. Next task: wait for instructions.
+
+## Phase 1.3 implementation — 2026-11-26
+
+Status: implemented and locally verified; awaiting independent review and human approval. No commit or push.
+
+### Changes and technical decisions
+
+- Added `backend/app/ingestion/chunking.py`, shared Pydantic chunk/span/configuration models in `models.py`, and synthetic tests in `backend/tests/test_chunking.py`. No dependencies installed or changed. Existing extraction code is unchanged; its path, manifest and publication helpers are reused.
+- Implemented `python -m app.ingestion.chunking` with optional repeatable `--source`. It reads only approved local extraction snapshots, with no original PDF access or external calls. Metadata/source identity, extraction completion, page/file counts, strict page records, normalization, warnings, empty-page summaries and the page-file hash are checked before chunking. Failures use sanitized `invalid_extraction_snapshot` errors.
+- Used conservative risk/chapter/subsection and control boundaries, packing whole adjacent controls when they fit. Oversized units prefer paragraph, line, sentence and word boundaries before character fallback. Heading/control context counts toward the 1,600-character maximum. Up to 200 target overlap applies within split units, not across different sections or intact control groups; smaller body budgets reduce overlap to ensure progress.
+- Preserved numeric AISVS controls, Appendix C `AC.*` requirements and `AD.*` inventory headings. Recognized wrapped risk titles, appendix boundaries, reference headings and TOC distinctions. Reference/mapping sections reset control association. Unknown content, front matter, appendices and sponsor text remain rather than being silently removed. No general table-layout parser or automatic word repair was introduced.
+- Added zero-based half-open spans into normalized `PageRecord.text`, with matching chunk-body offsets. Page numbers remain 1-based; PDF labels are preserved without guessing printed numbers. Heading context has independent page spans and is distinguished from body citations. Page-join newlines and repeated context do not invent source-character offsets.
+- Added pre-publication body/heading reconstruction and union-coverage checks. Every normalized source character is covered by body spans or explicitly excluded with page, offsets and a narrow boilerplate rule. Repeated overlap is counted separately. This measures retention, not extraction fidelity or retrieval quality.
+- Deterministic IDs hash canonical JSON content/provenance, source metadata, extraction-content hash and versioned configuration. JSON-mode serialization normalizes page-map keys before hashing, including multi-digit page numbers; IDs can be recomputed directly from stored JSON. Random run IDs, times and local machine paths are excluded.
+- Published `chunks.jsonl` and `chunking.json` under separate ignored `chunking/runs/<run-id>/` directories. The existing atomic pointer replacement is the commit point; pre-commit failure preserves the old pair, while a final sync failure returns committed publication with uncertain durability. Readers resolve `chunking/current.json` once. Extraction pointers/files are unchanged. Old and orphaned runs remain retained.
+- Documented CLI commands, provenance conventions, resource bounds and limitations in README, system design, security/evaluation and the implementation plan.
+
+### Initial local corpus results (superseded by review-fix results below)
+
+Sizes include repeated heading/control context. P95 uses nearest rank; all sizes count Python Unicode characters, not tokens.
+
+| Source | Chunks | Min | Median | P95 | Max | Cross-page chunks |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LLM Top 10 2025 | 87 | 333 | 1,430 | 1,597 | 1,600 | 32 |
+| AISVS 1.01 | 199 | 223 | 1,102 | 1,590 | 1,599 | 52 |
+| Agentic Top 10 2026 | 101 | 164 | 1,268 | 1,591 | 1,598 | 60 |
+
+| Source | ≤400 chars | 401–800 | 801–1,200 | 1,201–1,600 | Input chars | Covered chars | Explicit exclusions | Uncovered |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| LLM | 3 | 15 | 18 | 51 | 95,581 | 93,290 | 2,291 | 0 |
+| AISVS | 31 | 40 | 36 | 92 | 183,834 | 178,288 | 5,546 | 0 |
+| Agentic | 9 | 19 | 20 | 53 | 100,054 | 98,743 | 1,311 | 0 |
+
+- Total: 387 chunks; all 379,469 normalized characters accounted for, with 370,321 covered and 9,148 explicitly excluded. Overlapping source characters beyond union coverage: 7,641 LLM, 11,151 AISVS and 8,205 Agentic. Repeated context and synthetic separators are outside these source-character counts.
+- All 10 main risk IDs were recognized in each Top 10. AISVS has 283 recognized row controls: 214 numeric and 69 `AC.*`; no unique row IDs matching these grammars were left unassigned. `AD.*` inventory headings remain contextual headings, not invented requirement IDs. None of the three runs required character fallback splitting.
+- All three sources published with confirmed durability. No chunking failures occurred. Quality review remains required because structural rules are heuristic and source extraction warnings/imperfections remain.
+
+### Representative quality checks
+
+- LLM chunk `5b48df4c53cd…`: 1,577 characters, `LLM01` / indirect-injection context. Its body crosses PDF page 7 `[1954:2164]` to page 8 `[56:1366]`, retaining the continuing explanation with one synthetic newline between page spans.
+- AISVS chunk `363309018561…`: 1,073 characters, PDF page 15 `[0:936]`. Contains controls `1.3.1`–`1.3.5` with training-data subsection context, requirement text and extracted levels retained.
+- AISVS chunk `4e0af1c0c650…`: 1,061 characters, PDF pages 16–17. Keeps the `C2.2` introduction with controls `2.2.1`–`2.2.4`. The introduction is on page 16 and the requirements on page 17; this is not a claim that a requirement sentence crosses pages.
+- AISVS chunk `03e84c769bd0…`: 1,539 characters, PDF page 68, with Appendix C / `AC.1` context and requirements `AC.1.1`–`AC.1.4`. Appendix mappings/references remain separate from individual control attribution.
+- Agentic chunk `7004fb139f7b…`: 1,160 characters, `ASI01` / prevention-and-mitigation context. Continues PDF page 11 `[2480:3065]` through retained page-12 ranges `[8:9]` and `[25:535]`; header exclusions create separate exact spans. Monitoring/goal-drift guidance continues across the page break.
+- Additional evenly spaced samples checked front matter, main-body context, appendices, references and final sponsor/supporter content. These are representative checks, not exhaustive semantic evaluation. Sample bodies are kept local rather than copied into public documentation.
+
+### Verification
+
+- Final backend suite: **119 passed**, including **45 chunking tests** and all 74 existing tests. Existing Starlette/httpx TestClient deprecation warning remains. The sandbox blocks `/bin/ps` process monitoring, so the complete suite was run outside that restriction; no tests were skipped.
+- `pip check`: no broken requirements. No dependency installation or lockfile changes.
+- All three final corpus outputs passed independent stored-JSON ID recomputation, chunk-file hashing, size, provenance and coverage checks. Repeating the final algorithm produced byte-identical `chunks.jsonl` and `chunking.json` for every source despite new random publication run IDs.
+- All 15 pre-existing extraction files/pointers retained their hashes and modification times. Original PDFs were not accessed or modified by chunking.
+- Outputs remain excluded by the existing Git rules. Only application code, synthetic tests and project documentation are changed; nothing was staged, committed or pushed.
+
+### Warnings, limitations and next task
+
+- Agentic retains 6 object-reference repair warnings and 55 missing-font-support warnings. PDF page 56 remains image-only with no extracted text; no OCR is added. LLM and AISVS have no extraction warnings or empty pages.
+- LLM sponsor/supporter content on PDF pages 44–45 contains visibly garbled extracted text. It is retained and disclosed; character coverage cannot repair or validate original PDF fidelity. Some running titles remain where they do not match narrow edge rules.
+- Heading/control recognition is edition-specific and heuristic. Tables remain flattened; arbitrary cross-references and complex table relationships are not reconstructed. Front matter and sponsor content may add future retrieval noise. Small chunks are possible at meaningful boundaries; overlap is a target, not a guaranteed exact amount.
+- No exact token counting or embedding compatibility claim is made. Phase 2 must choose a tokenizer/model, verify complete embedding inputs and rechunk if necessary without silent truncation. No retrieval-quality or later security-advisor acceptance targets were evaluated.
+- Chunking caps input/output, structural lines and chunk counts but runs in the CLI process without the PDF worker's OS CPU/RSS/time isolation. The existing local filesystem-race, crash-outcome inspection, retained/orphaned-run disk-growth and incomplete OS-isolation limitations remain. Input hashes are not authenticity guarantees against a malicious local writer.
+- All documents/chunks remain untrusted and local; unresolved licensing questions and public redistribution restrictions are unchanged. No embeddings, retrieval, LLM integration or additional features were implemented.
+- Next task: independent Phase 1.3 code review and human approval. Do not commit, push or proceed to the next phase without further instructions.
+
+## Phase 1.3 review fixes — 2026-11-26
+
+Status: both medium findings fixed in code and regression-tested; independent re-review and human approval pending. Findings are not marked independently closed. No commit or push.
+
+### Scope and changes
+
+- Recognized the observed `Sample Attack Scenarios` heading. The LLM03 transition on PDF page 17 now starts a distinct scenario unit, carries scenario context across pages 18–19 and stops at `Reference Links`. Mitigation chunks no longer contain the scenario heading or inherit scenario content. Added a synthetic regression matching the actual LLM03 headings and page-15–19 layout, including oversized mitigation/scenario text, cross-page continuation, reference reset, size and coverage checks. No original source paragraphs were added to tests.
+- Moved the existing secure `read_bounded()` logic from `chunking.py` into the already shared `pdf.py` utilities. It uses `O_RDONLY | O_NOFOLLOW | O_NONBLOCK`, checks descriptor type and size before reading, enforces the byte cap even if the file grows, and closes descriptors on all paths. Chunking reuses this helper for metadata/pages; `current_output()` now uses it for the 1,024-byte pointer cap.
+- Malformed pointer JSON/root types/run IDs and missing/non-regular pointers produce sanitized `invalid_output_pointer`; chunking preserves its sanitized `invalid_extraction_snapshot` boundary. Added malformed/oversized/invalid-encoding cases, directories and symlinks, an exactly-at-cap valid pointer and a symlink swapped after path checking. A child-process FIFO CLI regression has a 5-second test timeout and verifies prompt failure without traceback or publication, so a blocking-read regression cannot hang the suite.
+- No changes to publication commit points, PDF parsing, chunk budgets, overlap policy, provenance, licensing approval, architecture or dependencies. Updated current README statistics and reader/security documentation for these fixes. Earlier Phase 1.3 statistics remain above as historical pre-fix results.
+
+### Regenerated corpus
+
+All three sources published successfully with confirmed durability. Sizes include heading/control context; P95 uses nearest rank.
+
+| Source | Chunks | Min | Median | P95 | Max | Cross-page chunks |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LLM Top 10 2025 | 88 | 333 | 1,426 | 1,597 | 1,600 | 32 |
+| AISVS 1.01 | 199 | 223 | 1,102 | 1,590 | 1,599 | 52 |
+| Agentic Top 10 2026 | 101 | 164 | 1,268 | 1,591 | 1,598 | 60 |
+
+| Source | ≤400 chars | 401–800 | 801–1,200 | 1,201–1,600 | Covered chars | Explicit exclusions | Uncovered | Overlap chars |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| LLM | 3 | 17 | 17 | 51 | 93,290 | 2,291 | 0 | 7,639 |
+| AISVS | 31 | 40 | 36 | 92 | 178,288 | 5,546 | 0 | 11,151 |
+| Agentic | 9 | 19 | 20 | 53 | 98,743 | 1,311 | 0 | 8,205 |
+
+- Total: 388 chunks. All 379,469 normalized source characters remain accounted for: 370,321 covered and 9,148 explicitly excluded, with zero unaccounted-for characters. Recognition remains 10 main risks per Top 10 and 283 AISVS row controls; no matching unique row IDs are unassigned. No character fallback splitting occurred.
+- Corrected LLM03 scenario chunks: `7d48a1b3b7cf…` (pages 17–18, 1,553 chars), `a2e9d3a856c0…` (page 18, 1,532), `4d8820c1a55d…` (pages 18–19, 1,560) and `ede0312369ca…` (page 19, 632). All retain `LLM03` and `Sample Attack Scenarios` context, without mitigation context. The heading creates one additional LLM chunk; AISVS and Agentic counts/distributions are unchanged.
+
+### Verification and remaining limitations
+
+- Full backend suite: **140 passed**, including **47 chunking tests**, with the existing Starlette/httpx TestClient deprecation warning. All tests ran, including the FIFO and real worker-resource checks. The initial sandbox run could not access macOS process monitoring; the complete suite passed outside that restriction.
+- Independently recomputed every stored chunk ID and chunk-file hash, reconstructed all body/heading spans, recalculated size distributions and character coverage, and checked the actual LLM03 scenario/mitigation boundary. Two in-memory regenerations for each source matched stored `chunks.jsonl` byte-for-byte and reproduced report statistics.
+- All 15 existing extraction files/pointers retained their hashes and modification times. Original PDFs were not read or modified. Chunk snapshots remain ignored by Git, and no dependencies were installed or changed.
+- Existing nonblocking limitations remain: heuristic/edition-specific structure, flattened tables, retained front matter and garbled LLM sponsor text, Agentic font/repair warnings and image-only page 56, token/model decisions deferred, local CLI isolation limits, parent-directory races and retained/orphaned-run growth. Fixes do not authorize public redistribution or claim retrieval/security-advisor acceptance targets.
+- Next task: independent re-review of these two fixes. Do not commit, push or proceed without further instructions.
+
+## Phase 1.3 final approval — 2026-11-26
+
+- Independent re-review closed both medium findings: actual LLM03 scenarios on PDF pages 17–19 retain their own context, and bounded/nonblocking/no-follow pointer reads reject malformed and non-regular files. Independent FIFO probes succeeded with and without an open writer. Regression coverage was judged adequate; no new approval blockers or unnecessary complexity were identified.
+- Re-review confirmed all 140 backend tests pass, with the existing TestClient deprecation warning. The 88 LLM, 199 AISVS and 101 Agentic chunks have verified statistics, exact provenance, complete character accounting, deterministic IDs and byte-reproducible output. Existing documented limitations remain nonblocking for the agreed local-development scope.
+- Human approval received for Phase 1.3. The learning session covering execution flow, structural boundaries, splitting, source spans, IDs, coverage, security fixes and tests is complete.
+- Approved milestone commit: `feat(ingestion): implement section-aware document chunking`. Reviewed the tracked diff and new files, including synthetic tests, for source documents, generated content, credentials and personal filesystem paths. Document/chunk content and local environments remain excluded from Git; only application code, tests and project documentation are included.
+- Phase 2 has not started. Public redistribution remains unapproved. No push is authorized; wait for further instructions after committing this milestone.
 
 ## Progress tracking
 

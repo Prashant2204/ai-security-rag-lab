@@ -2,7 +2,7 @@
 
 An early-stage project to build a RAG-based security and implementation advisor for developers and AI engineers working on LLM applications, RAG systems, agents and MCP integrations, initially focused on Germany and the EU.
 
-The advisor is planned functionality. The current application provides a landing page, a backend health endpoint and a local PDF extraction CLI.
+The advisor is planned functionality. The current application provides a landing page, a backend health endpoint, a local PDF extraction CLI and local document chunking.
 
 ## Project goals
 
@@ -14,7 +14,7 @@ The advisor is planned functionality. The current application provides a landing
 
 ## Project status
 
-Phase 1.2 — Local PDF extraction complete and approved following independent re-review. The three approved PDF editions have been extracted locally. Phase 1.3 awaits approval; chunking, embeddings, RAG and advisor functionality are not implemented. Public redistribution of source documents or extracted content remains unapproved.
+Phase 1.3 document chunking is complete and approved following independent re-review. All three approved PDF editions have been extracted and chunked locally. Phase 2 has not started; embeddings, retrieval, RAG and advisor functionality are not implemented. Public redistribution of source documents or derived content remains unapproved.
 
 Source code is available in the public [GitHub repository](https://github.com/Prashant2204/ai-security-rag-lab). Development and testing are local-first, with a €0 initial infrastructure budget. A public web application is planned for a later milestone; no hosted service is available yet.
 
@@ -25,9 +25,9 @@ Source code is available in the public [GitHub repository](https://github.com/Pr
 | English React landing page | Question answering over approved sources with verifiable citations |
 | FastAPI `GET /health` process-health endpoint | Contextual recommendations, implementation guidance, checklists and suggested tests |
 | Local environment configuration and dependency pins | Session-based follow-ups without persistent chat history |
-| Basic Vitest and pytest tests | Ingestion, local embeddings, retrieval and PostgreSQL/pgvector persistence |
+| Basic Vitest and pytest tests | Local embeddings, retrieval and PostgreSQL/pgvector persistence |
 | Local setup and build commands | Groq integration, request validation and sensitive-data transmission controls |
-| Bounded local PDF extraction, page references and original/normalized text | Chunking, embeddings and retrieval |
+| Bounded PDF extraction and local chunks with headings, control IDs and page/text spans | Embeddings and retrieval |
 
 No security-advisor capabilities have been implemented or evaluated. Evaluation percentages in the project documents are targets, not achieved results or security guarantees. GraphRAG, autonomous agents, multi-tenancy, automated security scanning and compliance certification are outside the initial MVP.
 
@@ -53,7 +53,7 @@ A modular monolith backend with a separate frontend; modules are introduced incr
 
 ## Roadmap
 
-Phase 0 and Phase 1.2 local extraction are complete and approved. Phase 1.3 and subsequent phases require approval before work starts.
+Phase 0, Phase 1.2 local extraction and Phase 1.3 chunking are complete and approved. Phase 2 and subsequent phases require approval before work starts.
 
 1. Document ingestion and source licensing verification.
 2. Local embeddings and in-memory retrieval.
@@ -146,6 +146,40 @@ Local results on 2026-11-26: 45 LLM pages and 80 AISVS pages with no empty pages
 Phase 1.2 verification: 41 backend tests passed, including live CPU/file-size/time/memory controls and atomic-publication failures; 2 frontend tests, TypeScript checking, the frontend production build and `pip check` also passed. The backend's existing Starlette TestClient deprecation warning remains. The final corpus run had zero failed documents and 182 page records, of which 181 contain text. Original PDF hashes and modification times were unchanged.
 
 Following independent review, both medium findings were fixed: publication now distinguishes failures before the commit point from uncertainty after it, and malformed manifest structures receive sanitized errors. Independent re-review closed both findings and human approval marked Phase 1.2 complete for local development. The backend suite has 74 passing tests, including regression coverage of both conditions and CLI exit codes. Existing extraction snapshots were checked without regeneration or replacement. Architecture and dependencies are unchanged by the review fixes.
+
+## Running local document chunking
+
+After extraction, activate the existing backend environment and run from `backend/`:
+
+```sh
+python -m app.ingestion.chunking
+# Process just one approved source:
+python -m app.ingestion.chunking --source owasp-aisvs
+```
+
+No additional dependencies, original PDF access, downloads or external service calls are needed. The chunker validates the manifest-approved source metadata, extraction completeness, page ordering, normalization, warnings, empty-page summary and `pages.jsonl` hash. It resolves the extraction pointer once. Pointer reads are limited to 1,024 bytes and use nonblocking, no-follow regular-file validation; malformed/non-regular pointers become sanitized snapshot errors. This detects inconsistent snapshots; it does not authenticate against malicious replacement of both extraction files by a local writer.
+
+Chunks prefer risk/section and AISVS control boundaries, then paragraph, line, sentence and word boundaries. Whole adjacent controls may share a chunk within a subsection; oversized controls are split with their identifiers repeated in context. Numeric AISVS controls and Appendix C `AC.*` controls are recognized; `AD.*` inventory headings are preserved. Reference sections do not inherit the preceding control's ID. Unknown structure remains text rather than being discarded.
+
+The maximum is **1,600 Python Unicode characters including heading/control context**, with **200 characters target overlap** within oversized units. Overlap may be smaller at boundaries and is reduced when context leaves a small body budget. Separate sections and intact control groups do not require overlap. These are character limits, not token limits: the embedding model/tokenizer remains undecided, and exact input sizes must be checked before Phase 2 embedding without silent truncation.
+
+```text
+data/processed/<source-id>/<version>/chunking/
+├── current.json
+└── runs/<run-id>/
+    ├── chunking.json
+    └── chunks.jsonl
+```
+
+Resolve this separate `current.json` once, then read both chunk files from that immutable run. Publication uses the same file synchronization, pointer commit point and durability-uncertainty semantics as extraction, including exit codes 0/1/2. Extraction files and their pointer are not changed. Old runs remain available and accumulate disk usage.
+
+Each chunk stores source/license metadata, extraction hash, algorithm/configuration, risk/control IDs, heading context, body text, assembled text, PDF pages, labels and warnings. `source_spans` use **zero-based, half-open character offsets into `PageRecord.text`**, plus offsets into the chunk's `body`. They do not index `original_text`, PDF bytes or JavaScript UTF-16 code units. Heading context has its own source spans, separate from body page references. Synthetic page separators and repeated context have no fabricated body-page offsets.
+
+Chunk IDs hash canonical content, provenance, source metadata and configuration, excluding timestamps, random run IDs and machine paths. `chunking.json` records the chunk-file hash, size distribution, exact union coverage, overlap, excluded ranges/reasons, recognized identifiers and source warnings. Narrow source-specific edge rules remove running titles, publisher URLs and page footers only from the chunking view. Every source character must be covered or explicitly excluded; provenance/coverage mismatches stop publication. Front matter, tables, appendices and sponsor text remain present.
+
+Local Phase 1.3 results after review fixes: 88 LLM, 199 AISVS and 101 Agentic chunks, all within the character cap. The observed LLM03 "Sample Attack Scenarios" heading now separates attack examples from mitigation guidance. All 379,469 normalized source characters were accounted for: 370,321 covered and 9,148 explicitly excluded as boilerplate; none unaccounted for. The run recognized all 10 risks in each Top 10 and 283 AISVS row controls (214 numeric and 69 `AC.*`). Character fallback splitting was not needed for this corpus. See `docs/PROGRESS.md` for distributions, examples, tests and limitations.
+
+Coverage is not a text-fidelity or retrieval-quality guarantee. Agentic font/repair warnings and image-only page 56 remain; some LLM sponsor text on pages 44–45 is visibly garbled in extraction and is preserved. Heading rules are heuristic, table geometry is not reconstructed and front matter may create retrieval noise. Outputs require review and remain ignored by Git. No security-advisor or retrieval acceptance targets have been demonstrated.
 
 ## Configuration and security
 

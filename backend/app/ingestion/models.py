@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 MIB = 1024 * 1024
 
@@ -94,3 +94,66 @@ class PageRecord(BaseModel):
     text: str
     status: Literal["ok", "no_text"]
     warnings: dict[str, int]
+
+
+class ChunkConfig(BaseModel):
+    """Character budgets; these are not embedding-token limits."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    algorithm: Literal["hybrid-v1"] = "hybrid-v1"
+    max_characters: int = Field(default=1600, ge=256, le=1600)
+    overlap_characters: int = Field(default=200, ge=0, le=200)
+
+
+class PageSpan(BaseModel):
+    """Half-open Python character offsets into PageRecord.text, not PDF bytes."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    pdf_page_number: int = Field(gt=0)
+    start: int = Field(ge=0)
+    end: int = Field(gt=0)
+
+    @model_validator(mode="after")
+    def nonempty_range(self):
+        if self.end <= self.start:
+            raise ValueError("Expected a nonempty source span")
+        return self
+
+
+class ChunkSpan(PageSpan):
+    body_start: int = Field(ge=0)
+    body_end: int = Field(gt=0)
+
+    @model_validator(mode="after")
+    def matching_lengths(self):
+        if self.body_end - self.body_start != self.end - self.start:
+            raise ValueError("Source and body span lengths must match")
+        return self
+
+
+class HeadingContext(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    text: str
+    source_spans: list[PageSpan]
+
+
+class ChunkRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    chunk_id: str = Field(pattern=r"^[0-9a-f]{64}$")
+    source: Source
+    extraction_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    config: ChunkConfig
+    text: str
+    body: str
+    headings: list[HeadingContext]
+    risk_id: str | None
+    control_ids: list[str]
+    source_spans: list[ChunkSpan]
+    pdf_pages: list[int]
+    page_labels: dict[int, str | None]
+    page_warnings: dict[int, dict[str, int]]
+    source_warnings: dict[str, int]

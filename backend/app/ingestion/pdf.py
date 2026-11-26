@@ -35,6 +35,23 @@ def checked_path(root: Path, relative: str) -> Path:
     return candidate
 
 
+def read_bounded(path: Path, limit: int) -> bytes:
+    """Read a bounded regular file without following a final symlink or blocking on a FIFO."""
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    try:
+        info = os.fstat(descriptor)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
+            raise ExtractionError("invalid_output_snapshot")
+        # Keep descriptor ownership here, including when fdopen or validation fails.
+        with os.fdopen(descriptor, "rb", closefd=False) as handle:
+            data = handle.read(limit + 1)
+        if len(data) > limit:
+            raise ExtractionError("invalid_output_snapshot")
+        return data
+    finally:
+        os.close(descriptor)
+
+
 def manifest_object(value: object) -> dict:
     """Check containers before calling .get() or looking up nested fields."""
     if not isinstance(value, dict):
@@ -317,15 +334,16 @@ def publish(stage: Path, version_directory: Path) -> PublicationResult:
 
 def current_output(version_directory: Path) -> Path:
     """Resolve the pointer once, then read both files from the returned directory."""
-    pointer = checked_path(version_directory, "current.json")
-    with pointer.open("rb") as handle:
-        content = handle.read(1025)
-    if len(content) > 1024:
-        raise ExtractionError("invalid_output_pointer")
-    data = json.loads(content)
-    run_id = data.get("run_id", "")
-    if not isinstance(run_id, str) or not re.fullmatch(r"[0-9a-f]{32}", run_id):
-        raise ExtractionError("invalid_output_pointer")
+    try:
+        pointer = checked_path(version_directory, "current.json")
+        data = json.loads(read_bounded(pointer, 1024))
+        if not isinstance(data, dict):
+            raise ValueError()
+        run_id = data.get("run_id", "")
+        if not isinstance(run_id, str) or not re.fullmatch(r"[0-9a-f]{32}", run_id):
+            raise ValueError()
+    except (OSError, ValueError, RecursionError, ExtractionError):
+        raise ExtractionError("invalid_output_pointer") from None
     run = checked_path(version_directory, "runs/" + run_id)
     for name in ["document.json", "pages.jsonl"]:
         if not checked_path(run, name).is_file():

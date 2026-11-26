@@ -3,6 +3,7 @@
 import hashlib
 import json
 import logging
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -593,3 +594,57 @@ def test_output_pointer_cannot_escape_run_directory(tmp_path):
     (tmp_path / "current.json").write_text(json.dumps({"run_id": "../../elsewhere"}))
     with pytest.raises(ExtractionError, match="invalid_output_pointer"):
         current_output(tmp_path)
+
+
+@pytest.mark.parametrize("content", [
+    b"", b"{", b"[]", b"null", b'"not-an-object"', b"1", b"{}", b"\xff",
+    b'{"run_id":null}', b'{"run_id":42}', b'{"run_id":[]}', b'{"run_id":"../outside"}',
+    b'{"run_id":"' + b"a" * 32 + b'"}' + b" " * 1024,
+])
+def test_malformed_pointer_errors_are_sanitized(tmp_path, content):
+    (tmp_path / "current.json").write_bytes(content)
+    with pytest.raises(ExtractionError) as error:
+        current_output(tmp_path)
+    assert str(error.value) == "invalid_output_pointer"
+
+
+@pytest.mark.parametrize("kind", ["missing", "directory", "symlink", "broken_symlink"])
+def test_nonregular_or_missing_pointer_is_rejected(tmp_path, kind):
+    pointer = tmp_path / "current.json"
+    if kind == "directory":
+        pointer.mkdir()
+    elif kind in {"symlink", "broken_symlink"}:
+        if kind == "symlink":
+            (tmp_path / "target.json").write_text('{"run_id":"' + "a" * 32 + '"}')
+        pointer.symlink_to("target.json")
+    with pytest.raises(ExtractionError) as error:
+        current_output(tmp_path)
+    assert str(error.value) == "invalid_output_pointer"
+
+
+def test_pointer_at_exact_byte_limit_is_accepted(tmp_path):
+    run = publish(make_stage(tmp_path, "content"), tmp_path).run
+    pointer = tmp_path / "current.json"
+    data = pointer.read_bytes()
+    pointer.write_bytes(data + b" " * (1024 - len(data)))
+    assert current_output(tmp_path) == run
+
+
+def test_pointer_open_rejects_symlink_swapped_after_path_check(tmp_path, monkeypatch):
+    pointer = tmp_path / "current.json"
+    pointer.write_text("{}")
+    target = tmp_path / "target.json"
+    target.write_text("{}")
+    original_open = os.open
+
+    def replace_before_open(path, flags, *args, **kwargs):
+        if path == pointer:
+            assert flags & os.O_NOFOLLOW and flags & os.O_NONBLOCK
+            pointer.unlink()
+            pointer.symlink_to(target.name)
+        return original_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr("app.ingestion.pdf.os.open", replace_before_open)
+    with pytest.raises(ExtractionError, match="invalid_output_pointer"):
+        current_output(tmp_path)
+    assert target.read_text() == "{}"
