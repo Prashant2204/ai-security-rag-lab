@@ -95,6 +95,15 @@ None reported.
 - The initial commit uses a generic project contributor identity with a non-deliverable `.invalid` email to avoid exposing personal metadata; existing Git identity configuration is unchanged.
 - Prepared the initial foundation for the commit `chore: initialize project foundation`; no GitHub push or Phase 1 work is authorized by this milestone.
 
+## GitHub publication — 2026-11-26
+
+- Published the existing repository at [Prashant2204/ai-security-rag-lab](https://github.com/Prashant2204/ai-security-rag-lab) with public visibility, default branch `main`, and the approved project description.
+- Verified all 27 initially tracked files before publication: README.md and the MIT License were present; no secrets, personal information, local machine paths, private source documents or unnecessary generated artifacts were identified. Dependency directories, build outputs, caches and local environment files remain excluded.
+- Preserved initial commit `010d87c704788cdf52521649b3ebadbc5e470946` and pushed it without rewriting history or adding a GitHub-generated initialization commit.
+- Verified public API access, GitHub's MIT license detection, and matching local and remote `main` commit IDs after the initial push.
+- Recorded this milestone in a separate documentation commit. No application code changes, web deployment or Phase 1 work were performed.
+- Next task: await approval before starting Phase 1.
+
 ## Progress tracking
 
 After each implementation task, record:

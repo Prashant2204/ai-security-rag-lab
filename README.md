@@ -16,7 +16,7 @@ The advisor is planned functionality. The current application provides a landing
 
 Phase 0 — Project foundation complete. The frontend landing page and backend health endpoint run locally. RAG and advisor functionality are not implemented yet.
 
-The repository is intended to be public from the beginning. Development and testing are local-first, with a €0 initial infrastructure budget. A public web application is planned for a later milestone; no hosted service is available yet.
+Source code is available in the public [GitHub repository](https://github.com/Prashant2204/ai-security-rag-lab). Development and testing are local-first, with a €0 initial infrastructure budget. A public web application is planned for a later milestone; no hosted service is available yet.
 
 ## Implemented and planned features
 
