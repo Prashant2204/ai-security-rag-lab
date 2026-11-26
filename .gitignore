@@ -23,3 +23,7 @@ htmlcov/
 .idea/
 .vscode/
 *.log
+
+# Knowledge documents and derived content stay local. Only reviewed metadata is public.
+/data/*
+!/data/sources.json

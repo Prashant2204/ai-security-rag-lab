@@ -1,0 +1,498 @@
+{
+  "schema_version": "1.0",
+  "reviewed_on": "2026-11-26",
+  "status": "approved_pdf_corpus_for_local_development_only",
+  "local_input_policy": "Input paths are relative to the user-provided external knowledge directory. Its absolute path is intentionally not committed. Original documents remain external and unchanged; extraction outputs are written only to ignored data/processed directories.",
+  "hash_algorithm": "SHA-256",
+  "approval_policy": "Only explicitly approved PDF artifacts may be extracted for local development. Markdown snapshots and public redistribution remain unapproved.",
+  "license_conditions": {
+    "spdx_id": "CC-BY-SA-4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "legal_code_url": "https://creativecommons.org/licenses/by-sa/4.0/legalcode.en",
+    "conditions_to_preserve": [
+      "Credit the designated creators/project and source title; retain supplied copyright, license and disclaimer notices and a public source link.",
+      "Link the license and identify modifications.",
+      "Distribute adapted material under the same or a permitted compatible license where ShareAlike applies.",
+      "Do not impose additional restrictions or imply OWASP endorsement."
+    ],
+    "scope_note": "These source licenses are separate from the application MIT License. Third-party references, figures, mappings and trademarks require their own review; no blanket approval is recorded for them.",
+    "public_rag_usage_review": "Pending: decide attribution display, treatment of excerpts and adapted outputs, and ShareAlike compliance before public use."
+  },
+  "sources": [
+    {
+      "source_id": "owasp-llm-top10",
+      "title": "OWASP Top 10 for Large Language Model Applications",
+      "publisher": "OWASP Foundation",
+      "attribution_project": "OWASP GenAI Security Project",
+      "artifacts": [
+        {
+          "kind": "document",
+          "version": "2025",
+          "publication_date": "2024-11-18",
+          "language": "en",
+          "format": "application/pdf",
+          "page_count": 45,
+          "files": [
+            {
+              "input_relative_path": "awasp-llm-top10/LLMAll_en-US_FINAL.pdf",
+              "sha256": "eee39216f0e6750fe08f11d17beb1b7e132557db3ed87dcd389cd3d035c4a4c1",
+              "size_bytes": 8768341
+            }
+          ],
+          "canonical_url": "https://genai.owasp.org/resource/owasp-top-10-for-llm-applications-2025/",
+          "original_download_url": null,
+          "original_download_date": null,
+          "upstream_byte_match_verified": false,
+          "raw_copy_present": false,
+          "license": {
+            "spdx_id": "CC-BY-SA-4.0",
+            "verification_status": "verified_in_document",
+            "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+            "evidence": {
+              "input_relative_path": "awasp-llm-top10/LLMAll_en-US_FINAL.pdf",
+              "pdf_page_1_based": 2,
+              "printed_page": null,
+              "section": "License and Usage"
+            }
+          },
+          "citation_locators_to_preserve": [
+            "source_id",
+            "version",
+            "original_document_sha256",
+            "public_source_url",
+            "section_heading",
+            "risk_or_control_identifier",
+            "pdf_page_1_based",
+            "printed_page_when_present"
+          ],
+          "version_evidence": {
+            "pdf_page_1_based": 1,
+            "revision_history_pdf_page_1_based": 2
+          },
+          "notes": [
+            "The PDF build label v4.2.0a is not the content edition. The cover and revision history identify Version 2025.",
+            "The resource webpage lists November 17, 2024; the document itself states November 18, 2024. The date recorded here is the document date."
+          ],
+          "planned_raw_relative_directory": "raw/owasp-llm-top10/2025/",
+          "planned_processed_relative_directory": "processed/owasp-llm-top10/2025/",
+          "approval": {
+            "local_development": true,
+            "public_redistribution": false,
+            "recorded_on": "2026-11-26"
+          }
+        },
+        {
+          "kind": "source_snapshot",
+          "version": "2026",
+          "language": "en",
+          "formats": [
+            "md"
+          ],
+          "files": [
+            {
+              "input_relative_path": "awasp-llm-top10/final/Appendix_A_Related_Framework_Mappings.md",
+              "sha256": "291bb2f9cd79976ed236265d20816f0cbd395690602dc6c0a67cf4e8c29bd9b7",
+              "size_bytes": 74693
+            },
+            {
+              "input_relative_path": "awasp-llm-top10/final/Appendix_B_LLM_Application_Architecture_and_Threat_Modeling.md",
+              "sha256": "c54695cfe6532fbe76ed322202806d8c9796cf22b41fcc11de1661984ea656b7",
+              "size_bytes": 424
+            },
+            {
+              "input_relative_path": "awasp-llm-top10/final/LLM00_Preface.md",
+              "sha256": "e563f38b1bb6c6b7054ee70eb9a1b92293b6c2007c9ec6a97a7602a97c10c649",
+              "size_bytes": 6397
+            },
+            {
+              "input_relative_path": "awasp-llm-top10/final/LLM01_PromptInjection.md",
+              "sha256": "ff036047755c505e6d7837a0114f6056f8f751a3628061b6711b6eac19e1f8b0",
+              "size_bytes": 19879
+            },
+            {
+              "input_relative_path": "awasp-llm-top10/final/LLM02_SensitiveInformationDisclosure.md",
+              "sha256": "009153f4880fdabd79585cf1b74e60e2dfe79668c5581853890aa2bec36ab05e",
+              "size_bytes": 12182
+            },
+            {
+              "input_relative_path": "awasp-llm-top10/final/LLM03_ExcessiveAgency.md",
+              "sha256": "e961d0d9fe8382be4086aaddd65c1fad0d5d53220174493fe8c287f864c0529e",
+              "size_bytes": 9410
+            },
+            {
+              "input_relative_path": "awasp-llm-top10/final/LLM04_SupplyChain.md",
+              "sha256": "b5cb83fe937ecf38b8017918ac90b378da6d9c8ec9e2b485f422c08e4d66ac9e",
+              "size_bytes": 12752
+            },
+            {
+              "input_relative_path": "awasp-llm-top10/final/LLM05_DataModelPoisoning.md",
+              "sha256": "28ba5d86c102c82916066aae4bde2c10605cdb98cca51f572093ba002d2a198d",
+              "size_bytes": 10178
+            },
+            {
+              "input_relative_path": "awasp-llm-top10/final/LLM06_UnboundedConsumption.md",
+              "sha256": "e121147737d4750f89466fe191b5581fe71a822d8e1cfb621ea91d0d6a1dc6d5",
+              "size_bytes": 10003
+            },
+            {
+              "input_relative_path": "awasp-llm-top10/final/LLM07_Misinformation.md",
+              "sha256": "5686479c061cd2057b9905775ce70fc92b1b26e9daf296928521d56837ad4732",
+              "size_bytes": 5109
+            },
+            {
+              "input_relative_path": "awasp-llm-top10/final/LLM08_HiddenContextExposure.md",
+              "sha256": "e00d214f81757f626510df57e92116bec026b6c31ef7c3fb2bb52b71318c5ffe",
+              "size_bytes": 8667
+            },
+            {
+              "input_relative_path": "awasp-llm-top10/final/LLM09_VectorAndEmbeddingWeaknesses.md",
+              "sha256": "e1a3aff504a708d46c5dbf1c4bbc9ae05f3206cc6ea8e6e9d544b3f0d0ff7c23",
+              "size_bytes": 12339
+            },
+            {
+              "input_relative_path": "awasp-llm-top10/final/LLM10_ImproperOutputHandling.md",
+              "sha256": "d61a5ca0eddb38cdd0f485d642ed263c259638e2f1cf82eb1563c064491d67f0",
+              "size_bytes": 6705
+            },
+            {
+              "input_relative_path": "awasp-llm-top10/final/LLMZZ_Appendix_AISVS_Mapping.md",
+              "sha256": "73ca5470c4e949be3f8f3887764b20ff0073668d6d78fba2bdfab55e61bf058e",
+              "size_bytes": 4511
+            },
+            {
+              "input_relative_path": "awasp-llm-top10/final/references.md",
+              "sha256": "964e839ee8309cba203a4c22b950ab0fcc5f2e3125d9ae2a5e5983b225bec6d0",
+              "size_bytes": 34564
+            }
+          ],
+          "canonical_url": "https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/tree/main/2026/final",
+          "upstream_revision": null,
+          "upstream_byte_match_verified": false,
+          "raw_copy_present": false,
+          "content_review_scope": "Version and licensing front matter only; no extraction, chunking or full-content approval.",
+          "publication_date": null,
+          "version_evidence": {
+            "input_relative_path": "awasp-llm-top10/final/LLM00_Preface.md",
+            "section": "What's New in the 2026 Top 10"
+          },
+          "license": {
+            "spdx_id": "CC-BY-SA-4.0",
+            "verification_status": "official_project_license_verified_local_revision_unpinned",
+            "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+            "evidence_urls": [
+              "https://github.com/GenAI-Security-Project/GenAI-LLM-Top10#license",
+              "https://github.com/GenAI-Security-Project/GenAI-LLM-Top10/blob/main/CITATION.cff"
+            ],
+            "local_license_file_present": false
+          },
+          "excluded_from_review": [
+            "mappings/",
+            "report/",
+            "referenced third-party materials"
+          ],
+          "planned_raw_relative_directory": "raw/owasp-llm-top10/2026/",
+          "planned_processed_relative_directory": "processed/owasp-llm-top10/2026/",
+          "approval": {
+            "local_development": false,
+            "public_redistribution": false,
+            "recorded_on": "2026-11-26"
+          }
+        }
+      ],
+      "approval": {
+        "ingestion": "approved_pdf_only_local_development",
+        "redistribution": "not_approved_by_project"
+      },
+      "unresolved_questions": [
+        "Confirm the exact upstream revision and applicability of the project license to the local 2026 snapshot and any separately licensed supporting assets.",
+        "The original download URLs, acquisition dates and upstream byte-for-byte matches are not known."
+      ],
+      "selected_local_pdf_version": "2025"
+    },
+    {
+      "source_id": "owasp-aisvs",
+      "title": "Artificial Intelligence Security Verification Standard",
+      "publisher": "OWASP Foundation",
+      "attribution_project": "The AISVS Project",
+      "copyright_notice": "Copyright 2025-2026 The AISVS Project.",
+      "artifacts": [
+        {
+          "kind": "document",
+          "version": "1.01",
+          "publication_date": "2026-10",
+          "language": "en",
+          "format": "application/pdf",
+          "page_count": 80,
+          "files": [
+            {
+              "input_relative_path": "owasp-aisvs/AISVS-1.01.pdf",
+              "sha256": "4fe4d0189e2603f29fb0edfb4889aca9636134398abf1aa57b587fb630fcce43",
+              "size_bytes": 1137485
+            }
+          ],
+          "canonical_url": "https://github.com/OWASP/AISVS/tree/main/1.01",
+          "original_download_url": null,
+          "original_download_date": null,
+          "upstream_byte_match_verified": false,
+          "raw_copy_present": false,
+          "license": {
+            "spdx_id": "CC-BY-SA-4.0",
+            "verification_status": "verified_in_document",
+            "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+            "evidence": {
+              "input_relative_path": "owasp-aisvs/AISVS-1.01.pdf",
+              "pdf_page_1_based": 6,
+              "printed_page": "6",
+              "section": "Copyright and License"
+            }
+          },
+          "citation_locators_to_preserve": [
+            "source_id",
+            "version",
+            "original_document_sha256",
+            "public_source_url",
+            "section_heading",
+            "risk_or_control_identifier",
+            "pdf_page_1_based",
+            "printed_page_when_present"
+          ],
+          "duplicate_files": [
+            {
+              "input_relative_path": "owasp-aisvs/1.01/dist/AISVS-1.01.pdf",
+              "sha256": "4fe4d0189e2603f29fb0edfb4889aca9636134398abf1aa57b587fb630fcce43",
+              "size_bytes": 1137485
+            }
+          ],
+          "notes": [
+            "Publication date has month precision only. The two local PDFs are byte-identical and represent one document."
+          ],
+          "planned_raw_relative_directory": "raw/owasp-aisvs/1.01/",
+          "planned_processed_relative_directory": "processed/owasp-aisvs/1.01/",
+          "approval": {
+            "local_development": true,
+            "public_redistribution": false,
+            "recorded_on": "2026-11-26"
+          }
+        },
+        {
+          "kind": "source_snapshot",
+          "version": "1.01",
+          "language": "en",
+          "formats": [
+            "md",
+            "yaml"
+          ],
+          "files": [
+            {
+              "input_relative_path": "owasp-aisvs/1.01/en/0x00-Header.yaml",
+              "sha256": "05448c6de8d8bef7316e9ff3ff776c1273e65896df9241322e62642e935f120f",
+              "size_bytes": 439
+            },
+            {
+              "input_relative_path": "owasp-aisvs/1.01/en/0x01-Frontispiece.md",
+              "sha256": "80610a99ea8b3da45ee8abf9f199c65315ab8613a458b6a6c692c2cc7661426f",
+              "size_bytes": 4657
+            },
+            {
+              "input_relative_path": "owasp-aisvs/1.01/en/0x02-Preface.md",
+              "sha256": "c8a22bed9e0eb400cfd476043de89eccc62c424c5c859c42ae9126ac7e2c1986",
+              "size_bytes": 3391
+            },
+            {
+              "input_relative_path": "owasp-aisvs/1.01/en/0x03-Using-AISVS.md",
+              "sha256": "3a4fbbbe0f32bddbb10e849a066fbccbca4d8eb7f9ed334e4db15cb236024f06",
+              "size_bytes": 8900
+            },
+            {
+              "input_relative_path": "owasp-aisvs/1.01/en/0x10-C01-Training-Data-Integrity-and-Traceability.md",
+              "sha256": "e64d06d2e7c8369abf81398c3328d807f2783323742ec8e1f14b0c113ad45c31",
+              "size_bytes": 4048
+            },
+            {
+              "input_relative_path": "owasp-aisvs/1.01/en/0x10-C02-Input-Validation.md",
+              "sha256": "052da432dfac079753c21d0ac4759c8c726895d4d7d1dbfd32a422233d820267",
+              "size_bytes": 3866
+            },
+            {
+              "input_relative_path": "owasp-aisvs/1.01/en/0x10-C03-Model-Lifecycle-Management.md",
+              "sha256": "42c1c85db8647916aefe1e0dbd7519f521afc6560fe36f04f33e9c571e04d245",
+              "size_bytes": 4436
+            },
+            {
+              "input_relative_path": "owasp-aisvs/1.01/en/0x10-C04-Infrastructure.md",
+              "sha256": "7392bc02a5562bdb80be84300150338ccb0fa1322d578d40ec555ff92e9fef39",
+              "size_bytes": 3765
+            },
+            {
+              "input_relative_path": "owasp-aisvs/1.01/en/0x10-C05-Access-Control-and-Identity.md",
+              "sha256": "db9d91763d3334434c0d3311b4ac850f6d14b7d445bb7c93106b9d72740c892c",
+              "size_bytes": 4018
+            },
+            {
+              "input_relative_path": "owasp-aisvs/1.01/en/0x10-C06-Supply-Chain.md",
+              "sha256": "0be1968583b0fbce23718358a0e4a3ba305e80f875e380dd5cad00e63c6123cd",
+              "size_bytes": 2251
+            },
+            {
+              "input_relative_path": "owasp-aisvs/1.01/en/0x10-C07-Model-Behavior.md",
+              "sha256": "53f85b0a8a5b8f80c768a89f8534b340ed87f1ddc2149d1b7e31a79ee08eb4cd",
+              "size_bytes": 4219
+            },
+            {
+              "input_relative_path": "owasp-aisvs/1.01/en/0x10-C08-Memory-Embeddings-and-Vector-Database.md",
+              "sha256": "c96b723e9f97906285634fe1934d29985c06013eaa23a7245bf7534a76b1e22d",
+              "size_bytes": 2915
+            },
+            {
+              "input_relative_path": "owasp-aisvs/1.01/en/0x10-C09-Orchestration-and-Agentic-Action.md",
+              "sha256": "3fb06db96906119bbb6a49a5374859c996ac92ede411696a1331d062f04b5dbe",
+              "size_bytes": 8416
+            },
+            {
+              "input_relative_path": "owasp-aisvs/1.01/en/0x10-C10-MCP-Security.md",
+              "sha256": "7f272d79c7944515196b6f4059fb0851cc645b8ca2f4e959ee972214df351f62",
+              "size_bytes": 8647
+            },
+            {
+              "input_relative_path": "owasp-aisvs/1.01/en/0x10-C11-Adversarial-Robustness.md",
+              "sha256": "19440eb4595e63e6104fe645e1ace583088417f79406ff059f8d5fbacbe0273c",
+              "size_bytes": 5051
+            },
+            {
+              "input_relative_path": "owasp-aisvs/1.01/en/0x10-C12-Monitoring-and-Logging.md",
+              "sha256": "34af7c7decb16a20a45f6613907670d4a5f21cd6f3f64756c4900134c8dcb143",
+              "size_bytes": 6229
+            },
+            {
+              "input_relative_path": "owasp-aisvs/1.01/en/0x90-Appendix-A_Glossary.md",
+              "sha256": "47b22ff8bd7b8d99fecdeead72354718dc5482d04def76b453a9dfe55bcad05a",
+              "size_bytes": 34975
+            },
+            {
+              "input_relative_path": "owasp-aisvs/1.01/en/0x91-Appendix-B_AI_Security_Controls_Inventory.md",
+              "sha256": "25a9f8392df4d43c2aa21bd857372f91e9a70e1ca07026b5a24879dbe05551c8",
+              "size_bytes": 30905
+            },
+            {
+              "input_relative_path": "owasp-aisvs/1.01/en/0x92-Appendix-C_AI_for_Code_Generation.md",
+              "sha256": "4ac26aee7c578f38d00562be683e107dd87a4845d11543f4eb9368d57be6dff0",
+              "size_bytes": 37101
+            }
+          ],
+          "canonical_url": "https://github.com/OWASP/AISVS/tree/main/1.01/en",
+          "upstream_revision": null,
+          "upstream_byte_match_verified": false,
+          "raw_copy_present": false,
+          "content_review_scope": "Version and licensing front matter only; no extraction, chunking or full-content approval.",
+          "publication_date": "2026-10",
+          "license": {
+            "spdx_id": "CC-BY-SA-4.0",
+            "verification_status": "verified_in_local_frontispiece_and_license_file",
+            "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+            "evidence_files": [
+              {
+                "input_relative_path": "owasp-aisvs/LICENSE.md",
+                "sha256": "28a9529c7d0bb4dc51f4bf5c116a3d16ef247a052f7591466768ddf563fd1cf5",
+                "size_bytes": 20138
+              },
+              {
+                "input_relative_path": "owasp-aisvs/1.01/LOCKED.md",
+                "sha256": "c147c88b7e18357754f44321a3f4d343843292744cd127cd9267c3bb8ef291cd",
+                "size_bytes": 637
+              }
+            ],
+            "frontispiece_relative_path": "owasp-aisvs/1.01/en/0x01-Frontispiece.md",
+            "version_header_relative_path": "owasp-aisvs/1.01/en/0x00-Header.yaml",
+            "evidence_urls": [
+              "https://github.com/OWASP/AISVS/blob/main/LICENSE.md",
+              "https://github.com/OWASP/AISVS/blob/main/1.01/en/0x01-Frontispiece.md"
+            ]
+          },
+          "planned_raw_relative_directory": "raw/owasp-aisvs/1.01/",
+          "planned_processed_relative_directory": "processed/owasp-aisvs/1.01/",
+          "approval": {
+            "local_development": false,
+            "public_redistribution": false,
+            "recorded_on": "2026-11-26"
+          }
+        }
+      ],
+      "approval": {
+        "ingestion": "approved_pdf_only_local_development",
+        "redistribution": "not_approved_by_project"
+      },
+      "unresolved_questions": [
+        "No conflicting CC-BY-SA-4.0 notice was found in the inspected standard and license file.",
+        "The exact upstream snapshot revision, original download URLs, acquisition dates and upstream byte-for-byte matches are not known."
+      ]
+    },
+    {
+      "source_id": "owasp-agentic-top10",
+      "title": "OWASP Top 10 for Agentic Applications",
+      "publisher": "OWASP Foundation",
+      "attribution_project": "OWASP GenAI Security Project - Agentic Security Initiative",
+      "artifacts": [
+        {
+          "kind": "document",
+          "version": "2026",
+          "publication_date": "2025-12",
+          "language": "en",
+          "format": "application/pdf",
+          "page_count": 57,
+          "files": [
+            {
+              "input_relative_path": "owasp-agentic-applications-top10/OWASP-Top-10-for-Agentic-Applications-2026-12.6-1-1.pdf",
+              "sha256": "a2db94cd00b08e0b3a5e5b619afe024bdbcd74503111085705e4f3dd886fcb5c",
+              "size_bytes": 1274186
+            }
+          ],
+          "canonical_url": "https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/",
+          "original_download_url": null,
+          "original_download_date": null,
+          "upstream_byte_match_verified": false,
+          "raw_copy_present": false,
+          "license": {
+            "spdx_id": "CC-BY-SA-4.0",
+            "verification_status": "verified_in_document",
+            "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+            "evidence": {
+              "input_relative_path": "owasp-agentic-applications-top10/OWASP-Top-10-for-Agentic-Applications-2026-12.6-1-1.pdf",
+              "pdf_page_1_based": 2,
+              "printed_page": "1",
+              "section": "License and Usage"
+            }
+          },
+          "citation_locators_to_preserve": [
+            "source_id",
+            "version",
+            "original_document_sha256",
+            "public_source_url",
+            "section_heading",
+            "risk_or_control_identifier",
+            "pdf_page_1_based",
+            "printed_page_when_present"
+          ],
+          "notes": [
+            "Publication date has month precision only. The cover identifies Version 2026, December 2025; the filename suffix 12.6-1-1 is not a verified semantic version.",
+            "The document-specific attribution guidelines name a different asset, OWASP Top 10 for LLMs - GenAI Red Teaming Guide. Clarify the intended attribution before publishing adapted content."
+          ],
+          "planned_raw_relative_directory": "raw/owasp-agentic-top10/2026/",
+          "planned_processed_relative_directory": "processed/owasp-agentic-top10/2026/",
+          "approval": {
+            "local_development": true,
+            "public_redistribution": false,
+            "recorded_on": "2026-11-26"
+          }
+        }
+      ],
+      "approval": {
+        "ingestion": "approved_pdf_only_local_development",
+        "redistribution": "not_approved_pending_attribution_clarification"
+      },
+      "unresolved_questions": [
+        "Clarify the inconsistent asset name in the PDF attribution guidelines; retain the project name and actual document title in any proposed attribution.",
+        "The original download URL, acquisition date and upstream byte-for-byte match are not known."
+      ]
+    }
+  ]
+}
