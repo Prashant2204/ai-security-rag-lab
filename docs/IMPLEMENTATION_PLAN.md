@@ -13,7 +13,7 @@
 - Extract, normalize and chunk documents.
 - Preserve source metadata and references.
 
-Phase 1.2 local extraction and Phase 1.3 local chunking are complete and approved following independent review: 1,600-character chunks, 200-character target overlap, conservative structural boundaries, exact source spans, deterministic IDs and separate atomic output snapshots. No embeddings or retrieval are included. Phase 2 requires separate approval before work starts.
+Phase 1.2 local extraction and Phase 1.3 local chunking are complete and approved following independent review: 1,600-character chunks, 200-character target overlap, conservative structural boundaries, exact source spans, deterministic IDs and separate atomic output snapshots. No embeddings or retrieval are included. Phases 2.1 and 2.2 are approved for local development. Phase 2.3 in-memory storage is also approved. Phase 2.4 semantic retrieval is independently reviewed and approved. Phase 2.5 passed independent review and is approved as a reproducible baseline for local development. All Phase 2 implementation steps are complete; the complete Phase 2 learning session is complete. Persistence and LLM generation require further approval.
 
 ## Phase 2 — Embeddings and retrieval
 
@@ -21,6 +21,18 @@ Phase 1.2 local extraction and Phase 1.3 local chunking are complete and approve
 - Generate document embeddings.
 - Implement in-memory vector storage and semantic retrieval.
 - Evaluate retrieval quality.
+
+Phase 2.1 implements pinned dependencies, secure acquisition of BGE-small-en-v1.5, local CPU model configuration, exact token validation and preflight of the existing 388 chunks. It does not generate corpus embeddings, rechunk documents or implement vector storage/retrieval. The approved, source-bound TOC embedding-input preprocessing resolves all 17 AISVS overflows without modifying snapshots. All 388 inputs fit; independent review passed and Phase 2.1 is approved for local development. Implementation results and review status are tracked in PROGRESS.md.
+
+Phase 2.2 generates and validates embeddings for all 388 chunks in memory with the approved model/policy and batch size 8. It returns only a complete result; malformed output or failed batches expose no partial records. It does not implement vector storage, semantic retrieval, persistent embedding caching or rechunking. Performance, vector statistics, tests and review status are recorded in PROGRESS.md.
+
+Phase 2.3 populates LangChain's built-in InMemoryVectorStore with all 388 precomputed vectors and their original chunk IDs, text, metadata and citation provenance. It performs no duplicate embedding generation and checks the complete index before returning it. Indexing time, memory, regression results and approval status are recorded in PROGRESS.md. Semantic retrieval and persistent storage remain outside this step.
+
+Phase 2.4 uses LangChain's built-in scored similarity search with the approved local query embedding path. It returns the top five original chunks by default (k configurable from 1 to 20), including raw cosine scores and full provenance. The interactive CLI builds one index per session and reuses it for all questions. Focused correctness/validation/provenance tests and representative security-query results are recorded in PROGRESS.md; no reranking, hybrid search, thresholds, LLM generation, additional dependencies or persistent storage are included.
+
+Phase 2.5 adds a frozen JSON dataset (40 questions split equally into development and held-out cases) and a lightweight Python runner over the unchanged retrieval pipeline. It measures grouped-evidence Hit@1/3/5, Recall@5, MRR@5, provenance integrity, unsupported-query behavior and latency. Held-out targets: Hit@5 ≥90%, MRR@5 ≥0.75 and 100% provenance integrity. Baseline results, missed labels and annotation limitations are documented in PROGRESS.md. No tuning, retrieval optimization, new dependency or LLM generation is included.
+
+Phase 2 final approval: all five steps passed independent review and are approved for local development. The frozen held-out baseline is Hit@5 93.33%, MRR@5 0.6333 and provenance integrity 100%. The missed MRR target is accepted as an MVP limitation; incomplete annotations omit equivalent appendix evidence, while two labeled misses are genuine. Preserve the dataset and original results without adjusted held-out scores. Defer retrieval optimization until end-to-end RAG evaluation demonstrates a need. The complete Phase 2 learning session is complete; this milestone does not authorize further implementation.
 
 ## Phase 3 — Basic RAG
 

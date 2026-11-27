@@ -1,0 +1,61 @@
+{
+  "files": {
+    "1_Pooling/config.json": {
+      "git_blob_sha1": "1da070f0993788c8851a652170ff013aa54dd519",
+      "sha256": "d1caf60c96f5fba2157c0c26b76d80818fad6cf0b8eb5e73ec372ff9818eba5c",
+      "size": 190
+    },
+    "README.md": {
+      "git_blob_sha1": "8b8567d75ffa619486d9590cb0eb76d66ad46c49",
+      "sha256": "ddb964361a55c6e5dfca6361615854b260c9c960205d04c7520151aaa1d75837",
+      "size": 94783
+    },
+    "config.json": {
+      "git_blob_sha1": "3992bf890728a92476c700e6e657fd696eb94160",
+      "sha256": "094f8e891b932f2000c92cfc663bac4c62069f5d8af5b5278c4306aef3084750",
+      "size": 743
+    },
+    "config_sentence_transformers.json": {
+      "git_blob_sha1": "dcb0c0d97d09b930d13600b1a773ddb27e441aab",
+      "sha256": "940d5f50db195fa6e5e6a4f122c095f77880de259d74b14a65779ed48bdd7c56",
+      "size": 124
+    },
+    "model.safetensors": {
+      "sha256": "3c9f31665447c8911517620762200d2245a2518d6e7208acc78cd9db317e21ad",
+      "size": 133466304
+    },
+    "modules.json": {
+      "git_blob_sha1": "952a9b81c0bfd99800fabf352f69c7ccd46c5e43",
+      "sha256": "84e40c8e006c9b1d6c122e02cba9b02458120b5fb0c87b746c41e0207cf642cf",
+      "size": 349
+    },
+    "sentence_bert_config.json": {
+      "git_blob_sha1": "ea85692bff64b0d1917833c31ddbca8ab10f5455",
+      "sha256": "84e39fda68ccbff05bfa723ae9c0e70e23e2ec373b76e0f8c6e71af72a693cbf",
+      "size": 52
+    },
+    "special_tokens_map.json": {
+      "git_blob_sha1": "a8b3208c2884c4efb86e49300fdd3dc877220cdf",
+      "sha256": "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3",
+      "size": 125
+    },
+    "tokenizer.json": {
+      "git_blob_sha1": "688882a79f44442ddc1f60d70334a7ff5df0fb47",
+      "sha256": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66",
+      "size": 711396
+    },
+    "tokenizer_config.json": {
+      "git_blob_sha1": "37fca74771bc76a8e01178ce3a6055a0995f8093",
+      "sha256": "9261e7d79b44c8195c1cada2b453e55b00aeb81e907a6664974b4d7776172ab3",
+      "size": 366
+    },
+    "vocab.txt": {
+      "git_blob_sha1": "fb140275c155a9c7c5a3b3e0e77a9e839594a938",
+      "sha256": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3",
+      "size": 231508
+    }
+  },
+  "license": "MIT",
+  "model_id": "BAAI/bge-small-en-v1.5",
+  "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a"
+}

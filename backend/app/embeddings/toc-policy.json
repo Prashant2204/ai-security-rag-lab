@@ -1,0 +1,13 @@
+{
+  "version": "aisvs-1.01-toc-leaders-v1",
+  "source_id": "owasp-aisvs",
+  "source_version": "1.01",
+  "document_sha256": "4fe4d0189e2603f29fb0edfb4889aca9636134398abf1aa57b587fb630fcce43",
+  "extraction_sha256": "9f0de21047445596332f477fd1ccbbafc208519135a66593920dc66401c8910f",
+  "pages": {
+    "2": {"start": 18, "end": 6156, "text_sha256": "03e11244d1b13d64c94a6664d875af96f44a56f1648cc1f600313d7667adea0a"},
+    "3": {"start": 0, "end": 6437, "text_sha256": "14d8d874e476bcba29448527035265269dd04998e15e50d16d17d27f405ff4fb"},
+    "4": {"start": 0, "end": 6522, "text_sha256": "76ffb574b76755a8b8d47967b98c44043d9241c87b743c54e23503580c172ff3"},
+    "5": {"start": 0, "end": 2579, "text_sha256": "79657d73cedc6a9c67ed9a9df5d47e3286e2233b6f17de820c27c3bc40b3eebd"}
+  }
+}

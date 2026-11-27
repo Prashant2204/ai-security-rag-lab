@@ -10,8 +10,8 @@ Use a modular monolith with a separate React frontend and Python backend. Develo
 - Backend: Python, FastAPI, Pydantic.
 - AI framework: LangChain.
 - LLM provider: Groq.
-- Embeddings: Small local embedding model.
-- Initial vector storage: In-memory vector index.
+- Embeddings: BGE-small-en-v1.5, revision-pinned local CPU/FP32 inference through LangChain, batch size 8 (Phase 2.1).
+- Initial vector storage: LangChain built-in InMemoryVectorStore with built-in scored similarity search (Phases 2.3–2.4).
 - Persistent storage: Local PostgreSQL with pgvector.
 - Document storage: Local filesystem.
 - Testing: pytest and Vitest.
@@ -24,7 +24,7 @@ Source documents → Extraction → Normalization → Metadata → Chunking → 
 
 Run ingestion independently from question answering. Preserve source URLs, document versions, licenses, section references and content hashes.
 
-Phase 1.2 implements a local CLI under `backend/app/ingestion/`, using pinned pypdf for the three explicitly approved PDF artifacts in `data/sources.json`. Original files remain in an externally supplied local input directory. The worker verifies the original hash and emits original/normalized text per page with source metadata and 1-based PDF page references. Phase 1.3 adds heuristic section/control mapping and chunking, complete and approved following independent re-review. Embeddings remain unimplemented.
+Phase 1.2 implements a local CLI under `backend/app/ingestion/`, using pinned pypdf for the three explicitly approved PDF artifacts in `data/sources.json`. Original files remain in an externally supplied local input directory. The worker verifies the original hash and emits original/normalized text per page with source metadata and 1-based PDF page references. Phase 1.3 adds heuristic section/control mapping and chunking, complete and approved following independent re-review. Phase 2.1 adds local model setup and token preflight; Phase 2.2 adds validated corpus generation in memory. Phase 2.3 adds the built-in in-memory store; Phase 2.4 adds semantic retrieval; persistence remains unimplemented.
 
 Derived content stays under ignored `data/processed/<source-id>/<version>/runs/<run-id>/`. Each run contains `document.json` and `pages.jsonl`. A single atomic `current.json` pointer replacement publishes the complete pair after both files and their directory have been synchronized. Successful pointer replacement is the commit point. Before it, a failure leaves the old pointer unchanged. After it, a failed directory sync returns a committed `PublicationResult` with uncertain durability; it does not roll back publication or claim the run is unpublished. Readers resolve the pointer once using `current_output()` and use that immutable run for both reads. Prior runs remain available. No independent replacement of the two output files is performed.
 
@@ -40,11 +40,59 @@ Each document is processed in a separate worker with minimal environment, OS CPU
 
 Review fixes recognize the observed LLM03 `Sample Attack Scenarios` boundary so attack examples do not inherit mitigation context. `pdf.read_bounded()` is shared by extraction-pointer and chunking snapshot reads, using nonblocking/no-follow open flags, descriptor-level regular-file validation and bounded reads. `current_output()` caps pointer input at 1,024 bytes and sanitizes malformed/non-regular pointer failures as `invalid_output_pointer`; chunking maps them to `invalid_extraction_snapshot`. Publication and commit-point semantics are unchanged.
 
-The initial maximum is 1,600 characters including repeated heading/control context, with up to 200 target overlap within split units. No overlap is added across distinct sections or intact packed controls. Character counting uses Python Unicode code points, not tokens. The embedding model/tokenizer remains open and must later validate exact complete-input token lengths before embedding.
+The initial maximum is 1,600 characters including repeated heading/control context, with up to 200 target overlap within split units. No overlap is added across distinct sections or intact packed controls. Character counting uses Python Unicode code points, not tokens. Phase 2.1 selects BGE-small-en-v1.5 and validates complete-input token lengths; 17 original AISVS chunks exceed its 512-token limit. The approved TOC-only embedding view now resolves those overflows, preserving existing snapshots.
 
 `ChunkConfig`, `PageSpan`, `ChunkSpan`, `HeadingContext` and `ChunkRecord` are Pydantic records in `models.py`; the small chunking flow is in `chunking.py`. Source spans index normalized `PageRecord.text` with zero-based half-open offsets. Body-relative offsets make page separators distinguishable from source text. Repeated heading context has independent source spans; its pages are not silently added to body citations. All retained characters must appear in chunk-body span unions and all removed characters must appear in explicit excluded ranges. Any mismatch prevents publication. Control IDs and source spelling are preserved without inventing canonical versions or repairing table geometry.
 
 Chunk IDs are SHA-256 over canonical chunk content, source metadata, extraction-content hash, source positions and algorithm/configuration. Random run IDs, time and machine paths are excluded. Outputs are separate immutable snapshots at `data/processed/<source-id>/<version>/chunking/runs/<run-id>/{chunks.jsonl,chunking.json}` with their own `current.json`. The existing `publish()` commit/durability mechanism publishes the pair. Readers resolve this pointer once; the extraction pointer is untouched. The report includes `chunks.jsonl` SHA-256, source/configuration, size distribution, exclusions, exact coverage, overlap and review warnings. No new dependencies or services are introduced.
+
+### Local embeddings and token preflight — Phase 2.1
+
+`backend/app/embeddings/` contains a fixed model configuration, allowlisted acquisition with pinned SHA-256 verification, an offline CPU wrapper around LangChain's `HuggingFaceEmbeddings`, and a read-only chunk-snapshot preflight CLI. Model files are published as a verified directory under ignored `data/models/`; source/extraction/chunk files are untouched. The wrapper uses 384 dimensions, FP32, normalization and batch size 8. This setup requires no remote inference. Phase 2.3 adds the in-memory index described below; retrieval is available through the Phase 2.4 local CLI, with no HTTP service or persistent embedding cache.
+
+Preflight validates snapshot hashes, deterministic chunk IDs, approved source metadata, body/heading provenance and exact coverage against existing normalized pages. It resolves each current pointer once. It does not rerun structural chunking. The model tokenizer counts assembled chunk text after the exact pinned preprocessing, with special tokens and query instructions included. Both application prechecks and an inference-time comparison against actual unpadded input IDs prevent silent truncation. Over 512 tokens fails before inference; no automatic splitting, dropping or limit extension occurs.
+
+A synthetic batch of eight maximum-length inputs verifies inference and measures memory. Only the preflight report is written, under ignored `data/embedding-preflight/`. All 388 current embedding inputs fit after TOC-only preprocessing; 17 original chunk texts remain above the limit and are preserved unchanged. Phase 2.1 is independently reviewed and approved for local development. Phase 2.2 adds the bounded generation step described below. Model revision, file hashes, runtime versions and the requirements-file hash are recorded for reproducibility; floating-point identity across devices/versions is not promised.
+
+### Verified TOC embedding views
+
+`preprocessing.py` and `toc-policy.json` define `aisvs-1.01-toc-leaders-v1`. The scope pins the AISVS source ID, edition, PDF hash, extraction-content hash, normalized-page hashes and half-open TOC ranges on pages 2–5. A complete label/dot-leader/page-number line must match in both the chunk body and its verified source page. Only the dot span is replaced with a space; headings, identifiers, target page numbers and prose remain present. Invalid in-scope provenance fails closed; out-of-scope text is unchanged.
+
+A frozen `ChunkInput` contains a separate embedding view, original/transformed text hashes and original-coordinate replacement records. Canonical `ChunkRecord` objects are not modified. Preflight obtains the already validated pages with the chunk snapshot, then uses this view for counting. `LocalEmbeddings.embed_chunks(chunks, pages)` follows the same path before the existing token guard and LangChain inference. Raw string and query APIs cannot authorize TOC transformations without provenance.
+
+The embedding configuration fingerprint hashes the model/tokenizer artifacts, runtime versions, CPU/FP32/eager-attention settings, dimensions, normalization, token limit, batch size, base text preparation, query instruction and the full versioned TOC policy/rule. Per-chunk original, embedding-view and LangChain-input hashes are separate from immutable chunk IDs. Citation offsets always address original chunk/page text. No vector storage, retrieval or automatic rechunking is added.
+
+### Memory-only corpus generation — Phase 2.2
+
+`generation.generate_corpus(model, sources, processed_root)` resolves and validates all source snapshots once, prepares the source-bound embedding views and checks complete input token counts before starting inference. It requires exactly 388 current chunks and unique source/chunk IDs. Prepared views are sent through the approved local LangChain wrapper in batches of eight, including the final smaller batch. The existing actual-token guard remains active.
+
+A complete configuration is captured at the start; its canonical SHA-256 fingerprint is checked before/after every batch and before returning. Private pending records are created only from batches with matching vector counts and independently validated 384-dimensional finite, nonzero, normalized vectors. Final count/order/fingerprint checks complete before one `CorpusEmbeddings` result is returned. No generator, partial result callback, vector output file or shared index exposes intermediate batches. Failures produce fixed sanitized errors and no completed result.
+
+Frozen `ChunkEmbedding` records link vectors to source/version, immutable chunk-file hash, chunk ID and input/configuration hashes. The original citation spans remain in that unchanged snapshot. A digest of ordered association metadata plus actual FP32 vector-byte hashes is reported for auditing. The result is an in-process batch value, not a vector-store abstraction; it has no similarity search, persistence or cache API.
+
+The CLI `python -m app.embeddings generate` prints only completed metrics or one error. It releases vectors when the process exits. Metrics-only summaries may be retained under ignored `data/embedding-generation/`; those summaries cannot reload the vectors. No dependencies, model settings or preprocessing policy changes are introduced.
+
+### Built-in in-memory vector storage — Phase 2.3
+
+`indexing.build_index` uses LangChain's built-in `InMemoryVectorStore` directly. It receives the completed approved corpus, validates the original snapshot identities and every chunk/vector/input/configuration association, constructs LangChain `Document` objects and populates the store's public dictionary. The installed version does not accept precomputed vectors via an `add_embeddings` method, and `add_documents` would re-embed them. No custom store, embedding replay adapter, new dependency or generic storage abstraction is introduced.
+
+The store retains the original chunk IDs/text and the complete original chunk record as JSON-compatible metadata, with separate `embedding` metadata for fingerprint and hashes. The source-bound preprocessing is used only to verify the vector input hashes; transformed text never replaces stored citation text. Construction recomputes the approved ordered vector association digest and validates `get_by_ids` round trips and stored vector equality before returning the store. All intermediate objects stay local on failure.
+
+`python -m app.embeddings index` runs corpus generation once followed by index construction, then prints metrics only. Vectors and documents remain in memory and vanish on process exit. The separate Phase 2.4 CLI provides the application query path; Phase 2.5 provides retrieval evaluation; persistence/serialization remain unimplemented. The store is mutable because it is the built-in LangChain object; callers must use the verified construction path rather than arbitrary mutation. Future dependency updates must preserve its dictionary schema and pass the focused integration tests.
+
+### Built-in semantic retrieval — Phase 2.4
+
+`retrieval.retrieve(store, question, k=5)` validates k (integer 1–20), delegates query counting/preparation to the approved embedding wrapper, checks configuration compatibility, and calls the built-in `InMemoryVectorStore.similarity_search_with_score`. LangChain performs cosine scoring and ordering. The application only attaches rank numbers and returns original documents/provenance with finite scores; it does not compute its own similarity, rerank or impose a score threshold.
+
+Results contain original chunk ID/text and complete copied metadata, so existing citation coordinates remain valid and returned objects cannot accidentally mutate stored provenance. The model wrapper applies the query instruction once and retains exact-token/actual-input guards. Index fingerprint mismatch, invalid/oversized queries, malformed backend output and backend failures receive sanitized errors without partial results.
+
+`python -m app.embeddings query --k 5` performs one model load, one corpus generation and one index build before entering a question loop. Invalid questions do not rebuild the index. `/exit` or EOF terminates the session, releasing the index. No question history, vector persistence, LLM generation or outbound model request is added. Example output under ignored `data/retrieval/` is an explicit local test artifact, not automatic user-query logging.
+
+### Retrieval evaluation — Phase 2.5
+
+`python -m app.embeddings.evaluation` reads the frozen JSON labels, validates their source hashes, exact normalized-page spans and complete overlapping-chunk memberships against separately loaded snapshots, then builds one approved index. It calls the unchanged retrieval function with k=5 for each question. Metrics separate development from held-out cases and unsupported from supported queries. Each independent evidence group receives recall credit once; original text and full citation metadata are checked for every result. The runner emits a complete report without vectors or source paragraphs. Label/runner documentation is in `backend/evaluation/README.md`; local generated reports remain ignored. No additional framework, ranking logic, abstention mechanism or persistence is introduced.
+
+All Phase 2 steps (2.1–2.5) are independently reviewed and approved for local development. The frozen evaluation baseline reproduced all 200 ranked chunk associations and cosine scores exactly in an offline review run. Held-out Hit@5 is 93.33%, MRR@5 is 0.6333 and provenance integrity is 100%. The missed MRR target is an accepted MVP limitation; incomplete equivalence labels also under-credit useful appendix evidence. Retrieval has no answerability/abstention mechanism. Preserve the current architecture and frozen artifacts; consider retrieval optimization only if later end-to-end RAG evaluation demonstrates a need. The question-answering pipeline below remains planned, with the complete Phase 2 learning session now complete.
 
 ## Question-answering pipeline
 
@@ -92,7 +140,7 @@ Target initial infrastructure cost: €0.
 
 ## Open decisions
 
-- Exact generation and embedding models.
+- Exact generation model. Initial embedding model and TOC-only preprocessing are approved for local development; the in-memory store is implemented; local semantic retrieval is implemented; persistence and LLM generation await their authorized phase.
 - Initial document selection and licensing verification.
 - Detailed API contracts.
 - Public backend and database hosting.

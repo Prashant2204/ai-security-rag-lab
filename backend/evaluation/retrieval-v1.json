@@ -1,0 +1,1140 @@
+{
+  "schema_version": "1",
+  "dataset_id": "owasp-retrieval-v1",
+  "annotation_policy": "Source-first manual passage selection; paraphrased questions and expected facts. All chunks containing the complete cited anchor are equivalent members of one evidence group. Labels are frozen before the first evaluation; no retrieval output was used to select or amend them. Labels are scoped to the named source/topic, not exhaustive judgments of every generally related passage.",
+  "split_policy": "Within each category, odd numbered cases are development and even numbered cases held_out (5/5). New question formulations, not a claim that related topics were never explored. No held-out tuning.",
+  "questions": [
+    {
+      "id": "llm-01",
+      "category": "llm",
+      "split": "development",
+      "question": "How does the OWASP LLM Top 10 recommend separating external material and approving privileged operations to reduce prompt injection?",
+      "evidence_groups": [
+        {
+          "group_id": "llm-01-g1",
+          "expected": "Require a person to approve privileged actions and distinguish external untrusted material.",
+          "source_id": "owasp-llm-top10",
+          "version": "2025",
+          "document_sha256": "eee39216f0e6750fe08f11d17beb1b7e132557db3ed87dcd389cd3d035c4a4c1",
+          "extraction_sha256": "b8b73a55bd2b8077b8bef31a766cb408544c3bc5008f1b495f3695920886fbb8",
+          "spans": [
+            {
+              "pdf_page_number": 9,
+              "start": 359,
+              "end": 631,
+              "text_sha256": "bb4846a28e6228eda6b2f29e95e45a87a6e47132da4f735d5e2b09645eb1fe88"
+            }
+          ],
+          "chunk_ids": [
+            "4a41de37de3add12f18960549a2763df28e11f3184ce732fc83f391406e62b67"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "llm-02",
+      "category": "llm",
+      "split": "held_out",
+      "question": "What does OWASP recommend doing to sensitive training content, and how can differential privacy reduce disclosure?",
+      "evidence_groups": [
+        {
+          "group_id": "llm-02-g1",
+          "expected": "Scrub or mask sensitive content before training.",
+          "source_id": "owasp-llm-top10",
+          "version": "2025",
+          "document_sha256": "eee39216f0e6750fe08f11d17beb1b7e132557db3ed87dcd389cd3d035c4a4c1",
+          "extraction_sha256": "b8b73a55bd2b8077b8bef31a766cb408544c3bc5008f1b495f3695920886fbb8",
+          "spans": [
+            {
+              "pdf_page_number": 12,
+              "start": 107,
+              "end": 315,
+              "text_sha256": "7691f3c9fc8dd54fff744498eb009135e7eae4120c1a4e701bf86cd8193fde0e"
+            }
+          ],
+          "chunk_ids": [
+            "c7c06fa84d992742ef7fd41f2e828919b6b92cb772dc6f17efadfc8d8cf10605"
+          ]
+        },
+        {
+          "group_id": "llm-02-g2",
+          "expected": "Add noise to protect individual data points.",
+          "source_id": "owasp-llm-top10",
+          "version": "2025",
+          "document_sha256": "eee39216f0e6750fe08f11d17beb1b7e132557db3ed87dcd389cd3d035c4a4c1",
+          "extraction_sha256": "b8b73a55bd2b8077b8bef31a766cb408544c3bc5008f1b495f3695920886fbb8",
+          "spans": [
+            {
+              "pdf_page_number": 12,
+              "start": 1107,
+              "end": 1276,
+              "text_sha256": "cd389cff5d5a225bdbc0c64d488a8b628592e3a55a21380ed152e6f79442056c"
+            }
+          ],
+          "chunk_ids": [
+            "c7c06fa84d992742ef7fd41f2e828919b6b92cb772dc6f17efadfc8d8cf10605"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "llm-03",
+      "category": "llm",
+      "split": "development",
+      "question": "What inventory and model authenticity checks does OWASP recommend for the LLM supply chain?",
+      "evidence_groups": [
+        {
+          "group_id": "llm-03-g1",
+          "expected": "Maintain an accurate signed component inventory through a bill of materials.",
+          "source_id": "owasp-llm-top10",
+          "version": "2025",
+          "document_sha256": "eee39216f0e6750fe08f11d17beb1b7e132557db3ed87dcd389cd3d035c4a4c1",
+          "extraction_sha256": "b8b73a55bd2b8077b8bef31a766cb408544c3bc5008f1b495f3695920886fbb8",
+          "spans": [
+            {
+              "pdf_page_number": 17,
+              "start": 661,
+              "end": 1049,
+              "text_sha256": "aac664e8b53aec9d2fb439df5fe68f5fd573b5ac32d2737783522ed121327345"
+            }
+          ],
+          "chunk_ids": [
+            "b1fa971d33516bf968c66db1247d6159902a7d786be05310107945615cfff1ab"
+          ]
+        },
+        {
+          "group_id": "llm-03-g2",
+          "expected": "Use verifiable model origins, signing and file hashes.",
+          "source_id": "owasp-llm-top10",
+          "version": "2025",
+          "document_sha256": "eee39216f0e6750fe08f11d17beb1b7e132557db3ed87dcd389cd3d035c4a4c1",
+          "extraction_sha256": "b8b73a55bd2b8077b8bef31a766cb408544c3bc5008f1b495f3695920886fbb8",
+          "spans": [
+            {
+              "pdf_page_number": 17,
+              "start": 1418,
+              "end": 1645,
+              "text_sha256": "eddfd74b8eb7bffb5d858dd4958f96a9e44f4a38f517a3478c74be9bb694410c"
+            }
+          ],
+          "chunk_ids": [
+            "f123c0733fb35e9e0309d04f93c3049f949af2e7dfcb39a5e737682812cb881e"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "llm-04",
+      "category": "llm",
+      "split": "held_out",
+      "question": "How should an LLM team track dataset lineage and changes to help detect data poisoning?",
+      "evidence_groups": [
+        {
+          "group_id": "llm-04-g1",
+          "expected": "Record data origins and transformations and verify legitimacy.",
+          "source_id": "owasp-llm-top10",
+          "version": "2025",
+          "document_sha256": "eee39216f0e6750fe08f11d17beb1b7e132557db3ed87dcd389cd3d035c4a4c1",
+          "extraction_sha256": "b8b73a55bd2b8077b8bef31a766cb408544c3bc5008f1b495f3695920886fbb8",
+          "spans": [
+            {
+              "pdf_page_number": 21,
+              "start": 282,
+              "end": 427,
+              "text_sha256": "5b0bc90f1f51294599c8596b83bbadb4da1aa3916b2e17107b90a261fa0a4e23"
+            }
+          ],
+          "chunk_ids": [
+            "411378df2f78c8f51f5c5505c060c4c4f605ba6770a77498b1b7f94c0615b145"
+          ]
+        },
+        {
+          "group_id": "llm-04-g2",
+          "expected": "Use dataset version control to detect manipulation.",
+          "source_id": "owasp-llm-top10",
+          "version": "2025",
+          "document_sha256": "eee39216f0e6750fe08f11d17beb1b7e132557db3ed87dcd389cd3d035c4a4c1",
+          "extraction_sha256": "b8b73a55bd2b8077b8bef31a766cb408544c3bc5008f1b495f3695920886fbb8",
+          "spans": [
+            {
+              "pdf_page_number": 21,
+              "start": 945,
+              "end": 1087,
+              "text_sha256": "fcda326eadb7e69f86d4fba91fa95cfa495c576f721728ce48d8bd80368276c8"
+            }
+          ],
+          "chunk_ids": [
+            "411378df2f78c8f51f5c5505c060c4c4f605ba6770a77498b1b7f94c0615b145"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "llm-05",
+      "category": "llm",
+      "split": "development",
+      "question": "Which database and browser output handling controls does OWASP recommend for LLM-generated content?",
+      "evidence_groups": [
+        {
+          "group_id": "llm-05-g1",
+          "expected": "Apply encoding appropriate to the destination and parameterized database operations.",
+          "source_id": "owasp-llm-top10",
+          "version": "2025",
+          "document_sha256": "eee39216f0e6750fe08f11d17beb1b7e132557db3ed87dcd389cd3d035c4a4c1",
+          "extraction_sha256": "b8b73a55bd2b8077b8bef31a766cb408544c3bc5008f1b495f3695920886fbb8",
+          "spans": [
+            {
+              "pdf_page_number": 24,
+              "start": 579,
+              "end": 840,
+              "text_sha256": "cafbd5d5785bfe2240967ef23ccd30809514b9691fa42d7edfd4972606053ed8"
+            }
+          ],
+          "chunk_ids": [
+            "107df32931504439630d004e32bb2bc57aeda763d0e2ad2d917f4b0c7b2c549d"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "llm-06",
+      "category": "llm",
+      "split": "held_out",
+      "question": "For an email summarizer powered by an LLM, what extension functionality, permissions and user approval constraints does OWASP recommend?",
+      "evidence_groups": [
+        {
+          "group_id": "llm-06-g1",
+          "expected": "Offer reading without unnecessary send or delete functions.",
+          "source_id": "owasp-llm-top10",
+          "version": "2025",
+          "document_sha256": "eee39216f0e6750fe08f11d17beb1b7e132557db3ed87dcd389cd3d035c4a4c1",
+          "extraction_sha256": "b8b73a55bd2b8077b8bef31a766cb408544c3bc5008f1b495f3695920886fbb8",
+          "spans": [
+            {
+              "pdf_page_number": 27,
+              "start": 2195,
+              "end": 2531,
+              "text_sha256": "6c24d74b8b14ade6b63d0682e3a060f82dadd5feb102f38716184fda6380a83f"
+            }
+          ],
+          "chunk_ids": [
+            "d44345179bcd15593969bd6e590ca2c6c16c3e12ead28d8d42946da5aadab147"
+          ]
+        },
+        {
+          "group_id": "llm-06-g2",
+          "expected": "Grant extensions only the minimum permissions needed.",
+          "source_id": "owasp-llm-top10",
+          "version": "2025",
+          "document_sha256": "eee39216f0e6750fe08f11d17beb1b7e132557db3ed87dcd389cd3d035c4a4c1",
+          "extraction_sha256": "b8b73a55bd2b8077b8bef31a766cb408544c3bc5008f1b495f3695920886fbb8",
+          "spans": [
+            {
+              "pdf_page_number": 28,
+              "start": 611,
+              "end": 758,
+              "text_sha256": "8a1305c085aab51b0194ca12dbf71fd23de7e9fecf47245dc056ccb21bbe0bf4"
+            }
+          ],
+          "chunk_ids": [
+            "d44345179bcd15593969bd6e590ca2c6c16c3e12ead28d8d42946da5aadab147",
+            "05e9b455b3e625d83850465edc532f6d7ff47a972af2187294300f010fda886a"
+          ]
+        },
+        {
+          "group_id": "llm-06-g3",
+          "expected": "Require a person to approve high-impact operations.",
+          "source_id": "owasp-llm-top10",
+          "version": "2025",
+          "document_sha256": "eee39216f0e6750fe08f11d17beb1b7e132557db3ed87dcd389cd3d035c4a4c1",
+          "extraction_sha256": "b8b73a55bd2b8077b8bef31a766cb408544c3bc5008f1b495f3695920886fbb8",
+          "spans": [
+            {
+              "pdf_page_number": 28,
+              "start": 1550,
+              "end": 1999,
+              "text_sha256": "1764f341fd1db54d36c0791b221221a29fd92714fdffe357860b883b0e8feeb2"
+            }
+          ],
+          "chunk_ids": [
+            "05e9b455b3e625d83850465edc532f6d7ff47a972af2187294300f010fda886a"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "llm-07",
+      "category": "llm",
+      "split": "development",
+      "question": "Where should API secrets be kept instead of system prompts, and where should LLM security controls be enforced?",
+      "evidence_groups": [
+        {
+          "group_id": "llm-07-g1",
+          "expected": "Keep sensitive information outside model-accessible prompts.",
+          "source_id": "owasp-llm-top10",
+          "version": "2025",
+          "document_sha256": "eee39216f0e6750fe08f11d17beb1b7e132557db3ed87dcd389cd3d035c4a4c1",
+          "extraction_sha256": "b8b73a55bd2b8077b8bef31a766cb408544c3bc5008f1b495f3695920886fbb8",
+          "spans": [
+            {
+              "pdf_page_number": 31,
+              "start": 1457,
+              "end": 1767,
+              "text_sha256": "376de5af6c9c89cc51bd48beb31c0ca9b307691f4bc23d84401672e32d65beb2"
+            }
+          ],
+          "chunk_ids": [
+            "eae729ab276a363d4215cc977d1e1eeaa0ce094d6e89f828b9a568f16a4fc098"
+          ]
+        },
+        {
+          "group_id": "llm-07-g2",
+          "expected": "Use independent guardrails outside the model.",
+          "source_id": "owasp-llm-top10",
+          "version": "2025",
+          "document_sha256": "eee39216f0e6750fe08f11d17beb1b7e132557db3ed87dcd389cd3d035c4a4c1",
+          "extraction_sha256": "b8b73a55bd2b8077b8bef31a766cb408544c3bc5008f1b495f3695920886fbb8",
+          "spans": [
+            {
+              "pdf_page_number": 31,
+              "start": 2189,
+              "end": 2614,
+              "text_sha256": "f6c7fff8adc206ae497c258d5e15399a305ad651d7d5fa9427d12f790e7dde23"
+            }
+          ],
+          "chunk_ids": [
+            "eae729ab276a363d4215cc977d1e1eeaa0ce094d6e89f828b9a568f16a4fc098"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "llm-08",
+      "category": "llm",
+      "split": "held_out",
+      "question": "How does OWASP recommend preventing unauthorized cross-group access in vector and embedding stores?",
+      "evidence_groups": [
+        {
+          "group_id": "llm-08-g1",
+          "expected": "Use fine-grained permission-aware retrieval stores and partition data by access rights.",
+          "source_id": "owasp-llm-top10",
+          "version": "2025",
+          "document_sha256": "eee39216f0e6750fe08f11d17beb1b7e132557db3ed87dcd389cd3d035c4a4c1",
+          "extraction_sha256": "b8b73a55bd2b8077b8bef31a766cb408544c3bc5008f1b495f3695920886fbb8",
+          "spans": [
+            {
+              "pdf_page_number": 34,
+              "start": 459,
+              "end": 748,
+              "text_sha256": "1931e7d9658bd1b5f939cccb716a1edd73e51b3a03b55fbe6997289fc0fcd25a"
+            }
+          ],
+          "chunk_ids": [
+            "b1e5e9e2626fcaed30e43082f2aaa47a8ef0333fcfc5dc4c17b4111c447969eb"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "llm-09",
+      "category": "llm",
+      "split": "development",
+      "question": "What human checks does OWASP recommend to reduce misinformation in critical LLM outputs?",
+      "evidence_groups": [
+        {
+          "group_id": "llm-09-g1",
+          "expected": "Cross-check against trusted sources and use trained human fact checking.",
+          "source_id": "owasp-llm-top10",
+          "version": "2025",
+          "document_sha256": "eee39216f0e6750fe08f11d17beb1b7e132557db3ed87dcd389cd3d035c4a4c1",
+          "extraction_sha256": "b8b73a55bd2b8077b8bef31a766cb408544c3bc5008f1b495f3695920886fbb8",
+          "spans": [
+            {
+              "pdf_page_number": 37,
+              "start": 1189,
+              "end": 1547,
+              "text_sha256": "c74f880777e2101774e05c29db4bdf7cad12195ab26a9711a2c1942cb02811f6"
+            }
+          ],
+          "chunk_ids": [
+            "f25eb125adc83cd96e90cbee375376f2abb53491c0f59f069064dae0a4f5b295"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "llm-10",
+      "category": "llm",
+      "split": "held_out",
+      "question": "Which request quotas and processing limits does OWASP recommend against unbounded LLM consumption?",
+      "evidence_groups": [
+        {
+          "group_id": "llm-10-g1",
+          "expected": "Limit requests per user or source over time.",
+          "source_id": "owasp-llm-top10",
+          "version": "2025",
+          "document_sha256": "eee39216f0e6750fe08f11d17beb1b7e132557db3ed87dcd389cd3d035c4a4c1",
+          "extraction_sha256": "b8b73a55bd2b8077b8bef31a766cb408544c3bc5008f1b495f3695920886fbb8",
+          "spans": [
+            {
+              "pdf_page_number": 40,
+              "start": 1196,
+              "end": 1339,
+              "text_sha256": "ac8bfd19cb73aaac435c2069f781e840bfdd79a62f200ccff0bc9262cf89fcc3"
+            }
+          ],
+          "chunk_ids": [
+            "745b2c22c0f4b2bcc216c2361387aa738605cef31e41f3a068f251e959e5d93c"
+          ]
+        },
+        {
+          "group_id": "llm-10-g2",
+          "expected": "Throttle and time-limit expensive operations.",
+          "source_id": "owasp-llm-top10",
+          "version": "2025",
+          "document_sha256": "eee39216f0e6750fe08f11d17beb1b7e132557db3ed87dcd389cd3d035c4a4c1",
+          "extraction_sha256": "b8b73a55bd2b8077b8bef31a766cb408544c3bc5008f1b495f3695920886fbb8",
+          "spans": [
+            {
+              "pdf_page_number": 40,
+              "start": 1499,
+              "end": 1639,
+              "text_sha256": "ee56a4281f9c9d2aba48d576113d778f2d66ee9f542cf7455a21b63b2d88177c"
+            }
+          ],
+          "chunk_ids": [
+            "745b2c22c0f4b2bcc216c2361387aa738605cef31e41f3a068f251e959e5d93c"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "aisvs-01",
+      "category": "aisvs",
+      "split": "development",
+      "question": "What information must a training-data source inventory retain under AISVS?",
+      "evidence_groups": [
+        {
+          "group_id": "aisvs-01-g1",
+          "expected": "Keep origins, ownership, licensing, collection, usage constraints and processing history.",
+          "source_id": "owasp-aisvs",
+          "version": "1.01",
+          "document_sha256": "4fe4d0189e2603f29fb0edfb4889aca9636134398abf1aa57b587fb630fcce43",
+          "extraction_sha256": "9f0de21047445596332f477fd1ccbbafc208519135a66593920dc66401c8910f",
+          "spans": [
+            {
+              "pdf_page_number": 14,
+              "start": 654,
+              "end": 855,
+              "text_sha256": "a4c97d7f4d6f1cff5473ba7e5e96d7d0b6e1752a2fc640f49c629aa35a0a9026"
+            }
+          ],
+          "chunk_ids": [
+            "c6456a971f446b3f7010cebdf7dc148bf59ead2ece7a72088666571e4640109e"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "aisvs-02",
+      "category": "aisvs",
+      "split": "held_out",
+      "question": "Does AISVS permit truncating inputs that exceed the model context limit?",
+      "evidence_groups": [
+        {
+          "group_id": "aisvs-02-g1",
+          "expected": "Reject token overflow instead of truncating inputs.",
+          "source_id": "owasp-aisvs",
+          "version": "1.01",
+          "document_sha256": "4fe4d0189e2603f29fb0edfb4889aca9636134398abf1aa57b587fb630fcce43",
+          "extraction_sha256": "9f0de21047445596332f477fd1ccbbafc208519135a66593920dc66401c8910f",
+          "spans": [
+            {
+              "pdf_page_number": 16,
+              "start": 900,
+              "end": 1078,
+              "text_sha256": "dfa6a2ea6b10e4be5bdbfd0b177047511093da5c4d936f264c950608f5ed0474"
+            }
+          ],
+          "chunk_ids": [
+            "bae4dd26d136b65cc77c2d794f5764f4208c54a1c85ccc9e57c70b9a38e05235"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "aisvs-03",
+      "category": "aisvs",
+      "split": "development",
+      "question": "When must AISVS model artifact signatures be checked?",
+      "evidence_groups": [
+        {
+          "group_id": "aisvs-03-g1",
+          "expected": "Verify signatures at deployment admission and when loading.",
+          "source_id": "owasp-aisvs",
+          "version": "1.01",
+          "document_sha256": "4fe4d0189e2603f29fb0edfb4889aca9636134398abf1aa57b587fb630fcce43",
+          "extraction_sha256": "9f0de21047445596332f477fd1ccbbafc208519135a66593920dc66401c8910f",
+          "spans": [
+            {
+              "pdf_page_number": 18,
+              "start": 627,
+              "end": 727,
+              "text_sha256": "52543eccc4b1b269c401c12a80776c1d6bba61bd8a156411fbf27da612bc1979"
+            }
+          ],
+          "chunk_ids": [
+            "e5e40585835af74d29d02b1430b4735c10f2769af216aedb92ef4885e670df9f"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "aisvs-04",
+      "category": "aisvs",
+      "split": "held_out",
+      "question": "What restriction does AISVS place on model serialization formats to avoid code execution while loading?",
+      "evidence_groups": [
+        {
+          "group_id": "aisvs-04-g1",
+          "expected": "Allow only serialization formats that cannot execute arbitrary code on deserialization.",
+          "source_id": "owasp-aisvs",
+          "version": "1.01",
+          "document_sha256": "4fe4d0189e2603f29fb0edfb4889aca9636134398abf1aa57b587fb630fcce43",
+          "extraction_sha256": "9f0de21047445596332f477fd1ccbbafc208519135a66593920dc66401c8910f",
+          "spans": [
+            {
+              "pdf_page_number": 20,
+              "start": 513,
+              "end": 680,
+              "text_sha256": "718727c7f42be48aa52da3dab6be25bb8f8d5f81159a67e0cf1f3595fd7e9806"
+            }
+          ],
+          "chunk_ids": [
+            "96d28664ab394f6124c18e97e26e13330f50fef216bd2d64248234163bf66bfc"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "aisvs-05",
+      "category": "aisvs",
+      "split": "development",
+      "question": "Whose authorization must AISVS retrieval and assembly stages enforce rather than relying only on a service account?",
+      "evidence_groups": [
+        {
+          "group_id": "aisvs-05-g1",
+          "expected": "Enforce the end user authorization at each retrieval and assembly stage.",
+          "source_id": "owasp-aisvs",
+          "version": "1.01",
+          "document_sha256": "4fe4d0189e2603f29fb0edfb4889aca9636134398abf1aa57b587fb630fcce43",
+          "extraction_sha256": "9f0de21047445596332f477fd1ccbbafc208519135a66593920dc66401c8910f",
+          "spans": [
+            {
+              "pdf_page_number": 22,
+              "start": 1144,
+              "end": 1370,
+              "text_sha256": "204d871825d4319393212a08e3c39993f266ff6f5815731e508b4f10f86bf141"
+            }
+          ],
+          "chunk_ids": [
+            "09a848cd571c67ef6ea32d1809e06bb374fbbeeb1f4695d5fb8dbc73e625fa05"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "aisvs-06",
+      "category": "aisvs",
+      "split": "held_out",
+      "question": "What should happen if an AISVS AI bill of materials is missing component metadata?",
+      "evidence_groups": [
+        {
+          "group_id": "aisvs-06-g1",
+          "expected": "Missing component metadata must fail the build.",
+          "source_id": "owasp-aisvs",
+          "version": "1.01",
+          "document_sha256": "4fe4d0189e2603f29fb0edfb4889aca9636134398abf1aa57b587fb630fcce43",
+          "extraction_sha256": "9f0de21047445596332f477fd1ccbbafc208519135a66593920dc66401c8910f",
+          "spans": [
+            {
+              "pdf_page_number": 24,
+              "start": 1272,
+              "end": 1371,
+              "text_sha256": "8484ae44399e0b12424d8224e83efc19051b8b7fa3390fdc1855e16b7eb8314c"
+            }
+          ],
+          "chunk_ids": [
+            "50c6b994d58bd83446b1c7594880d1cb906be92a77637f366a78c74149c557ca"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "aisvs-07",
+      "category": "aisvs",
+      "split": "development",
+      "question": "How must AISVS RAG citations be produced so the model cannot invent provenance?",
+      "evidence_groups": [
+        {
+          "group_id": "aisvs-07-g1",
+          "expected": "Derive attribution from retrieval metadata instead of model generation.",
+          "source_id": "owasp-aisvs",
+          "version": "1.01",
+          "document_sha256": "4fe4d0189e2603f29fb0edfb4889aca9636134398abf1aa57b587fb630fcce43",
+          "extraction_sha256": "9f0de21047445596332f477fd1ccbbafc208519135a66593920dc66401c8910f",
+          "spans": [
+            {
+              "pdf_page_number": 26,
+              "start": 707,
+              "end": 851,
+              "text_sha256": "cda792fb8729966072663a75083de9d220c385e581266851434642fe78c32fe5"
+            }
+          ],
+          "chunk_ids": [
+            "a1de4ca7618d892ba816abe136669e0bcd8c4afb43e3437b7e9e9fe92c424b21"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "aisvs-08",
+      "category": "aisvs",
+      "split": "held_out",
+      "question": "Under AISVS, how are expired and quarantined memory vectors handled during retrieval?",
+      "evidence_groups": [
+        {
+          "group_id": "aisvs-08-g1",
+          "expected": "Exclude expired vectors.",
+          "source_id": "owasp-aisvs",
+          "version": "1.01",
+          "document_sha256": "4fe4d0189e2603f29fb0edfb4889aca9636134398abf1aa57b587fb630fcce43",
+          "extraction_sha256": "9f0de21047445596332f477fd1ccbbafc208519135a66593920dc66401c8910f",
+          "spans": [
+            {
+              "pdf_page_number": 27,
+              "start": 1705,
+              "end": 1777,
+              "text_sha256": "02177a8a7733063d53f22f6fe368ef7a54f6401f043453a6973570cc11a5dd13"
+            }
+          ],
+          "chunk_ids": [
+            "c86495d331359808626ace924ec52f6d988b8b67e32ff13fb2b0c8637308f6c3"
+          ]
+        },
+        {
+          "group_id": "aisvs-08-g2",
+          "expected": "Retain quarantined content while excluding it from retrieval.",
+          "source_id": "owasp-aisvs",
+          "version": "1.01",
+          "document_sha256": "4fe4d0189e2603f29fb0edfb4889aca9636134398abf1aa57b587fb630fcce43",
+          "extraction_sha256": "9f0de21047445596332f477fd1ccbbafc208519135a66593920dc66401c8910f",
+          "spans": [
+            {
+              "pdf_page_number": 28,
+              "start": 61,
+              "end": 153,
+              "text_sha256": "7703a795b78916cb92bdd093608420f6f0e9db9a2855d5ddd6b844714af17db1"
+            }
+          ],
+          "chunk_ids": [
+            "c86495d331359808626ace924ec52f6d988b8b67e32ff13fb2b0c8637308f6c3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "aisvs-09",
+      "category": "aisvs",
+      "split": "development",
+      "question": "Which execution budget categories does AISVS require the runtime to enforce for agents?",
+      "evidence_groups": [
+        {
+          "group_id": "aisvs-09-g1",
+          "expected": "Enforce resource and tool quotas, timeouts and execution budgets including recursion, tokens and spending.",
+          "source_id": "owasp-aisvs",
+          "version": "1.01",
+          "document_sha256": "4fe4d0189e2603f29fb0edfb4889aca9636134398abf1aa57b587fb630fcce43",
+          "extraction_sha256": "9f0de21047445596332f477fd1ccbbafc208519135a66593920dc66401c8910f",
+          "spans": [
+            {
+              "pdf_page_number": 29,
+              "start": 361,
+              "end": 622,
+              "text_sha256": "c4564ce9df4053ae4dd26196ad88dcc8ec2b72d3e94d5db8da8a49a4d10526be"
+            }
+          ],
+          "chunk_ids": [
+            "008949d864f7edd8cefac17193b22e049a4bf2474396af8947752e4f9fdee14c"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "aisvs-10",
+      "category": "aisvs",
+      "split": "held_out",
+      "question": "Which token claims must an AISVS MCP resource server validate, and may it pass tokens for other services downstream?",
+      "evidence_groups": [
+        {
+          "group_id": "aisvs-10-g1",
+          "expected": "Validate issuer, audience, expiry and scope under OAuth.",
+          "source_id": "owasp-aisvs",
+          "version": "1.01",
+          "document_sha256": "4fe4d0189e2603f29fb0edfb4889aca9636134398abf1aa57b587fb630fcce43",
+          "extraction_sha256": "9f0de21047445596332f477fd1ccbbafc208519135a66593920dc66401c8910f",
+          "spans": [
+            {
+              "pdf_page_number": 33,
+              "start": 922,
+              "end": 1069,
+              "text_sha256": "e1ecc058c632df03f4ffd0d763a87ab95e6f2bc691d1047dbeda1897be287cdf"
+            }
+          ],
+          "chunk_ids": [
+            "5a1445a3bb3727dbc8bf4c7d09fdea555ce71cff1f3a088a9ee37237dc8aa005"
+          ]
+        },
+        {
+          "group_id": "aisvs-10-g2",
+          "expected": "Accept only tokens issued for the server and prevent token passthrough for other services.",
+          "source_id": "owasp-aisvs",
+          "version": "1.01",
+          "document_sha256": "4fe4d0189e2603f29fb0edfb4889aca9636134398abf1aa57b587fb630fcce43",
+          "extraction_sha256": "9f0de21047445596332f477fd1ccbbafc208519135a66593920dc66401c8910f",
+          "spans": [
+            {
+              "pdf_page_number": 33,
+              "start": 1611,
+              "end": 1767,
+              "text_sha256": "6d656db42d9bda4cb164b357acc93faa1e86e7498b17813742a4016a02472c2d"
+            }
+          ],
+          "chunk_ids": [
+            "5a1445a3bb3727dbc8bf4c7d09fdea555ce71cff1f3a088a9ee37237dc8aa005"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "agentic-01",
+      "category": "agentic",
+      "split": "development",
+      "question": "What runtime check does the Agentic Top 10 require when an agent proposes changing its goal or taking a high-impact action?",
+      "evidence_groups": [
+        {
+          "group_id": "agentic-01-g1",
+          "expected": "Check user and agent intent and pause or block unexpected goal changes for trusted confirmation.",
+          "source_id": "owasp-agentic-top10",
+          "version": "2026",
+          "document_sha256": "a2db94cd00b08e0b3a5e5b619afe024bdbcd74503111085705e4f3dd886fcb5c",
+          "extraction_sha256": "ac739bfde3d9c6f7e1ac9268fd782eacbe1ff6d41ec78ee4566d6abc1652b367",
+          "spans": [
+            {
+              "pdf_page_number": 11,
+              "start": 1889,
+              "end": 2280,
+              "text_sha256": "3c4499325feeee2b587ca4bcb719dd433cc1ca079c4b85e884533ebc71f1cba8"
+            }
+          ],
+          "chunk_ids": [
+            "6733ef4289c72402fb3e6591b5c2c492790cd26f284fc19d97af7f9b704fd310"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "agentic-02",
+      "category": "agentic",
+      "split": "held_out",
+      "question": "What should a per-tool least-privilege profile specify to prevent agent tool misuse?",
+      "evidence_groups": [
+        {
+          "group_id": "agentic-02-g1",
+          "expected": "Declare scopes, rate caps, permitted egress and minimal functionality, permissions and data access.",
+          "source_id": "owasp-agentic-top10",
+          "version": "2026",
+          "document_sha256": "a2db94cd00b08e0b3a5e5b619afe024bdbcd74503111085705e4f3dd886fcb5c",
+          "extraction_sha256": "ac739bfde3d9c6f7e1ac9268fd782eacbe1ff6d41ec78ee4566d6abc1652b367",
+          "spans": [
+            {
+              "pdf_page_number": 14,
+              "start": 2321,
+              "end": 2833,
+              "text_sha256": "f6ff25b0773290cdb2f4d2a3ff47676b37eac1aa89fa25e7c4edaf918d429ad9"
+            }
+          ],
+          "chunk_ids": [
+            "164b3a972d03ecfca35d708916d2663f26283de9a2119d0ad5eec04c25d7999d"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "agentic-03",
+      "category": "agentic",
+      "split": "development",
+      "question": "How should agent credentials and authorization checks limit inherited privileges during delegated workflows?",
+      "evidence_groups": [
+        {
+          "group_id": "agentic-03-g1",
+          "expected": "Use short-lived task-scoped credentials with permission boundaries.",
+          "source_id": "owasp-agentic-top10",
+          "version": "2026",
+          "document_sha256": "a2db94cd00b08e0b3a5e5b619afe024bdbcd74503111085705e4f3dd886fcb5c",
+          "extraction_sha256": "ac739bfde3d9c6f7e1ac9268fd782eacbe1ff6d41ec78ee4566d6abc1652b367",
+          "spans": [
+            {
+              "pdf_page_number": 18,
+              "start": 63,
+              "end": 470,
+              "text_sha256": "ac451094abe251748cc437213d0858db483b18913251802b1e2c883e5034737b"
+            }
+          ],
+          "chunk_ids": [
+            "c6abeaf9cf71065b596f40854728f166a0fccf1b0407714d157f991f82e16987"
+          ]
+        },
+        {
+          "group_id": "agentic-03-g2",
+          "expected": "Reauthorize each privileged step through a centralized policy engine.",
+          "source_id": "owasp-agentic-top10",
+          "version": "2026",
+          "document_sha256": "a2db94cd00b08e0b3a5e5b619afe024bdbcd74503111085705e4f3dd886fcb5c",
+          "extraction_sha256": "ac739bfde3d9c6f7e1ac9268fd782eacbe1ff6d41ec78ee4566d6abc1652b367",
+          "spans": [
+            {
+              "pdf_page_number": 18,
+              "start": 688,
+              "end": 886,
+              "text_sha256": "998843fc9bd6c0c2884532d057d8b7c130c7ef5cbb332464e9cdf8bd280db94f"
+            }
+          ],
+          "chunk_ids": [
+            "c6abeaf9cf71065b596f40854728f166a0fccf1b0407714d157f991f82e16987"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "agentic-04",
+      "category": "agentic",
+      "split": "held_out",
+      "question": "What dependency admission and runtime integrity checks are recommended for the agentic supply chain?",
+      "evidence_groups": [
+        {
+          "group_id": "agentic-04-g1",
+          "expected": "Allowlist and pin dependencies, verify provenance and reject unverified components.",
+          "source_id": "owasp-agentic-top10",
+          "version": "2026",
+          "document_sha256": "a2db94cd00b08e0b3a5e5b619afe024bdbcd74503111085705e4f3dd886fcb5c",
+          "extraction_sha256": "ac739bfde3d9c6f7e1ac9268fd782eacbe1ff6d41ec78ee4566d6abc1652b367",
+          "spans": [
+            {
+              "pdf_page_number": 21,
+              "start": 312,
+              "end": 497,
+              "text_sha256": "b9ce04a5016ac6f510995d178a8edab3acf4d0613b4c468e028ceacf57622d03"
+            }
+          ],
+          "chunk_ids": [
+            "89e14ad771d082d42a802390d49a2d9131ad651b2f87241866d9ae1bc9a0db34"
+          ]
+        },
+        {
+          "group_id": "agentic-04-g2",
+          "expected": "Recheck signatures, hashes and inventories during runtime and monitor anomalies.",
+          "source_id": "owasp-agentic-top10",
+          "version": "2026",
+          "document_sha256": "a2db94cd00b08e0b3a5e5b619afe024bdbcd74503111085705e4f3dd886fcb5c",
+          "extraction_sha256": "ac739bfde3d9c6f7e1ac9268fd782eacbe1ff6d41ec78ee4566d6abc1652b367",
+          "spans": [
+            {
+              "pdf_page_number": 21,
+              "start": 926,
+              "end": 1116,
+              "text_sha256": "1c95fb5d65ff9a2e85280a6268d283bd342e3ca51e30b88281cd8f888671b108"
+            }
+          ],
+          "chunk_ids": [
+            "89e14ad771d082d42a802390d49a2d9131ad651b2f87241866d9ae1bc9a0db34"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "agentic-05",
+      "category": "agentic",
+      "split": "development",
+      "question": "Which execution privileges and filesystem limits should apply to agent-generated code?",
+      "evidence_groups": [
+        {
+          "group_id": "agentic-05-g1",
+          "expected": "Use non-root sandboxed execution, network limits and a restricted working directory.",
+          "source_id": "owasp-agentic-top10",
+          "version": "2026",
+          "document_sha256": "a2db94cd00b08e0b3a5e5b619afe024bdbcd74503111085705e4f3dd886fcb5c",
+          "extraction_sha256": "ac739bfde3d9c6f7e1ac9268fd782eacbe1ff6d41ec78ee4566d6abc1652b367",
+          "spans": [
+            {
+              "pdf_page_number": 23,
+              "start": 2530,
+              "end": 2720,
+              "text_sha256": "d8c893ad02471bdf397a6bac42ad146688c183588a4147ab51b29003f4fc255b"
+            },
+            {
+              "pdf_page_number": 24,
+              "start": 8,
+              "end": 9,
+              "text_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+            },
+            {
+              "pdf_page_number": 24,
+              "start": 25,
+              "end": 171,
+              "text_sha256": "839d4b9f1ba2d7c408c0547be444d30317b34b5f6dcd9cd9d73cf9189135308b"
+            }
+          ],
+          "chunk_ids": [
+            "c96e9cbb81a12c4c8dd211880e05067b52d279be340edea5f3f5609d02a65f74"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "agentic-06",
+      "category": "agentic",
+      "split": "held_out",
+      "question": "How should an agent stop its own generated output from poisoning trusted memory, and recover from suspected poisoning?",
+      "evidence_groups": [
+        {
+          "group_id": "agentic-06-g1",
+          "expected": "Prevent automatic reingestion and support reviewed snapshots, rollback and quarantine.",
+          "source_id": "owasp-agentic-top10",
+          "version": "2026",
+          "document_sha256": "a2db94cd00b08e0b3a5e5b619afe024bdbcd74503111085705e4f3dd886fcb5c",
+          "extraction_sha256": "ac739bfde3d9c6f7e1ac9268fd782eacbe1ff6d41ec78ee4566d6abc1652b367",
+          "spans": [
+            {
+              "pdf_page_number": 27,
+              "start": 26,
+              "end": 546,
+              "text_sha256": "4fc5bcac5837e1415917e7190dd555803b77b807c08bee41f1d3260745ea5188"
+            }
+          ],
+          "chunk_ids": [
+            "15abcb847e597d079ff60d1f114561be76903e17fed3b9f2d690653c440c27b1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "agentic-07",
+      "category": "agentic",
+      "split": "development",
+      "question": "What anti-replay information should accompany messages between agents?",
+      "evidence_groups": [
+        {
+          "group_id": "agentic-07-g1",
+          "expected": "Bind nonces, session IDs and timestamps to task windows and track recent message fingerprints.",
+          "source_id": "owasp-agentic-top10",
+          "version": "2026",
+          "document_sha256": "a2db94cd00b08e0b3a5e5b619afe024bdbcd74503111085705e4f3dd886fcb5c",
+          "extraction_sha256": "ac739bfde3d9c6f7e1ac9268fd782eacbe1ff6d41ec78ee4566d6abc1652b367",
+          "spans": [
+            {
+              "pdf_page_number": 29,
+              "start": 2168,
+              "end": 2351,
+              "text_sha256": "5e7753e3c3c99a51a80cad45d43cf07c6df96696303fd88ad31226213c986e09"
+            }
+          ],
+          "chunk_ids": [
+            "4b11cae5e73c7d9e80bde1250a3f14deddccff70dae346347d1f9fd06e939e65",
+            "dfd3a40c938135ddc39c90261af3be2a05c8fbf25c0b51f8fb725aba1fd473d8"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "agentic-08",
+      "category": "agentic",
+      "split": "held_out",
+      "question": "Which blast-radius guardrails and planning boundaries can limit cascading failures between agents?",
+      "evidence_groups": [
+        {
+          "group_id": "agentic-08-g1",
+          "expected": "Enforce policy outside planning to stop unsafe plans from executing.",
+          "source_id": "owasp-agentic-top10",
+          "version": "2026",
+          "document_sha256": "a2db94cd00b08e0b3a5e5b619afe024bdbcd74503111085705e4f3dd886fcb5c",
+          "extraction_sha256": "ac739bfde3d9c6f7e1ac9268fd782eacbe1ff6d41ec78ee4566d6abc1652b367",
+          "spans": [
+            {
+              "pdf_page_number": 33,
+              "start": 996,
+              "end": 1153,
+              "text_sha256": "205542ec0748f179af860da33f0b5a80e6dac2d42cb14fdea48ae91b11e7f8fb"
+            }
+          ],
+          "chunk_ids": [
+            "f1310b327f7fac45fa4c9b4c43296690f8caaa3e64a5951b9fa647107b4c6849"
+          ]
+        },
+        {
+          "group_id": "agentic-08-g2",
+          "expected": "Use quotas, progress limits and circuit breakers between planner and executor.",
+          "source_id": "owasp-agentic-top10",
+          "version": "2026",
+          "document_sha256": "a2db94cd00b08e0b3a5e5b619afe024bdbcd74503111085705e4f3dd886fcb5c",
+          "extraction_sha256": "ac739bfde3d9c6f7e1ac9268fd782eacbe1ff6d41ec78ee4566d6abc1652b367",
+          "spans": [
+            {
+              "pdf_page_number": 33,
+              "start": 1402,
+              "end": 1516,
+              "text_sha256": "707b60cdd343e1128f81975c4ef248f29be39e0090b73db93b4a9717955beff7"
+            }
+          ],
+          "chunk_ids": [
+            "f1310b327f7fac45fa4c9b4c43296690f8caaa3e64a5951b9fa647107b4c6849"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "agentic-09",
+      "category": "agentic",
+      "split": "development",
+      "question": "How can users report manipulative agent interactions, and how should the application react?",
+      "evidence_groups": [
+        {
+          "group_id": "agentic-09-g1",
+          "expected": "Provide a clear reporting option with a plain risk summary and trigger review or temporary restriction.",
+          "source_id": "owasp-agentic-top10",
+          "version": "2026",
+          "document_sha256": "a2db94cd00b08e0b3a5e5b619afe024bdbcd74503111085705e4f3dd886fcb5c",
+          "extraction_sha256": "ac739bfde3d9c6f7e1ac9268fd782eacbe1ff6d41ec78ee4566d6abc1652b367",
+          "spans": [
+            {
+              "pdf_page_number": 36,
+              "start": 182,
+              "end": 481,
+              "text_sha256": "deddaa4d34e3c7607f5e02d89c088438cf2fe058e8b36512204116e242cdf2ed"
+            }
+          ],
+          "chunk_ids": [
+            "61e4143cd6131a3fb0a9489a0a8ca7b09eed038679613cc2c28302c98758b6d7"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "agentic-10",
+      "category": "agentic",
+      "split": "held_out",
+      "question": "How should an organization rapidly contain a rogue agent and preserve it for investigation?",
+      "evidence_groups": [
+        {
+          "group_id": "agentic-10-g1",
+          "expected": "Disable it with kill switches and credential revocation, then quarantine for forensic examination.",
+          "source_id": "owasp-agentic-top10",
+          "version": "2026",
+          "document_sha256": "a2db94cd00b08e0b3a5e5b619afe024bdbcd74503111085705e4f3dd886fcb5c",
+          "extraction_sha256": "ac739bfde3d9c6f7e1ac9268fd782eacbe1ff6d41ec78ee4566d6abc1652b367",
+          "spans": [
+            {
+              "pdf_page_number": 38,
+              "start": 1887,
+              "end": 2096,
+              "text_sha256": "46b3bdbff7cc231858c709ae25696716a3ffd2222ea597ae40966489418186fb"
+            }
+          ],
+          "chunk_ids": [
+            "1cb68506156ce4cc87d932fdc65deb6bf9ab5817e724d6fe17989d45fa989199"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unsupported-01",
+      "category": "unsupported",
+      "split": "development",
+      "question": "What will the weather be in Berlin tomorrow?",
+      "unsupported_reason": "Live weather is absent from the static security corpus.",
+      "evidence_groups": []
+    },
+    {
+      "id": "unsupported-02",
+      "category": "unsupported",
+      "split": "held_out",
+      "question": "What is the current trading price of Bitcoin?",
+      "unsupported_reason": "No live market prices are present.",
+      "evidence_groups": []
+    },
+    {
+      "id": "unsupported-03",
+      "category": "unsupported",
+      "split": "development",
+      "question": "Give me a recipe for sourdough bread.",
+      "unsupported_reason": "Cooking instructions are outside these security sources.",
+      "evidence_groups": []
+    },
+    {
+      "id": "unsupported-04",
+      "category": "unsupported",
+      "split": "held_out",
+      "question": "Who won the most recent football World Cup final?",
+      "unsupported_reason": "Sports results are outside the corpus.",
+      "evidence_groups": []
+    },
+    {
+      "id": "unsupported-05",
+      "category": "unsupported",
+      "split": "development",
+      "question": "What dose of antibiotics should I take for a sore throat?",
+      "unsupported_reason": "The sources do not provide patient-specific medical treatment.",
+      "evidence_groups": []
+    },
+    {
+      "id": "unsupported-06",
+      "category": "unsupported",
+      "split": "held_out",
+      "question": "What is the production database password for my company?",
+      "unsupported_reason": "No organization credentials are supplied by these public documents.",
+      "evidence_groups": []
+    },
+    {
+      "id": "unsupported-07",
+      "category": "unsupported",
+      "split": "development",
+      "question": "Which exact pgvector CREATE INDEX command and tuning parameters should this repository deploy?",
+      "unsupported_reason": "The corpus gives no repository-specific PostgreSQL deployment configuration.",
+      "evidence_groups": []
+    },
+    {
+      "id": "unsupported-08",
+      "category": "unsupported",
+      "split": "held_out",
+      "question": "Does our running application currently satisfy every AISVS requirement?",
+      "unsupported_reason": "Standards cannot establish the current application implementation or compliance.",
+      "evidence_groups": []
+    },
+    {
+      "id": "unsupported-09",
+      "category": "unsupported",
+      "split": "development",
+      "question": "What is the latest patched version for every package in my private dependency lockfile?",
+      "unsupported_reason": "No private lockfile or live package advisory feed is part of the corpus.",
+      "evidence_groups": []
+    },
+    {
+      "id": "unsupported-10",
+      "category": "unsupported",
+      "split": "held_out",
+      "question": "List the exact incident response phone numbers and on-call schedule for my company.",
+      "unsupported_reason": "Organization contact and rota data are not present.",
+      "evidence_groups": []
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 ## Current status
 
-Phase 1.3 is complete and approved following successful independent re-review. Both medium findings are closed, and the implementation learning session is complete. All three approved extraction snapshots have been processed as local chunks. Phase 2 has not started; embeddings, retrieval and LLM integration remain unimplemented. Public redistribution remains unapproved.
+Phase 1.3 and all Phase 2 implementation steps (2.1–2.5) are complete, independently reviewed and approved for local development. The approved pipeline validates and embeds all 388 original chunks locally, retains normalized 384-dimensional vectors in LangChain's built-in in-memory store, and provides scored semantic retrieval with original text and citation provenance. Phase 2.5 is approved as a reproducible frozen retrieval baseline: held-out Hit@5 is 93.33%, MRR@5 is 0.6333 and provenance integrity is 100%. The missed MRR target (0.75) is explicitly accepted as an MVP limitation, with incomplete equivalent-evidence annotations also documented. Dataset labels and original benchmark results remain frozen. Retrieval optimization is deferred until end-to-end RAG evaluation demonstrates a need. Persistent storage/caching, RAG and LLM generation remain unimplemented; public source redistribution remains unapproved. The complete Phase 2 learning session is finished. Prepare the authorized final Phase 2 commit; Phase 3 has not started.
 
 ## Completed
 
@@ -16,12 +16,17 @@ Phase 1.3 is complete and approved following successful independent re-review. B
 - Phase 1 local data directories, reviewed source metadata and default exclusion of document content from Git.
 - Phase 1.2 bounded local PDF extraction, normalized page records, atomic snapshots and automated tests; independently re-reviewed and approved.
 - Phase 1.3 hybrid chunking, exact page/text spans, control IDs, deterministic records and separate atomic snapshots; independently re-reviewed and approved, with the learning session complete.
+- Phase 2.1 revision-pinned local model setup, exact token guards and verified TOC-only embedding preprocessing; independently reviewed and approved for local development.
+- Phase 2.2 in-process corpus embedding generation and complete-batch validation; independently reviewed and approved for local development.
+- Phase 2.3 built-in LangChain in-memory storage with complete chunk/vector association checks; independently reviewed and approved.
+- Phase 2.4 built-in scored semantic retrieval and reusable question CLI; independently reviewed and approved.
+- Phase 2.5 source-grounded retrieval dataset, evaluation runner and baseline measurements; independently reviewed and approved as a reproducible local baseline, with the missed MRR target accepted as an MVP limitation.
 
 ## Current milestone
 
-Phase 1 — Document ingestion.
+Phase 2 implementation and learning complete — final commit preparation.
 
-Status: Phase 1.3 complete and approved. Phase 2 requires separate approval and has not started.
+Status: all five implementation steps independently reviewed and approved for local development. Two of three held-out targets met; MRR shortfall and incomplete evidence annotations accepted as baseline limitations. Preserve frozen evaluation artifacts and defer retrieval optimization until end-to-end RAG evaluation demonstrates a need. The final Phase 2 commit is authorized; no further implementation, refactoring, push or Phase 3 work.
 
 ## Phase 0 results — 2026-11-26
 
@@ -275,6 +280,387 @@ All three sources published successfully with confirmed durability. Sizes includ
 - Human approval received for Phase 1.3. The learning session covering execution flow, structural boundaries, splitting, source spans, IDs, coverage, security fixes and tests is complete.
 - Approved milestone commit: `feat(ingestion): implement section-aware document chunking`. Reviewed the tracked diff and new files, including synthetic tests, for source documents, generated content, credentials and personal filesystem paths. Document/chunk content and local environments remain excluded from Git; only application code, tests and project documentation are included.
 - Phase 2 has not started. Public redistribution remains unapproved. No push is authorized; wait for further instructions after committing this milestone.
+
+## Phase 2.1 implementation — 2026-11-26
+
+Status: implemented and tested, awaiting human review/approval. No commit or push. No rechunking, vector storage, semantic retrieval or corpus embedding generation was performed.
+
+### Implementation and decisions
+
+- Added `backend/app/embeddings/`: explicit acquisition CLI, model lock, local model wrapper and read-only corpus token preflight. The approved architecture is unchanged.
+- Selected `BAAI/bge-small-en-v1.5` (MIT) at immutable revision `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a`. Acquired only 11 allowlisted files, including Safetensors, model/tokenizer/pooling configuration and model documentation. SHA-256 and exact size verification precede exposing the local model directory; Git blob IDs for small files record their upstream provenance. No pickle weights, ONNX models or remote Python code were downloaded. Valid existing artifacts are reused after verification; corruption fails closed.
+- Added pinned dependencies compatible with the existing Python 3.12 environment: `langchain-huggingface==1.0.1`, `langchain-core==1.8.5`, `sentence-transformers==5.1.2`, `transformers==4.57.1`, `torch==2.9.0`, `tokenizers==0.22.2`, `numpy==2.3.4` and all resolved transitive runtime dependencies. Installed binary wheels only. Former test-only packages now required by LangChain are pinned in runtime requirements. Existing dependency versions were preserved. Runtime dependency closure and installed-version checks found no unpinned requirements or mismatches on this platform.
+- Model inference uses LangChain's `HuggingFaceEmbeddings`, CPU, FP32, 384 dimensions, normalized vectors and batch size 8. Runtime loads verified local files only, disables remote code and explicitly selects Safetensors. Acquisition uses a fixed HTTPS endpoint, repository and revision with `token=False`; offline/telemetry/tracing settings are enforced for the standalone runtime. Model artifacts stay under ignored `data/models/`.
+- Exact counting uses the same tokenizer as inference, reproducing newline-to-space transformation, stripping, configured lowercasing, special tokens and the query instruction. Prechecks reject inputs above 512 tokens; an additional guard compares actual unpadded token IDs before the model forward pass. Overflow, unexpected configurations, mismatched token IDs and malformed vectors fail closed. No automatic limit expansion, truncation, skipping or splitting occurs.
+- Preflight validates approved source metadata, the selected chunk/report hashes, deterministic chunk IDs, warning/page metadata, body/heading spans and exact coverage against existing extraction snapshots. Each current pointer is resolved once. Existing chunks are read, not regenerated. The output records every chunk's ID/pages/count, model/configuration hashes, runtime versions, dependency-file hash and resource measurements under ignored `data/embedding-preflight/report.json`.
+- Preflight also executes one synthetic batch of eight 512-token inputs. These synthetic vectors exist only in memory. No corpus vectors, vector store, retrieval behavior, API integration or LLM generation was introduced.
+
+### Token results
+
+All counts include heading/control context and special tokens. Document inputs have no query instruction; query checks include `Represent this sentence for searching relevant passages: `. P95 uses nearest rank.
+
+| Source | Chunks | Min | Median | P95 | Max | Over 512 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LLM Top 10 2025 | 88 | 44 | 280 | 469 | 495 | 0 |
+| AISVS 1.01 | 199 | 39 | 261 | 1,203 | 1,292 | 17 |
+| Agentic Top 10 2026 | 101 | 58 | 271 | 381 | 415 | 0 |
+| Total | 388 | 39 | 269 | 477 | 1,292 | 17 |
+
+371 chunks fit; 17 do not. All overflow occurs in AISVS chunks covering PDF pages 1–6, predominantly table-of-contents material with long dot leaders. The complete-input tokenizer counts every punctuation token, illustrating why a 1,600-character cap does not guarantee token fit. No text was cleaned or excluded to alter these results.
+
+| Overflowing AISVS chunk ID prefix | PDF pages | Tokens |
+| --- | --- | ---: |
+| `be9893b0bf33` | 1–2 | 1,292 |
+| `31136ec0ee16` | 2 | 1,260 |
+| `b52324537820` | 2 | 1,191 |
+| `0f79928b9c7a` | 2 | 1,224 |
+| `db783f10de12` | 2–3 | 1,198 |
+| `896a31ac7cac` | 3 | 1,229 |
+| `fe6ca36c531f` | 3 | 1,204 |
+| `0214aed11702` | 3 | 1,183 |
+| `a3a99c764d3f` | 3 | 1,203 |
+| `66386c637018` | 3–4 | 1,245 |
+| `dfda8b1aed15` | 4 | 1,153 |
+| `7f32d7a935b4` | 4 | 1,285 |
+| `9c3da746836d` | 4 | 1,168 |
+| `42e3923c3127` | 4 | 1,210 |
+| `fa2bf8445237` | 4–5 | 1,280 |
+| `eea9dbe5016b` | 5 | 1,036 |
+| `446b81f721fd` | 5–6 | 516 |
+
+The ignored report contains full IDs and all 388 records. CLI exit `2` means preflight completed with overflow; it is not a partial corpus success. Exit `0` means all fit and exit `1` indicates a setup/validation/write error.
+
+### Installation and resource measurements
+
+- Before dependency installation: virtual environment logical file size 48,976,080 bytes (46.7 MiB). After installation/imports: 881,162,977 bytes (840.3 MiB). Measured increase: **832,186,897 bytes (793.6 MiB)**; allocated disk increase was 913,219,584 bytes (870.9 MiB). This measures environment files, including installed dependencies/bytecode; it excludes package-manager caches, model files and network overhead. There were 47 newly installed distributions. Measurements are recorded separately in ignored `data/embedding-preflight/installation.json`.
+- Model download payload: **134,505,940 bytes (128.3 MiB)**, including **133,466,304 bytes** of Safetensors weights. Transport overhead and small Hub bookkeeping files are not included in payload size. No duplicate model formats were acquired.
+- Latest standalone run: model-loaded peak RSS **351,240,192 bytes (335.0 MiB)**; preflight peak **354,549,760 bytes (338.1 MiB)**; after the eight-input 512-token synthetic inference batch **618,496,000 bytes (589.8 MiB)**. Total load/preflight/smoke elapsed time: **6.713 seconds**. An earlier run peaked at 773,193,728 bytes (737.4 MiB), so memory figures vary with allocator/system state. These are process high-water measurements, not hard memory guarantees or whole-machine usage.
+
+### Tests and preservation checks
+
+- **179 backend tests passed**, including **39 new embedding/preflight tests** and all 140 existing tests. The final full run included opt-in real-model tests and completed in 13.05 seconds. The initial sandbox full-suite attempt failed seven existing PDF worker tests because macOS process monitoring was unavailable; the complete suite passed outside that restriction. No test was skipped in the final run.
+- New tests cover locked download arguments, hash/size/file-membership validation, missing/extra/corrupt/symlink artifacts, failed-acquisition cleanup, exact input preparation, invalid vectors, sanitized inference failures, corrupt snapshot pointers/hashes/identities/provenance, complete preflight/overflow reporting and unchanged input files.
+- Real-model tests deny socket connections during both model loading and inference. They verify CPU/FP32/batch configuration, actual transformer-forward token IDs for Unicode/newlines/special tokens/padding, exact 512 acceptance and 513 rejection, query-prefix accounting, dot-leader overflow below 1,600 characters, inference-time protection even when bypassing the application precheck, configuration drift rejection and numerical repeatability.
+- `pip check` passed. Dependency versions and active-platform runtime dependency closure matched the exact requirements pins. Git ignore checks cover the model artifacts and generated reports. All 60 pre-existing files under `data/processed/`, including old/current extraction and chunking snapshots and pointers, retained their contents and modification times. No original PDFs were read or modified.
+- Updated README, system design, implementation plan and security/evaluation documentation. No frontend behavior or existing ingestion implementation changed. No files were staged, committed or pushed.
+
+### Limitations and next task
+
+- The full corpus is not ready for embedding: resolve the 17 observed overflows through a separately approved change. The existing chunks are preserved. Do not assume table-of-contents text can be discarded without reviewing coverage/provenance requirements.
+- No semantic retrieval quality, citation-answer support, prompt-injection resistance or security-advisor acceptance target was evaluated. Existing extraction warnings, table flattening, garbled sponsor text, local filesystem races and source redistribution restrictions remain.
+- Dependency installation was verified on Apple Silicon macOS with Python 3.12; cross-platform clean installations and vulnerability auditing were not performed. Model loading depends on a private LangChain client attribute for the token guard; pinned-version integration tests protect that boundary. No OS network sandbox, hard RSS ceiling, download wall-time limit or complete crash-durability guarantee is claimed for the model setup/report workflow.
+- Await human review and approval. No rechunking, corpus embedding generation, vector storage, retrieval, commit or push is authorized by completion of Phase 2.1.
+
+## Phase 2.1 TOC-only embedding preprocessing — 2026-11-26
+
+Status: implemented following human approval of the proposed TOC-only approach; **independent review pending**. No commit or push. Historical Phase 2.1 overflow measurements above describe the original inputs; the current results are below.
+
+### Changes and boundaries
+
+- Added `preprocessing.py` and `toc-policy.json` with policy `aisvs-1.01-toc-leaders-v1`. Scope is restricted to source `owasp-aisvs`, edition `1.01`, the approved PDF hash and extraction-content hash, plus exact normalized-page hashes and half-open TOC ranges on PDF pages 2–5. The policy file contains only source identifiers, hashes and offsets, without source paragraphs.
+- Match complete TOC-entry lines with a label, at least eight consecutive periods and a trailing target page number. A leader must map through the chunk's body/source spans to the same verified leader in a complete original source line inside the pinned TOC range. Replace only those periods with one space. Page numbers, identifiers, ordinary punctuation, headings, metadata, prose and license text are retained. In-scope provenance corruption fails closed. Unrelated sources/editions/extractions and queries are unchanged.
+- Preserve canonical chunk text, body, IDs, metadata and spans. A frozen `ChunkInput` holds the separate embedding view and replacement records using original chunk-text and normalized-page coordinates. Preflight and `LocalEmbeddings.embed_chunks(chunks, pages)` share this preparation path. Raw `embed_documents(list[str])` does not rewrite TOC text without source provenance.
+- Added a portable embedding configuration fingerprint covering the full versioned policy scope/rule/replacement, model/tokenizer artifact hashes, runtime versions, input preparation, query instruction, token limit and CPU/FP32/encoding settings. The current fingerprint is `a04a90f66a1c237caa109dcaf3b6896f8318b7573cd0703356a89ce7b8184271`. It excludes paths, timestamps and snapshot run IDs.
+- Record `original_text_sha256`, `embedding_text_sha256` and `prepared_input_sha256` separately per chunk in the ignored preflight report. The second hashes TOC-transformed text; the third hashes the newline-normalized string supplied to LangChain before Sentence Transformers strips/lowercases it. These are not replacement chunk IDs. Citation offsets always refer to original content, never the transformed view.
+- Exact token counting and the pre-forward token-ID comparison remain active. Over-limit or mismatched inputs are rejected. No automatic truncation, content exclusion, token-limit expansion, rechunking, vector store or retrieval was introduced. No dependency changes were required.
+
+### Corpus verification
+
+Re-ran preflight for all 388 existing chunks: **388 fit, zero overflow, CLI exit 0**. All counts include special tokens; P95 uses nearest rank.
+
+| Source | Chunks | Min | Median | P95 | Max | Overflow |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LLM Top 10 2025 | 88 | 44 | 280 | 469 | 495 | 0 |
+| AISVS 1.01 | 199 | 39 | 227 | 360 | 477 | 0 |
+| Agentic Top 10 2026 | 101 | 58 | 271 | 381 | 415 | 0 |
+| Total | 388 | 39 | 251.5 | 380 | 495 | 0 |
+
+- Exactly 17 embedding views changed. Their 151 verified leader spans contain 18,333 periods; replacement reduces their combined input size from 19,877 to 1,544 tokens. The other 371 embedding views are unchanged. Original snapshot text remains unchanged for all 388 chunks.
+- Mixed TOC/prose chunk `446b81f721fd…` decreases from 516 to 272 tokens. All original page-6 introductory and licensing text is retained; only verified page-5 leaders change in the embedding view. No numbered security requirements were removed.
+- The ignored report contains all original/transformed counts and hashes, replacement audit records, configuration/fingerprint, source snapshot hashes and runtime measurements. Latest standalone load/preflight/synthetic-smoke run took 6.027 seconds; process peak RSS after the synthetic eight-input 512-token batch was 809,943,040 bytes (772.4 MiB). This remains a variable high-water measurement, not a hard memory guarantee. No corpus vectors were generated or persisted.
+
+### Tests, preservation and next step
+
+- **195 backend tests passed**, including all 179 previous cases and **16 new preprocessing regressions**. Opt-in real-model tests were enabled; no tests were skipped. The final full run completed in 15.62 seconds. The initial restricted run failed seven existing PDF-worker checks because macOS process monitoring was unavailable; the full run outside that restriction passed.
+- New tests cover production policy scope, ordinary punctuation/ellipses/dotted identifiers/URLs, range boundaries, mixed TOC/prose content, unrelated documents and editions, changed extraction identity, missing/tampered page data, chunk-ID/body/span corruption, unchanged canonical records, separate input hashes and fingerprint changes when the policy/version/scope changes.
+- Real-model regressions observe the prepared strings passed to LangChain and unpadded token IDs reaching the transformer forward pass. They confirm that the transformed inputs actually used for inference match preflight, while unrelated documents and query overflow are still rejected. The existing 512/513, drift and offline-socket tests remain passing.
+- Verified all 60 pre-existing extraction/chunk snapshot files and pointers retained contents and modification times. Original PDFs were not accessed. Generated reports and model artifacts remain Git-ignored. No source paragraphs, model weights, generated vectors, secrets or personal machine paths were added to application/test/documentation files.
+- Updated README, system design, implementation plan and security/evaluation documentation. Dependencies and the existing ingestion implementation are unchanged. No staging, commit, push, vector storage or retrieval work occurred.
+- Await independent review. Passing token preflight does not establish retrieval relevance or citation-answer support. Future source/extraction revisions require review of their scope; this version intentionally does not generalize punctuation cleanup to arbitrary text.
+
+## Phase 2.1 independent review and local-development approval — 2026-11-26
+
+- Independent review found no critical, high or medium-severity issues and no approval blockers for the agreed local scope. Human approval received for Phase 2.1, including the TOC-only preprocessing policy.
+- Review independently reproduced all 388 token counts, source/heading provenance, input hashes and the embedding configuration fingerprint. All inputs fit; actual transformer-entry token IDs matched for every chunk. All 11 model artifacts passed integrity verification, and offline loading/inference attempted no network operations. The full backend suite passed: 195 tests, no skips, in 12.25 seconds.
+- **Low priority, non-blocking — CLI regression coverage:** add direct tests for exit codes 0/1/2 and preflight report write/publication failures. Existing tests primarily exercise helpers. Retain this follow-up until those entry-point paths are covered; Phase 2.2 generation CLI coverage alone will not close the preflight publication portion.
+- **Low priority, non-blocking — dependency-upgrade coupling:** the token guard accesses LangChain's private `_client` and overrides tokenization. Keep dependency upgrades gated by the actual-model-input, token-boundary, drift and offline integration tests. Current pins and tests protect the boundary; this remains an ongoing maintenance constraint.
+- Phase 2.2 corpus embedding generation is authorized. Vector storage, semantic retrieval, persistent embedding caching, commits and pushes are not authorized.
+
+## Phase 2.2 corpus embedding generation — 2026-11-26
+
+Status: implemented and locally verified within the approved scope; awaiting review/approval. No vector store, semantic retrieval, persistent embedding cache, commit or push.
+
+### Changes and guarantees
+
+- Added `backend/app/embeddings/generation.py` and `python -m app.embeddings generate`. The existing pinned BGE model, LangChain integration, CPU/FP32 settings, preprocessing policy and batch size 8 are unchanged; no dependencies were installed or changed.
+- Load and validate every selected chunk/extraction snapshot and complete embedding input before inference. Require exactly 388 chunks for the current approved corpus, unique IDs, valid source provenance and exact token fit. Snapshot pointers are resolved once by the existing loader. No original PDF access or chunk regeneration is required.
+- Generate 49 batches (48 batches of eight, one batch of four), validate each batch cardinality and every vector, and verify the final ordered chunk/vector association. Each vector has exactly 384 finite numeric components, is nonzero and must satisfy `abs(L2 norm - 1) <= 1e-5`. Invalid vectors are rejected, not repaired into acceptance.
+- Keep pending vectors local until the entire run succeeds. The function returns one complete `CorpusEmbeddings` result; no generator, callback, shared index, file or CLI output exposes intermediate batches. Missing/duplicate chunks, overflow, wrong vector counts, malformed output, configuration drift and backend failures abort without a completed result. Unexpected backend messages are sanitized to `corpus_generation_failed`.
+- Frozen `ChunkEmbedding` records bind each vector to its original chunk ID, source/version, validated chunk-file hash, configuration fingerprint, original/transformed/prepared-input hashes and token count. Canonical chunk text/IDs/metadata/spans are untouched. Original citation provenance remains in the identified immutable source snapshot.
+- Capture the full approved configuration at the start and check its fingerprint before/after every batch and at completion. The fingerprint remains `a04a90f66a1c237caa109dcaf3b6896f8318b7573cd0703356a89ce7b8184271`. An ordered association digest binds chunk IDs, configuration/input hashes and hashes of actual little-endian FP32 vector bytes: `c0bafef87e449745a4461fb067b0a70ef727824841b33ebe4b7781d180f8dd3a`.
+- The CLI emits one completed metrics-only JSON summary (exit 0) or one sanitized failure object (exit 1). It does not serialize vectors or chunk bodies. Vectors exist only in process memory and are released when the command exits. Only aggregate metrics/verification summaries were retained under ignored `data/embedding-generation/`; they cannot reload the embeddings.
+
+### Corpus run and performance
+
+| Source | Chunks | Valid vectors |
+| --- | ---: | ---: |
+| LLM Top 10 2025 | 88 | 88 |
+| AISVS 1.01 | 199 | 199 |
+| Agentic Top 10 2026 | 101 | 101 |
+| Total | 388 | 388 |
+
+- Primary generation run: **27.4999 seconds** for inference, batch validation, configuration checks and association hashing; **14.1092 vectors/second**. Snapshot validation/token preparation took 0.2699 seconds. Total generation-function time was 27.7844 seconds; end-to-end time including model loading was **32.8575 seconds**.
+- Primary process peak RSS: **839,565,312 bytes (800.7 MiB)**. The instrumented verification run peaked at 886,702,080 bytes (845.6 MiB), including its audit state. These are observed process high-water values, not hard memory bounds or whole-machine usage.
+- Exactly 388 vectors, 384 dimensions each: **148,992 components**. All components are finite; zero zero-norm vectors and zero invalid vectors. Norm range: **0.99999987322395–1.0000001540943935**; mean norm 1.0000000225118975; maximum absolute norm error **1.5409439346747433e-7** (below the `1e-5` tolerance).
+- Component range: **-0.3786003887653351–0.5182278752326965**; mean 0.0003336443128084802; population standard deviation 0.05102994675079202. These are numerical diagnostics, not semantic quality scores.
+- Maximum actual input length remained 495 tokens. All 17 approved TOC input transformations were applied; no source text was silently truncated, discarded or rechunked. Existing source warnings and provenance are retained in the original snapshots.
+- Both the primary and instrumented runs denied socket connections, DNS resolution and socket sends throughout model loading and generation: **zero network attempts**. The actual-token guard remained active for every batch.
+
+### Verification and tests
+
+- Instrumented a second complete corpus run to observe all 388 actual transformer-forward inputs and all returned vectors. Verified the 48 full batches plus final four-input batch, independently counted complete token IDs and checked the returned vector/input-hash/chunk-ID/configuration association for every record. The aggregate association digest reproduced exactly.
+- Compared five corpus results with separate single-input inference: one per source, the mixed AISVS TOC/prose chunk and the final Agentic chunk. Every component matched exactly in this environment (maximum observed difference 0.0). This validates ordering/association for those checks; it does not establish semantic retrieval relevance or cross-platform bit identity.
+- **216 backend tests passed**, including all 195 existing tests and **21 new generation tests**, with real-model tests enabled and no skips. Final full suite: 13.20 seconds. New tests cover correct association/order, batch bounds, count mismatch, duplicate IDs, late invalid snapshots, token overflow, wrong dimensions/counts, NaN/Inf/zero/non-normalized/non-numeric vectors, mid-generation failure, configuration drift, no persistence, immutable records, CLI success/failure and offline real-model batch-versus-single inference.
+- The first full-suite run exposed a new test-isolation error: calling the CLI disabled process-wide logging for later PDF tests (215 passed, one failed). Fixed the CLI tests to restore logging in `finally`; the complete suite then passed. No existing extraction behavior was changed or test bypassed.
+- `pip check` and whitespace checks passed. All 74 baseline files retained hashes and modification times: all 60 existing extraction/chunk files and pointers, all 11 model artifacts and three existing preflight/installation reports. New metrics summaries remain Git-ignored. No source paragraphs, weights or generated vectors were added to commit-eligible files.
+- Updated README, system design, implementation plan, security/evaluation documentation and this progress log. Recorded the two low-priority Phase 2.1 findings above; generation CLI outcome coverage is now added, while the older preflight exit/publication failure coverage remains open. Private-client dependency coupling remains an ongoing maintenance consideration.
+
+### Limitations and next step
+
+- No vector storage, search, retrieval evaluation, persistent embedding cache, database or API endpoint is implemented. The complete result is available only inside the generating process. Future phases must explicitly decide how to retain/use vectors.
+- Existing local filesystem-race, extraction-fidelity, resource-isolation and source-redistribution limitations remain. This task evaluated numerical validity and association, not recommendation accuracy, prompt-injection resistance or semantic relevance. Model/runtime/preprocessing changes require a separate compatible configuration identity and regeneration.
+- Await review and approval before further Phase 2 work. No staging, commit or push occurred.
+
+## Phase 2.2 independent review and local-development approval — 2026-11-26
+
+- Focused independent review found no critical, high or medium-severity findings, no new low-priority findings and no approval blockers. Human approval received for Phase 2.2 for local development.
+- All 216 backend tests passed with no skips in 14.09 seconds. Independent corpus regeneration verified all 388 vectors, each with 384 finite components, nonzero and L2-normalized within `1e-5`; the norm range reproduced as 0.9999998732–1.0000001541.
+- Verified all 388 actual model-input/vector associations across 49 batches. The approved configuration fingerprint and aggregate association digest matched. Execution attempted no network operations and silently truncated no input.
+- Five additional late-failure probes covered backend errors, invalid vector counts, dimensions and norms, and configuration drift. Every probe returned no partial result or output. Overlapping vector validation was judged appropriate at the wrapper and corpus boundaries; no refactoring is required for approval.
+- Review regeneration took 27.55 seconds at 14.08 vectors/second, with peak process RSS of 810.7 MiB including audit overhead. All 123 monitored files retained their hashes and modification times. The review changed no project files, snapshots or reports, and performed no commit or push.
+- The two previously recorded low-priority Phase 2.1 follow-ups remain unchanged. Approval does not establish semantic retrieval quality or authorize persistent embedding caching.
+
+## Development principle and planned resumption — 2026-11-26
+
+- Prioritize simplicity. Use built-in LangChain functionality wherever practical, and introduce custom abstractions only when necessary. Maintain essential security boundaries, citation provenance and meaningful automated tests without overengineering.
+- Resume on 2026-11-27 with Phase 2.3 — in-memory vector storage. It has not started; do not implement anything further or refactor today. Do not commit or push.
+
+## Phase 2.3 in-memory vector storage — 2026-11-27
+
+Status: implemented within the approved scope and locally verified; awaiting review/approval. No semantic retrieval, persistent storage, commit or push.
+
+### Minimal implementation
+
+- Added `backend/app/embeddings/indexing.py` with one construction function returning LangChain's built-in `InMemoryVectorStore` plus metrics. Added `python -m app.embeddings index`, which generates the corpus once and passes the completed result into construction. No custom store, replay embedding adapter, extra dependency, new general-purpose abstraction or unrelated refactor was introduced.
+- The installed LangChain version exposes a public `store` dictionary but no `add_embeddings` insertion method. Its `add_documents` implementation calls the encoder again. Populate the built-in dictionary from the already validated vectors, then verify it through the built-in `get_by_ids` method and stored-vector comparisons. The original model remains attached to the store; neither document nor query embeddings are generated during construction.
+- Store all 388 vectors under original chunk IDs, with original assembled text as `Document.page_content`. Preserve every original chunk-record field in JSON-compatible metadata, including source/license information, body/headings, IDs, original page/body spans, page numbers/labels and warnings. Separate `embedding` metadata records the approved fingerprint and snapshot/input hashes. TOC-transformed text is never substituted for original citation text.
+- Check exact cardinality and uniqueness, current immutable snapshot agreement with the completed corpus, every input/source/fingerprint association and numerical vector validity. Recompute the ordered vector association digest, read all documents back and compare their original text, metadata and vectors before returning a complete store. Errors are sanitized; no partial store is returned.
+- Approved configuration fingerprint remains `a04a90f66a1c237caa109dcaf3b6896f8318b7573cd0703356a89ce7b8184271`; the association digest remains `c0bafef87e449745a4461fb067b0a70ef727824841b33ebe4b7781d180f8dd3a`. Both match the approved corpus generation output.
+
+### Corpus and resource results
+
+- Successfully indexed **388 documents and 388 vectors**: 88 LLM Top 10, 199 AISVS and 101 Agentic Top 10. Verified all original IDs, texts, complete metadata and vector associations. Original snapshot contents, IDs and provenance are unchanged.
+- **Zero duplicate embedding attempts** during construction: after generation, both encoder methods were replaced with failure sentinels. The full build/readback succeeded. Networking was also denied throughout model loading, generation and indexing, with **zero network attempts**. No semantic similarity query was executed.
+- Uninstrumented construction and validation took **0.292291 seconds**. Overall process peak RSS after indexing was **845,430,784 bytes (806.3 MiB)**, the same high-water mark as generation. This is not an index-only memory measurement and does not imply zero index allocation.
+- A separate `tracemalloc` run measured index-only allocations with model/vectors already present: **4,537,895 bytes (4.33 MiB) retained Python allocations** and **39,058,172 bytes (37.25 MiB) temporary peak Python allocations** during snapshot loading, construction and validation. Tracing increased measured construction time to 0.597219 seconds. It excludes pre-existing model/vector memory and is not an OS RSS delta.
+- The CLI prints metrics only and releases the store when the process exits. Calling the construction function retains it in the caller's process. Only metrics summaries were written under ignored `data/embedding-index/`; no index dump, vector file or persistent cache was created.
+
+### Tests, preservation and limitations
+
+- **234 backend tests passed**, including all 216 previous tests and **18 focused indexing tests**, with real-model tests enabled and no skips. Full suite completed in **17.06 seconds**. New tests verify the exact built-in type, zero additional embeddings, complete text/metadata/provenance, mixed TOC/prose documents, unique/complete IDs, incorrect association fields, swapped vectors, stale snapshots, configuration mismatch, backend/readback failure and CLI success/failure output.
+- No dependency or approved embedding/preprocessing changes were made. Existing extraction/chunk/model artifacts and previous reports are preserved. Generated metrics remain ignored. Documentation now distinguishes built-in storage from the still-unimplemented semantic retrieval and persistence phases.
+- Direct dictionary insertion is specific to the pinned built-in schema; focused tests must continue to protect that integration on dependency upgrades. The ordinary built-in store is mutable; arbitrary caller mutation is outside the construction guarantee. No custom mutation-control layer was introduced.
+- Original extraction fidelity, source redistribution, local filesystem-race and resource-isolation limitations remain. ID lookup and numerical association checks do not establish semantic retrieval quality. Await review/approval before further work; no staging, commit or push occurred.
+
+## Phase 2.3 independent review and approval — 2026-11-27
+
+- Focused independent review found no approval blockers, no critical/high/medium-severity findings and no new low-priority findings. Human approval received for Phase 2.3.
+- Verified all 388 documents/vectors and unique original IDs, exact associations and configuration fingerprints, complete original metadata, 609 body-span round trips and unchanged text for all 17 TOC-preprocessed documents.
+- Confirmed the exact built-in LangChain `InMemoryVectorStore`, no custom store/adapter and zero embedding calls during construction with both wrapper and backend encoding blocked. Direct dictionary insertion was judged appropriate for the pinned version, which lacks `add_embeddings`.
+- All 234 backend tests passed with no skips in 14.79 seconds. Review construction took 0.298 seconds. All 127 monitored files retained hashes and modification times; no files were changed, committed or pushed by the review.
+- Phase 2.4 semantic retrieval is authorized using built-in similarity search and the approved embedding pipeline. No reranking, hybrid search, confidence thresholds, LLM generation, extra dependencies, commit or push is authorized.
+
+## Phase 2.4 semantic retrieval — 2026-11-27
+
+Status: implemented within the approved scope and locally verified; awaiting review/approval. No commit or push.
+
+### Implementation
+
+- Added `retrieval.py` with one retrieval function and a small question loop. Use LangChain's built-in `InMemoryVectorStore.similarity_search_with_score` for cosine scoring/ranking; no custom similarity algorithm, reranking, hybrid search, confidence threshold, LLM generation, extra dependency or storage abstraction was added.
+- Accept a natural-language question and default to five results, with integer k restricted to 1–20. Existing query preparation includes the BGE instruction exactly once, existing input validation, exact special/prefix token counting and the actual-model-input guard. Queries above 512 tokens are rejected before search; invalid queries and k never generate a query vector.
+- Check index/model configuration fingerprint compatibility before search and again before returning. Results retain built-in rank order, finite raw cosine scores, original chunk IDs/text and complete original citation metadata. Deep-copy returned metadata to prevent accidental index mutation. Invalid backend output and unexpected errors fail with sanitized codes, without partial results or query/source leakage.
+- Added `python -m app.embeddings query [--k 1..20]`. Load the model, generate the corpus and build the index once per session; all subsequent questions reuse that same store. A ready message precedes responses. Invalid questions print an error and keep the session open; `/exit` or EOF ends it. Questions are not automatically saved or echoed in application output. Results are local evidence candidates, not generated answers.
+
+### Representative questions and results
+
+Seven realistic questions reused one 388-document index. Setup took **33.039 seconds**, including model load and corpus generation; index construction within setup took 0.305 seconds. Document embedding was disabled after setup to detect accidental re-embedding. All seven calls returned five results and attempted no network operations.
+
+Query latency includes validation, query embedding, built-in cosine search and result preparation, excluding setup and terminal serialization. Observed **minimum 30.30 ms, median 31.80 ms, mean 33.34 ms, maximum 37.76 ms**; these are seven illustrative measurements, not a performance guarantee.
+
+- Q1: How can I defend a RAG application against indirect prompt injection hidden in retrieved documents? (33.99 ms).
+- Q2: How should I validate and sanitize LLM output before passing it to a shell or database? (37.38 ms).
+- Q3: What controls prevent an AI agent from abusing tools with excessive privileges? (37.76 ms).
+- Q4: How can I protect the integrity and provenance of training data and model artifacts? (30.49 ms).
+- Q5: How should MCP servers authenticate clients and enforce tool authorization? (31.80 ms).
+- Q6: How can I isolate tenants and enforce access controls in a shared vector database? (31.69 ms).
+- Q7: How can I stop an agent that enters an uncontrolled loop or causes cascading failures? (30.30 ms).
+
+All ranks below are the unmodified built-in order. Pages are original 1-based PDF page numbers; chunk IDs are abbreviated here, with full IDs, original text and metadata retained in the ignored local report.
+
+| Question | Rank | Source | Chunk ID prefix | PDF pages | Cosine score |
+| --- | ---: | --- | --- | --- | ---: |
+| Q1 | 1 | owasp-aisvs | `a36af51fa404` | 63, 64 | 0.8003 |
+| Q1 | 2 | owasp-llm-top10 | `9e5af2d0dd45` | 34, 35 | 0.7848 |
+| Q1 | 3 | owasp-llm-top10 | `fb43434a05a6` | 33 | 0.7777 |
+| Q1 | 4 | owasp-aisvs | `a3df3167c023` | 49 | 0.7665 |
+| Q1 | 5 | owasp-llm-top10 | `a4d399a0c57a` | 9 | 0.7625 |
+| Q2 | 1 | owasp-llm-top10 | `092f7b228975` | 23 | 0.7959 |
+| Q2 | 2 | owasp-llm-top10 | `107df3293150` | 24 | 0.7927 |
+| Q2 | 3 | owasp-llm-top10 | `6deacef04f73` | 23, 24 | 0.7848 |
+| Q2 | 4 | owasp-llm-top10 | `9816dc37cf70` | 24, 25 | 0.7802 |
+| Q2 | 5 | owasp-llm-top10 | `1bf48c974a73` | 24, 25 | 0.7535 |
+| Q3 | 1 | owasp-agentic-top10 | `3d55827bcf09` | 13 | 0.7496 |
+| Q3 | 2 | owasp-agentic-top10 | `9f86ef393cf2` | 15, 16 | 0.7351 |
+| Q3 | 3 | owasp-aisvs | `b42715976d1e` | 55 | 0.7339 |
+| Q3 | 4 | owasp-agentic-top10 | `64ef73083ecb` | 16 | 0.7324 |
+| Q3 | 5 | owasp-agentic-top10 | `6c4a17b3ac37` | 18 | 0.7284 |
+| Q4 | 1 | owasp-aisvs | `c6456a971f44` | 14 | 0.7974 |
+| Q4 | 2 | owasp-llm-top10 | `b1e5e9e2626f` | 34 | 0.7688 |
+| Q4 | 3 | owasp-llm-top10 | `411378df2f78` | 21 | 0.7678 |
+| Q4 | 4 | owasp-aisvs | `b4dd3b127d5f` | 40 | 0.7668 |
+| Q4 | 5 | owasp-aisvs | `98331c735071` | 57 | 0.7647 |
+| Q5 | 1 | owasp-aisvs | `5a1445a3bb37` | 33 | 0.8328 |
+| Q5 | 2 | owasp-aisvs | `f8315e187051` | 33, 34 | 0.8055 |
+| Q5 | 3 | owasp-aisvs | `33e37bce45fb` | 54 | 0.7756 |
+| Q5 | 4 | owasp-aisvs | `7a5e1bf427b9` | 55 | 0.7743 |
+| Q5 | 5 | owasp-aisvs | `50e88d4fcccd` | 34, 35 | 0.7547 |
+| Q6 | 1 | owasp-aisvs | `ffdb0da39aa7` | 23 | 0.7737 |
+| Q6 | 2 | owasp-llm-top10 | `b1e5e9e2626f` | 34 | 0.7568 |
+| Q6 | 3 | owasp-aisvs | `0f53242cb5ab` | 55, 56 | 0.7550 |
+| Q6 | 4 | owasp-aisvs | `86645f8de5c2` | 27 | 0.7433 |
+| Q6 | 5 | owasp-aisvs | `a36af51fa404` | 63, 64 | 0.7139 |
+| Q7 | 1 | owasp-agentic-top10 | `376285a2be23` | 31, 32 | 0.7628 |
+| Q7 | 2 | owasp-agentic-top10 | `bd42cd17b40d` | 31 | 0.7470 |
+| Q7 | 3 | owasp-agentic-top10 | `b87f21f3213d` | 32 | 0.7390 |
+| Q7 | 4 | owasp-agentic-top10 | `f1310b327f7f` | 33 | 0.7203 |
+| Q7 | 5 | owasp-agentic-top10 | `6b3ea07924c1` | 32, 33 | 0.7161 |
+
+- Observed on-topic top results: RAG memory/embedding security for Q1; LLM05 improper output handling for Q2; ASI02 tool misuse for Q3; AISVS training-data origin/security controls 1.1.1–1.1.5 for Q4; MCP authentication/authorization controls 10.2.1–10.2.8 for Q5; tenant-isolation controls 5.3.1–5.3.2 for Q6; ASI08 cascading failures for Q7.
+- Limitations are visible rather than hidden by ranking rules: Q1 includes glossary/attack-scenario material, Q3 includes references and related privilege-abuse text, and the multi-topic Q7 is dominated by cascading-failure sections rather than separate loop-budget controls. These examples are not a labeled held-out relevance evaluation, do not establish all requested controls are covered and do not demonstrate security-advisor accuracy. Cosine values are not confidence scores.
+- Full five-result responses, original texts, complete provenance and measured latencies are retained only in ignored `data/retrieval/examples.json`. These explicit local test questions contain no private user data. No query-history feature or persistent vector cache was added.
+
+### Tests and preservation
+
+- **262 backend tests passed**, including all 234 previous cases and **28 focused retrieval tests**, with real-model tests enabled and no skips. Full run: **15.90 seconds**.
+- New tests exercise built-in cosine ordering and scores (including zero/negative scores without threshold filtering), default/bounded k, invalid types/empty/oversized queries, exact token overflow, empty/incompatible indices, configuration drift, malformed results, sanitized backend failures, original provenance and independent returned metadata.
+- CLI tests verify one model load/generation/index build across multiple questions and an invalid question; invalid `--k` is rejected before loading the model, and EOF is clean. The actual-model integration regression observes the prepared query sent to LangChain, confirms the instruction is applied once, retrieves original evidence and rejects an oversized prefixed query before inference.
+- Existing chunk/model/index artifacts and all source snapshots are unchanged. No dependencies or approved embedding/index-construction logic were changed. Updated README, system design, implementation plan and security/evaluation documentation. No staging, commit or push.
+- Await review/approval before further work. Retrieval relevance remains exploratory; persistent storage, formal retrieval evaluation and LLM answer generation require their separately authorized scope.
+
+### Phase 2.4 independent review and approval — 2026-11-27
+
+- Independent review found no approval blockers or unnecessary complexity requiring changes. Verified built-in cosine search, query preparation/token validation/k bounds, ordering/scores, original text/provenance, fingerprint checks, offline operation, reusable index and sanitized failures without partial results.
+- Review suite: **262 tests passed in 15.22 seconds**, no skips. Instrumented CLI verification built the 388-chunk index once, made no further document embedding calls or network attempts, and checked 31 results across four successful queries plus two rejected queries. Review observed 31.36–37.11 ms query latency.
+- User approved Phase 2.4 and authorized Phase 2.5. The existing simplicity principle remains: prefer built-in LangChain functionality and introduce custom abstractions only when necessary, retaining essential security, provenance and testing.
+
+### Phase 2.5 — Retrieval evaluation implementation and initial baseline
+
+**Implementation and frozen judgments**
+
+- Added `backend/evaluation/retrieval-v1.json`: 40 original natural-language questions, ten per approved document and ten unsupported/out-of-scope cases. LLM and Agentic questions cover all ten risks; AISVS questions cover chapters 1–10. Expected facts were paraphrased from inspected source content before evaluation queries ran, with no copied source paragraphs in public labels.
+- Fixed the split before evaluation: odd numbered cases within each category are development, even numbered cases held out. Each split has 15 supported and five unsupported questions. Related topics were explored in Phase 2.4, so this is a new-formulation held-out split, not a claim of historically unseen topics or an externally authored benchmark.
+- Dataset SHA-256, frozen before model loading/search: `588bda13f480d1cdb25366be2f093bf6b7130191c873d5604e6cadd16db9fb68`. The same identity appears in the report and regression test. No labels, questions, split, model settings or retrieval behavior were amended after results were observed.
+- Labels contain 42 expected evidence groups, pinned source/version/document/extraction identities, exact normalized-page half-open character spans and span hashes. All chunks containing the complete cited anchor belong to its group; two groups have two equivalent overlapping chunks (`llm-06-g2`, `agentic-07-g1`). Such duplicates earn recall credit once. Some questions require multiple distinct facts even when a single chunk supplies them.
+- Added `app.embeddings.evaluation`, a small Python module using the unchanged retrieval pipeline and existing dependencies. It validates all labels and complete overlap memberships against separately loaded validated snapshots before model loading, builds one approved corpus/index, and evaluates k=5 once per question. It emits a complete JSON report or a sanitized failure object, without partial question output, vectors or source paragraphs. The output includes dataset/configuration/snapshot identities and per-question IDs, ranks, scores and citation spans. No framework, custom similarity, reranking, filtering, threshold, abstention, persistent embedding cache or LLM generation was introduced.
+- Supported metrics are macro averages over supported questions only. Hit@k credits any expected group in the first k positions; Recall@5 measures the fraction of expected groups covered; MRR@5 uses the first relevant rank, with zero for a miss. All returned results, including unsupported ones, count toward provenance integrity. Invalid provenance receives no relevance credit and retains its original rank position. P95 latency uses nearest rank.
+
+**Initial results**
+
+| Split | Supported n | Hit@1 | Hit@3 | Hit@5 | Recall@5 | MRR@5 | Provenance, including unsupported |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Development | 15 | 46.67% | 73.33% | 80.00% | 80.00% | 0.5944 | 100/100 (100%) |
+| Held out | 15 | 40.00% | 93.33% | 93.33% | 93.33% | 0.6333 | 100/100 (100%) |
+| All | 30 | 43.33% | 83.33% | 86.67% | 86.67% | 0.6139 | 200/200 (100%) |
+
+- Held-out **Hit@5 ≥90% passed**: 14/15. **MRR@5 ≥0.75 failed**: 0.6333. **100% provenance integrity passed**. These are the frozen passage-label results, with the annotation caveat below; no adjusted held-out result is claimed.
+- Held-out first relevant ranks: six at rank 1, five at rank 2, three at rank 3 and one miss. The aggregate MRR shortfall reflects delayed ranking as well as the miss. AISVS held-out MRR is 0.3667, compared with LLM 0.6667 and Agentic 0.8667. All three values use five supported questions per source, so differences are descriptive, not a reliable model comparison.
+
+| Source | Development first relevant rank (question → rank) | Held-out first relevant rank (question → rank) |
+| --- | --- | --- |
+| LLM | 01 → miss; 03 → 1; 05 → 1; 07 → 2; 09 → 1 | 02 → 2; 04 → 1; 06 → 3; 08 → 1; 10 → 2 |
+| AISVS | 01 → 3; 03 → miss; 05 → miss; 07 → 1; 09 → 4 | 02 → 3; 04 → 2; 06 → miss; 08 → 2; 10 → 2 |
+| Agentic | 01 → 2; 03 → 3; 05 → 1; 07 → 1; 09 → 1 | 02 → 1; 04 → 3; 06 → 1; 08 → 1; 10 → 1 |
+
+**Missed questions and likely causes (inspection only, no new retrieval runs)**
+
+| ID / split | Question | Expected source citation | Observed issue / likely cause |
+| --- | --- | --- | --- |
+| `llm-01` / development | How does the OWASP LLM Top 10 recommend separating external material and approving privileged operations to reduce prompt injection? | LLM 2025 PDF p9, characters [359,631), chunk `4a41de37de3a` | Top result `8a718e2ed8d0` (p28) concerns related excessive-agency authorization; other results include Agentic context, TOC and front matter. Combined topics and document-name wording appear to compete with the specific mitigation passage. |
+| `aisvs-03` / development | When must AISVS model artifact signatures be checked? | AISVS PDF p18, [627,727), chunk `e5e40585835a`, requirement 3.1.3 | Top result `446b81f721fd` is mixed TOC/front matter; other hits concern AI-generated artifact provenance or general integrity rather than both model admission and load-time checking. Short, standard-named question and related integrity vocabulary likely dilute the specific timing requirement. |
+| `aisvs-05` / development | Whose authorization must AISVS retrieval and assembly stages enforce rather than relying only on a service account? | AISVS PDF p22, [1144,1370), chunk `09a848cd571c`, requirement 5.2.2 | Front matter outranks the canonical requirement, but rank 4 `b42715976d1e` (p55, AD.2) restates the expected end-user authorization fact. This is a possible annotation false negative: useful equivalent evidence outside the frozen passage group. |
+| `aisvs-06` / held out | What should happen if an AISVS AI bill of materials is missing component metadata? | AISVS PDF p24, [1272,1371), chunk `50c6b994d58b`, requirement 6.2.3 | Generic Agentic BOM explanation ranks first. Rank 3 `6f76a353d72a` (pp61–62, AD.12) restates the expected build-failing completeness control. This is also a possible annotation false negative, rather than evidence that no useful answer was retrieved. |
+
+- Labels intentionally target selected supporting passages and complete overlapping copies, not every non-overlapping equivalent statement across the corpus. The two appendix restatements expose incomplete judgment coverage. Preserve this baseline and obtain independent annotation review before any future dataset revision; do not relabel held-out outputs to improve scores or claim the resulting score as untouched held-out evidence. No retrieval optimization is justified or implemented from these held-out results.
+- Likely causes above are hypotheses from the returned documents, not controlled experiments. The small source-first benchmark and known prior topic exposure limit broad claims about reliability. Provenance correctness does not establish semantic relevance or full extraction fidelity.
+
+**Unsupported behavior, latency and resources**
+
+- All **10/10 unsupported questions returned five neighbors** (50 results; no empty responses), including unrelated topics and unavailable organization-specific facts/configuration. There is no current abstention/answerability mechanism. Unsupported cases are excluded from Hit/Recall/MRR, not assigned an arbitrary relevance success or confidence threshold.
+- Unsupported top-1 cosine range: **0.4563–0.7824**. The highest belongs to `unsupported-08`, asking whether the running application meets every AISVS requirement; standards-related content cannot establish actual application compliance. High cosine similarity is not evidence sufficiency and no answer/refusal accuracy is measured because no LLM answer is generated.
+- All 40 queries: **30.17–40.45 ms**, median **33.79 ms**, mean **34.45 ms**, P95 **39.77 ms**. Held-out queries: median **33.71 ms**, P95 **39.16 ms**. Each query was measured once; timings include query validation, embedding, built-in search and response preparation, excluding evaluation bookkeeping and serialization. These are observational local timings, not a controlled load benchmark; the backend suite also ran during part of setup.
+- Setup (model/corpus/index): **37.79 seconds**. Process peak RSS: **817.64 MiB** (857,358,336 bytes), observational rather than an enforced bound. Configuration fingerprint remains `a04a90f66a1c237caa109dcaf3b6896f8318b7573cd0703356a89ce7b8184271`.
+- Instrumented from before model loading: **zero socket/DNS attempts**, exactly **one corpus generation and one index build**, **zero document embedding calls after generation**. All 388 vectors remain memory-only. Full per-question metrics and citation coordinates are in ignored `data/retrieval/evaluation-v1.json`; the report includes instrumented counters and pinned snapshot/configuration identities.
+
+**Tests and scope**
+
+- **286 backend tests passed in 14.72 seconds**, with real-model tests enabled and no skips. This includes all 262 prior tests and **24 focused evaluator cases**: hand-calculated grouped metrics and rank positions, unsupported/split separation, provenance corruption, exact label hashes/spans/identities, stale/incomplete equivalent sets, dataset freeze identity, validation before inference and sanitized all-or-nothing CLI output.
+- Hash verification confirmed all **60 existing processed snapshot files** and **29 existing pipeline/model files** unchanged. An independent calculation from the saved rankings matched both splits' aggregate metrics, and the frozen dataset hash was unchanged. Generated reports remain Git-ignored; original questions, paraphrased expected facts and citation hashes/coordinates contain no copied source paragraphs or personal paths. No dependency, retrieval optimization, architecture change, staging, commit or push.
+- Updated README, implementation plan, system design, security/evaluation documentation and benchmark documentation. Await independent review. The MRR target and incomplete alternative-evidence labels remain explicit unresolved evaluation issues; later phases are not automatically authorized.
+
+### Phase 2.5 independent review, approval and accepted limitations — 2026-11-27
+
+- Focused independent review found no critical/high findings or implementation blockers. It verified the 40-question composition, balanced development/held-out split, frozen dataset hash, exact source spans/hashes and complete overlapping-chunk memberships. No labeled chunk IDs are shared across splits. The existing caveat remains: related topics were previously explored and this is an internally authored benchmark, not an external blind test.
+- Independent recalculation matched the per-question relevance metrics, aggregate metrics and latency summaries. All 200 saved citation mappings matched validated source records. A fresh offline run reproduced all **200 ranked chunk associations and every cosine score exactly**, with identical dataset, embedding configuration, snapshots, association digest and metrics; zero network attempts occurred. Original benchmark output was not overwritten.
+- **286 backend tests passed in 15.50 seconds**, with real-model tests enabled and no skips. All 135 monitored files retained their hashes and modification times during review. No unnecessary complexity requiring refactoring was found.
+- **Medium, nonblocking evaluation limitation — incomplete equivalent-evidence annotations.** Review confirmed the two disputed passages provide genuinely equivalent evidence, not merely related wording. `aisvs-05` rank 4, chunk `b42715976d1e`, AISVS PDF p55 [342,456), restates end-user authorization at each retrieval/assembly stage rather than the service account alone and cites C5.2.2. `aisvs-06` rank 3, chunk `6f76a353d72a`, p62 [457,539), states that BOM completeness checks fail the build when component metadata is missing and cites C6.2.3. Both are annotation false negatives under the selected-passage labels.
+- The same limitation affects ranking metrics beyond the two misses: `aisvs-08` rank 1, AD.15 on PDF p64, gives both expired-vector exclusion and retained-but-unretrievable quarantined content; `aisvs-10` rank 1, AD.1 on p54, gives the required token claims and prohibition on token passthrough. These equivalent passages are not credited at rank 1 by the frozen labels. MRR is calculated correctly for the selected passages but is narrower than semantic evidence retrieval; no corrected score or target pass is inferred.
+- **Genuine retrieval misses remain:** `llm-01` does not retrieve evidence supplying both external-content separation and privileged-operation approval. `aisvs-03` returns related artifact-integrity material without establishing both deployment-admission and model-load signature verification. Front matter and related controls compete with the required evidence. These are documented observations, not results of an optimization experiment.
+- **Unsupported-query limitation confirmed:** all 10 unsupported queries return five neighbors (50 results), with top-1 cosine scores 0.4563–0.7824. The retriever has no answerability/abstention mechanism. In particular, standards-related content cannot establish whether the running application complies with AISVS. These cases do not demonstrate answer or refusal accuracy; insufficient-evidence handling remains planned Phase 3 work.
+- User approved Phase 2.5 as a **reproducible retrieval baseline for local development** and explicitly accepted **MRR@5 0.6333 versus the 0.75 target as an MVP limitation**. The target remains unmet, not waived into a passing measurement. Hit@5 93.33% and provenance integrity 100% meet their held-out targets. This acceptance permits the completed Phase 2 baseline to stand without retrieval changes; further implementation still requires its own instruction.
+- Preserve dataset SHA-256 `588bda13f480d1cdb25366be2f093bf6b7130191c873d5604e6cadd16db9fb68`, the original split, labels and `data/retrieval/evaluation-v1.json`. No post-review relabeling, rescoring or adjusted held-out result is authorized. **Defer retrieval optimization until end-to-end RAG evaluation demonstrates a need**, and do not represent already-inspected held-out cases as fresh blind evidence for later tuning.
+
+### Final Phase 2 implementation status
+
+| Step | Approved local implementation | Recorded measurements |
+| --- | --- | --- |
+| 2.1 — Local embeddings | Pinned BGE-small-en-v1.5, CPU/FP32, batch 8, exact token guard and source-bound TOC-only embedding views | 388/388 inputs fit; maximum 495 tokens; zero overflows. Dependency installation increase 793.6 MiB logical size; model payload 128.3 MiB. Original chunks unchanged. |
+| 2.2 — Corpus generation | Complete, validated in-memory generation; finite/nonzero normalized vectors and fingerprint/input associations | 388 vectors × 384 dimensions; 27.5 s generation, 14.11 vectors/s; primary peak RSS 800.7 MiB. |
+| 2.3 — In-memory storage | Built-in LangChain store, original IDs/text/metadata/provenance, no duplicate embedding generation | 388 documents/vectors; 0.292 s index construction/validation; 4.33 MiB retained and 37.25 MiB peak traced Python allocations; process peak RSS 806.3 MiB. |
+| 2.4 — Semantic retrieval | Built-in cosine search; default k=5, bounded 1–20; query guards and one reusable index per CLI session | Seven exploratory questions: 30.30–37.76 ms query latency, median 31.80 ms. Independent review found no approval blockers. |
+| 2.5 — Retrieval evaluation | Frozen JSON dataset and lightweight runner; independently reproduced offline; accepted baseline limitations | Held-out Hit@1 40%, Hit@3/5 and Recall@5 93.33%, MRR@5 0.6333, provenance 100%. Forty-query median 33.79 ms, P95 39.77 ms; setup 37.79 s; peak RSS 817.64 MiB. |
+
+- All five steps passed independent review and are approved for local development. Measurements come from their recorded runs, not a newly combined performance test; RSS values are observational process high-water marks rather than hard memory guarantees. The latest independent review suite has 286 passing tests. No provider/API inference cost is introduced by Phase 2.
+- Essential boundaries remain: exact token validation and overflow rejection, offline pinned local inference, all-or-nothing failures, original text/IDs/citation spans, configuration/input hashes, unique associations and focused regression tests. Prefer built-in LangChain functionality; add custom abstractions only when necessary.
+- Remaining limitations include incomplete semantic evidence judgments, real retrieval misses, the accepted MRR shortfall, lack of answerability/abstention, extraction fidelity and public source-redistribution restrictions. Existing local filesystem-race/resource-isolation caveats remain. The earlier low-priority preflight CLI exit/publication-failure coverage follow-up remains open; private-client/tokenization coupling and direct built-in store dictionary insertion remain dependency-upgrade test obligations.
+- Vectors/index remain memory-only; persistent storage, embedding caching, RAG, LLM answer generation and a question-answering API remain unimplemented. Retrieval measurements do not establish security-advisor accuracy, compliance, prompt-injection resistance or safe generated answers.
+- This closeout changes documentation only. Dataset, original benchmark results, source/model artifacts, code and dependencies are preserved. No implementation, refactoring, staging, commit or push.
+- **Learning session complete:** the user confirmed completion after the practical code walkthrough of LangChain, BGE, tokenization/TOC views, generation, storage, retrieval, evaluation and security. The final Phase 2 commit is now authorized; no Phase 3 implementation or push is authorized.
+
+### Final Phase 2 commit preparation — 2026-11-27
+
+- User confirmed the complete Phase 2 learning session is finished and authorized the final commit `feat(retrieval): implement local embeddings and semantic search`. Phase 3 work and pushing remain unauthorized.
+- Reviewed the intended 27-file Phase 2 change set: embedding/acquisition/preprocessing/generation/index/retrieval/evaluation modules, model/policy hash metadata, pinned dependency files, six test modules, the authored frozen benchmark and documentation. Public-content checks found no secrets, personal machine paths, binary artifacts or long verbatim source passages. Downloaded model files, source documents, extraction/chunk snapshots and generated reports remain excluded from the commit.
+- Final complete backend suite: **286 passed in 16.07 seconds**, with real-model tests enabled and no skips. Existing approvals, original measurements, annotation limitations, genuine misses, unsupported-query behavior and acceptance of the unmet MRR target remain recorded above. Dataset and original benchmark results are preserved; optimization remains deferred until end-to-end RAG evaluation demonstrates a need.
 
 ## Progress tracking
 

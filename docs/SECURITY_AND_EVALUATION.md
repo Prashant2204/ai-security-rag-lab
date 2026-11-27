@@ -36,10 +36,88 @@ Phase 1.3 local chunking boundaries (independently re-reviewed and approved for 
 - Bound combined extraction input at 16 MiB (metadata at 1 MiB), output at 32 MiB, chunks at 10,000 and structural lines at 100,000. Enforce chunk/output bounds as records are produced/written, before publication. This bounded JSON/text transformation runs locally in the CLI process; it does not parse PDFs and does not inherit the PDF worker's OS CPU/memory/time isolation. It is not a public upload service or a complete OS sandbox. Existing parent-path race and disk-retention limitations remain.
 - Preserve normalized-page and body-relative character spans, heading provenance, IDs, source/license metadata and parser warnings. Check body reconstruction, heading reconstruction, size and exact union coverage before publishing. Removed page-edge boilerplate is recorded with page, offsets and rule; front matter and unknown text are retained. This does not remove prompt injections or establish trust in source instructions.
 - Publish `chunks.jsonl` and `chunking.json` as a separate immutable pair with a single pointer commit point, retaining pre-commit failure versus post-commit durability uncertainty. Never replace extraction files. Readers resolve the chunk pointer once; sudden termination may require pointer inspection. Old/orphaned runs accumulate until a separately approved cleanup policy exists.
-- Synthetic tests cover cross-page references, control levels and oversized controls, appendix IDs, reference/context boundaries, TOC rejection, conservative exclusions, deterministic IDs, coverage/provenance corruption, malformed snapshots, limits and atomic pre/post-commit failures. Corpus checks measure coverage and identifiers, not semantic retrieval quality. Exact token limits await the chosen embedding tokenizer.
+- Synthetic tests cover cross-page references, control levels and oversized controls, appendix IDs, reference/context boundaries, TOC rejection, conservative exclusions, deterministic IDs, coverage/provenance corruption, malformed snapshots, limits and atomic pre/post-commit failures. Corpus checks measure coverage and identifiers, not semantic retrieval quality. Phase 2.1 now validates exact limits using the selected BGE tokenizer; the historical character cap alone is not sufficient.
 - The three-source run accounted for every normalized source character, but extraction fidelity is not guaranteed. Agentic warnings and image-only page 56 remain; LLM sponsor text on PDF pages 44–45 includes garbled characters. Flattened tables, heuristic headings, retained front matter and partial boilerplate removal require review. Public redistribution remains unapproved and all document/chunk content stays ignored by Git.
 
+Phase 2.1 local embedding boundaries:
+
+- Acquire only the repository file allowlist from `BAAI/bge-small-en-v1.5` at revision `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a`, through HTTPS with `token=False`. Verify exact sizes and SHA-256 values before exposing the model directory. Model/tokenizer configuration and modules are pinned together; no pickle weights or remote Python code are acquired. A valid existing model is verified and reused; corrupt artifacts are rejected rather than automatically replaced.
+- Runtime verifies local artifacts before loading with `local_files_only=True`, `trust_remote_code=False`, Safetensors, CPU and FP32. Offline flags, disabled implicit token use, telemetry and tracing are set before runtime library imports in the standalone CLI. Real-model tests deny socket connections during loading and inference. This is application configuration and testing, not an OS network sandbox or protection from all hostile local filesystem races.
+- Complete-input counts match newline replacement, stripping, configured lowercasing, special tokens and the query prefix. Reject over 512 tokens before embedding; compare actual unpadded token IDs immediately before the forward pass. Configuration drift and token mismatches fail closed. Character and batch bounds limit wrapper input, but no hard process-RSS ceiling is implemented for this trusted local model runtime.
+- Bound and validate existing chunk/report reads, resolve each pointer once, verify source approvals, hashes, chunk identities and source spans/coverage. No source content or query text is written to logs. Model/tokenizer/inference exceptions are sanitized to fixed codes. Existing source authenticity, extraction fidelity, parent-directory race and redistribution limitations remain.
+- Model artifacts and per-chunk preflight outputs remain under ignored `data/`; no corpus vectors or retrieval cache are persisted. The model download is an explicit setup operation; normal preflight/inference is local. Download size is measured payload size, excluding transport overhead; download and report publication do not claim the extraction pipeline's OS resource isolation or crash-durability guarantees.
+- Synthetic tests cover corrupt/missing/extra/symlink model artifacts, partial acquisition, locked network arguments, chunk snapshot corruption and unchanged files. Opt-in real-model tests cover offline loading, actual forward-pass token IDs, special/prefix tokens, Unicode, padding, 512/513 boundaries, punctuation-heavy overflow, normalized vector shape, drift rejection and numerical repeatability. These do not evaluate semantic retrieval or security recommendation quality.
+- The approved policy `aisvs-1.01-toc-leaders-v1` creates separate embedding views for verified AISVS TOC leaders only. Scope checks include edition/PDF/extraction hashes and normalized-page hashes/ranges; replacements map through original chunk source spans and must match complete TOC entries in the original pages. In-scope identity/page/provenance failures produce `invalid_toc_provenance`. Other documents, editions, extraction versions, ordinary punctuation, headings and queries are not rewritten.
+- The policy resolves the original 17 overflows without truncation, exclusion, splitting or canonical chunk mutation. All 388 transformed/current inputs fit. The mixed page-5/6 chunk retains all prose/licensing text; only page-5 leader spans change in its embedding view. The unchanged strict token guard remains the authority for fit; unknown future overflows are rejected.
+- The full versioned policy/rule is part of the portable embedding configuration fingerprint. Separate hashes identify canonical chunk text, the TOC-transformed embedding text and the prepared string passed to LangChain. Replacement offsets remain in original coordinate systems; they are not offsets into transformed text and must not be used to fabricate citation positions. No corpus vector artifacts or retrieval functionality are introduced.
+- Regression tests cover source/edition/hash restrictions, ordinary punctuation and dotted identifiers, source-range boundaries, mixed TOC/prose chunks, unchanged provenance, corrupted source mappings, policy fingerprint changes and separate hashes. Offline real-model tests observe both LangChain strings and transformer-forward token IDs, and verify unchanged overflow rejection for unrelated documents and queries. Phase 2.1 passed independent review and is approved for local development; token fit does not demonstrate semantic retrieval quality.
+
+Phase 2.2 corpus generation boundaries:
+
+- Validate the entire selected corpus, expected cardinality, unique IDs, source snapshots, TOC transformations and exact token fit before inference. Current expected cardinality is 388, with a bounded configuration cap. Existing source-file, normalization, provenance and integrity checks are reused without modifying snapshots.
+- Use only the approved local model path and guarded LangChain wrapper, in batches of at most eight. Check every returned batch count, vector dimension, numeric type/finiteness, nonzero norm and normalization (`abs(L2 norm - 1) <= 1e-5`). Recheck the full configuration/fingerprint throughout the run. Invalid values are rejected rather than normalized into acceptance.
+- Keep intermediate batches private in memory. Return all frozen chunk/vector association records together only after complete validation. There is no vector publication, persistence, index, cache, search API or partial-result stream. Fixed errors distinguish bad input counts, duplicates, invalid vectors, token overflow and configuration drift; unexpected backend exceptions become `corpus_generation_failed` without text/path leakage.
+- Preserve original chunk IDs/text/metadata/spans and associate each vector with its immutable chunk-file hash and input/configuration hashes. The ordered association digest includes the actual FP32 vector bytes via SHA-256. Hashes detect disagreement; they do not authenticate against a hostile local writer or establish semantic relevance.
+- The CLI prints only aggregate metadata/statistics after success, or one sanitized failure object. Vector values and chunk bodies are absent from output. Optional local metric summaries remain ignored; they are not an embedding cache. Process memory limits remain observational rather than hard OS isolation, and memory is released on CLI process exit.
+- Corpus execution and instrumented verification deny socket/DNS operations during model load and generation. Automated tests cover all-or-nothing behavior after completed batches, late invalid snapshots, counts/IDs/dimensions, nonfinite/zero/non-normalized output, configuration drift, input association, unchanged snapshots and CLI success/failure contracts. Real-model tests compare batched vectors against individual inference and inherit offline/token-boundary checks.
+
+Phase 2.3 in-memory storage boundaries:
+
+- Use the built-in LangChain store, with no custom store implementation, added dependency, search endpoint or persistence. Insert precomputed vectors directly into its public dictionary; do not call `add_documents`, which would re-embed original citation text. No embedding generation is permitted during index construction.
+- Reload and validate the original chunk snapshots, require their identity/hash agreement with the completed corpus, and check exact ID sets/cardinality. Verify each vector's source/version, original/transformed/prepared-input hashes, token count and configuration fingerprint. Reuse numerical vector validation and recompute the ordered vector association digest to detect swapped vectors or incorrect bindings.
+- Store the canonical assembled text, full original chunk metadata and provenance without rewriting citation offsets. Additional embedding metadata has its own namespace. Read every document back using `get_by_ids` and verify its original text/metadata and stored vector. A failed construction exposes no partial store or raw backend errors.
+- The resulting store is the ordinary mutable LangChain object. Integrity checks apply at construction; arbitrary caller mutations are not authenticated or automatically policed. Future semantic retrieval must enforce configuration compatibility and appropriate input controls when authorized. No semantic queries or retrieval-quality claims are part of this milestone.
+- Verify offline construction with document/query embedding methods replaced by failure sentinels after generation. Focused regressions cover the built-in type, complete original records, mixed TOC/prose provenance, missing/duplicate IDs, incorrect hashes/fingerprints, swapped vectors, stale snapshots, backend/readback failure and sanitized CLI outcomes. Existing resource/isolation and redistribution limitations remain unchanged.
+
+Phase 2.4 semantic retrieval boundaries:
+
+- Delegate scoring/ranking entirely to the built-in `similarity_search_with_score`. Use the approved offline query wrapper, including BGE instruction, exact complete-input counting and actual-token guard. Reject invalid k and invalid/oversized queries before query embedding; enforce the existing 512-token limit without truncation.
+- Check stored embedding fingerprints against the active model before searching and before returning. The built-in store remains mutable as documented; this is a compatibility check, not authentication against malicious local writers or arbitrary trusted-caller mutation.
+- Return original chunk text and complete citation metadata, with a deep copy of returned metadata. Validate membership, IDs, finite scores, result cardinality and original stored text/metadata before exposing a complete response. Unexpected backend errors become `retrieval_failed`, without raw query/source details or partial output.
+- Reuse one index across questions and recover from invalid questions without re-embedding documents. The CLI displays results locally and does not save user queries automatically. Explicit representative-question reports stay ignored under `data/retrieval/`; they contain source text and remain subject to existing redistribution restrictions.
+- Cosine scores are not confidence or answerability assessments. All nearest neighbors are returned without a threshold; irrelevant or navigational material can appear. No prompt execution, LLM generation, reranking, hybrid search, custom similarity algorithm or extra dependency is introduced. Representative examples demonstrate operation, not formal retrieval accuracy or security-advisor acceptance targets.
+
 ## Evaluation strategy
+
+Phase 2.5 implements a separate retrieval-only baseline, documented in
+`backend/evaluation/README.md`. Forty original questions cover the three approved
+sources and unsupported requests, with a frozen 20/20 development/held-out split.
+Supported metrics use expected evidence groups with exact source spans and hashes;
+overlapping equivalent chunks count once. All returned text and original metadata
+are compared to separately validated snapshots for provenance integrity. Targets
+are held-out Hit@5 ≥90%, MRR@5 ≥0.75 and 100% provenance integrity. The first run
+meets Hit@5 and provenance but misses MRR; see PROGRESS.md for all measurements.
+Independent review passed and the user approved Phase 2.5 as a reproducible local
+baseline. Held-out Hit@5 is 93.33%, MRR@5 is 0.6333 and provenance integrity is
+100%. The missed 0.75 MRR target is explicitly accepted as an MVP limitation,
+not retrospectively marked as achieved. All Phase 2 implementation steps are
+reviewed and approved; the complete Phase 2 learning session is complete.
+
+Unsupported questions are excluded from relevance denominators. The current
+retriever always returns nearest neighbors and has no answerability or abstention
+mechanism; high cosine similarity does not imply sufficient evidence. The runner
+does not generate answers or execute retrieved instructions. It reuses the offline
+pipeline without new dependencies, external evaluation services or ranking changes.
+Reports contain IDs, scores and citation coordinates, not vectors or copied source
+paragraphs, and remain under ignored `data/retrieval/`. CLI failures print a fixed
+code without partial question results. Dataset identity and original snapshots
+remain unchanged throughout evaluation.
+
+This small, internally authored benchmark is not a general accuracy or security
+guarantee. Labels target specific source passages rather than an exhaustive set of
+all equivalent facts elsewhere in the corpus. Independent review confirmed that
+`aisvs-05` (rank 4, AD.2 on PDF p55) and `aisvs-06` (rank 3, AD.12 on p62) retrieve
+genuinely equivalent requirement summaries outside the frozen labels. These are
+annotation false negatives. `llm-01` and `aisvs-03` remain genuine retrieval
+misses. Equivalent appendix evidence is also ranked first but under-credited in
+`aisvs-08` and `aisvs-10`, so MRR measures the selected passage labels more
+narrowly than semantic evidence retrieval. No post-result label expansion,
+adjusted held-out score or retrieval tuning was performed. Future development
+must not use these held-out results to choose optimizations and then claim them
+as fresh held-out performance. Preserve the original dataset and benchmark
+results. Defer retrieval optimization until end-to-end RAG evaluation demonstrates
+a need; no optimization or architecture change is authorized by this acceptance.
+The broader end-to-end scenarios and acceptance criteria below remain planned.
 
 Start with 50 manually reviewed test scenarios:
 
