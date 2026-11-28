@@ -4,6 +4,12 @@ An early-stage project to build a RAG-based security and implementation advisor 
 
 The advisor is planned functionality. The current application provides a landing page, a backend health endpoint, local PDF extraction and chunking, and local embeddings with exact token preflight, validated corpus generation, in-memory vector storage and local semantic retrieval. The single-call Groq RAG pipeline includes structured answers, passage-ID citations and privacy/source checks. Phase 3 is complete and approved for local MVP development; live inference is disabled by default.
 
+## License scope
+
+Repository-authored application code and original project documentation are licensed under the [MIT License](LICENSE). Third-party dependencies, models, tokenizers and knowledge sources retain their own licenses; our MIT license does not relicense them.
+
+The selected OWASP documents are governed by [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), including applicable attribution, supplied-notice, modification and ShareAlike requirements. Source identities, license evidence and restrictions are recorded in [data/sources.json](data/sources.json). Downloaded documents, processed corpus, model/tokenizer files and private evaluation reports are excluded from this repository. Publishing this source code does not authorize public application deployment or knowledge-corpus redistribution; the Agentic PDF attribution ambiguity still requires a separate decision before public excerpts are released. No OWASP endorsement is implied.
+
 ## Project goals
 
 - Evidence-based AI security guidance.
@@ -447,7 +453,7 @@ Third-party knowledge sources and software dependencies retain their own licensi
 
 ### Offline generation budgets and usage — Phase 3.5 preparation
 
-The budget fix is implemented for independent review. It adds no package or embedding change. Acquire only the pinned public tokenizer data file before running the synthetic generation CLI or real-tokenizer checks (from `backend/`):
+The budget fix passed final independent review as part of completed Phase 3. It adds no package or embedding change. Acquire only the pinned public tokenizer data file before running the synthetic generation CLI or real-tokenizer checks (from `backend/`):
 
 ```sh
 python -m app.generation.budget acquire
