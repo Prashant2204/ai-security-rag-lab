@@ -41,6 +41,8 @@ Phase 2 final approval: all five steps passed independent review and are approve
 - Generate grounded answers with citations.
 - Handle insufficient evidence.
 
+Phase 3 (3.1–3.5) is complete, independently reviewed and approved for local MVP development. The implementation uses one configurable GPT-OSS-120B/ChatGroq call, structured claims with application-defined passage IDs, local original-source verification, exact source authorization, heuristic privacy/injection checks, partial/insufficient responses and safe failures. Existing retrieval, source snapshots and the accepted frozen benchmark remain unchanged. The final review passed 659 backend tests without skips; all five authorized private live cases passed application verification, with 21 correct citations and one minor semantic wording qualification. Live inference remains disabled and default source policy empty. Broader semantic/security/evaluation limitations are preserved as Phase 7 tasks in PROGRESS.md. Subsequent phases, additional live requests, public redistribution and pushing need separate approval; the current task authorizes the Phase 3 Git commit only.
+
 ## Phase 4 — Persistence and API
 
 - Configure local PostgreSQL with pgvector using Docker.

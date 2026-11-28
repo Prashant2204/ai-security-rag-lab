@@ -68,3 +68,7 @@ certifi==2026.11.20
 httpcore==1.0.9
 httpx==0.28.1
 packaging==26.4
+
+# Groq generation integration; existing embedding/runtime pins are unchanged.
+groq==1.7.0
+langchain-groq==1.2.1

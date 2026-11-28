@@ -1,0 +1,187 @@
+"""Offline request accounting, pinned assets and disabled live wiring."""
+
+import asyncio
+from copy import deepcopy
+import hashlib
+import json
+import os
+
+import httpx
+from langchain_core.messages import HumanMessage
+import pytest
+
+from app.generation import budget, provider
+from test_generation_provider import completion, deny_network, run, settings, SYNTHETIC_KEY
+
+
+def request(text="Synthetic text.", **extra):
+    return {"model": "openai/gpt-oss-120b", "max_tokens": 2048,
+            "messages": [{"role": "user", "content": text}],
+            "response_format": {"type": "json_schema", "json_schema": {"strict": True, "schema": {
+                "type": "object", "properties": {"status": {"type": "string"}},
+                "additionalProperties": False}}}, **extra}
+
+
+def encode(payload):
+    return json.dumps(payload, ensure_ascii=False).encode()
+
+
+def test_message_count_schema_parameters_reserve_and_input_unchanged():
+    payload = request('Unicode café / 🛡️; JSON {"quoted":"value"}\nNext line.')
+    original = deepcopy(payload)
+    counted = budget.request_budget(encode(payload), settings())
+    expected = len(budget.load_tokenizer().encode(payload["messages"][0]["content"], add_special_tokens=False).ids)
+    empty = deepcopy(payload)
+    empty["messages"][0]["content"] = ""
+    overhead = len(json.dumps(empty, ensure_ascii=False, separators=(",", ":")).encode())
+    assert counted["message_tokens"] == expected
+    assert counted["overhead_bytes"] == overhead
+    assert counted["reserved_input_tokens"] == expected + overhead + 1024
+    assert counted["reserved_total_tokens"] == expected + overhead + 1024 + 2048 <= 7548
+    assert payload == original
+
+
+def test_exact_budget_boundary_and_one_token_over(monkeypatch):
+    body = encode(request())
+    count = budget.request_budget(body, settings())["reserved_input_tokens"]
+    monkeypatch.setattr(budget, "MAX_INPUT_TOKENS", count)
+    assert budget.request_budget(body, settings())["reserved_input_tokens"] == count
+    monkeypatch.setattr(budget, "MAX_INPUT_TOKENS", count - 1)
+    with pytest.raises(provider.GenerationError, match="^generation_input_budget_exceeded$"):
+        budget.request_budget(body, settings())
+
+
+def test_schema_is_charged_and_large_schema_cannot_bypass_budget():
+    payload = request()
+    before = budget.request_budget(encode(payload), settings())
+    payload["response_format"]["json_schema"]["schema"]["description"] = "é" * 2200
+    assert len(encode(payload)) < budget.MAX_REQUEST_BYTES
+    with pytest.raises(provider.GenerationError, match="^generation_input_budget_exceeded$"):
+        budget.request_budget(encode(payload), settings())
+    assert before["overhead_bytes"] > 0
+
+
+@pytest.mark.parametrize("problem", ["model", "completion", "role", "content", "json", "body_size"])
+def test_invalid_or_oversized_serialization_rejected(problem):
+    payload = request()
+    if problem == "model": payload["model"] = "unapproved"
+    if problem == "completion": payload["max_tokens"] = 2049
+    if problem == "role": payload["messages"][0]["role"] = "assistant"
+    if problem == "content": payload["messages"][0]["content"] = []
+    body = b"{" if problem == "json" else encode(payload)
+    if problem == "body_size": body = b"x" * (budget.MAX_REQUEST_BYTES + 1)
+    with pytest.raises(provider.GenerationError):
+        budget.request_budget(body, settings())
+
+
+def test_unknown_model_has_no_budget_fallback_and_no_http():
+    with pytest.raises(provider.GenerationError, match="^unsupported_generation_budget_model$"):
+        run(lambda request: pytest.fail("HTTP dispatched"), config=settings(model="unapproved-model"))
+
+
+def test_budget_block_before_http_and_sanitized_logs(monkeypatch, capfd, caplog):
+    monkeypatch.setattr(budget, "MAX_INPUT_TOKENS", 1)
+    with pytest.raises(provider.GenerationError, match="^generation_input_budget_exceeded$"):
+        run(lambda request: pytest.fail("HTTP dispatched"), messages=[HumanMessage(content="synthetic-private-question")])
+    assert capfd.readouterr() == ("", "")
+    assert "synthetic-private-question" not in caplog.text and SYNTHETIC_KEY not in caplog.text
+
+
+@pytest.mark.parametrize("problem", ["missing", "corrupt", "symlink", "oversize"])
+def test_tokenizer_artifacts_fail_closed_without_network(tmp_path, monkeypatch, problem):
+    data = b'{"synthetic":"tokenizer"}'
+    monkeypatch.setattr(budget, "TOKENIZER_SIZE", len(data))
+    monkeypatch.setattr(budget, "TOKENIZER_SHA256", hashlib.sha256(data).hexdigest())
+    target = tmp_path / "tokenizer.json"
+    if problem == "corrupt": target.write_bytes(b"x" * len(data))
+    if problem == "oversize": target.write_bytes(data + b"x")
+    if problem == "symlink":
+        (tmp_path / "original").write_bytes(data)
+        target.symlink_to(tmp_path / "original")
+    monkeypatch.setattr(budget, "load_tokenizer", lambda: budget.verified_tokenizer_bytes(tmp_path))
+    with pytest.raises(provider.GenerationError, match="^invalid_local_generation_tokenizer$"):
+        run(lambda request: pytest.fail("HTTP dispatched"))
+
+
+def test_explicit_acquisition_is_pinned_bounded_and_does_not_change_environment(tmp_path, monkeypatch):
+    data = b'{"synthetic":"tokenizer"}'
+    directory = tmp_path / "tokenizer"
+    monkeypatch.setattr(budget, "TOKENIZER_DIR", directory)
+    monkeypatch.setattr(budget, "TOKENIZER_SIZE", len(data))
+    monkeypatch.setattr(budget, "TOKENIZER_SHA256", hashlib.sha256(data).hexdigest())
+    actual_client = httpx.Client
+    calls = []
+    def handler(request):
+        calls.append(str(request.url))
+        assert "authorization" not in request.headers
+        return httpx.Response(200, content=data)
+    monkeypatch.setattr(httpx, "Client", lambda **kwargs: actual_client(
+        **kwargs, transport=httpx.MockTransport(handler)))
+    before = dict(os.environ)
+    budget.acquire_tokenizer()
+    budget.acquire_tokenizer()
+    assert calls == [budget.TOKENIZER_URL]
+    assert budget.verified_tokenizer_bytes(directory) == data
+    assert dict(os.environ) == before
+
+
+@pytest.mark.parametrize("payload", [b"corrupt", b"x" * 128])
+def test_acquisition_failure_never_publishes_a_tokenizer(tmp_path, monkeypatch, payload):
+    directory = tmp_path / "tokenizer"
+    monkeypatch.setattr(budget, "TOKENIZER_DIR", directory)
+    monkeypatch.setattr(budget, "TOKENIZER_SIZE", 32)
+    actual_client = httpx.Client
+    monkeypatch.setattr(httpx, "Client", lambda **kwargs: actual_client(
+        **kwargs, transport=httpx.MockTransport(lambda request: httpx.Response(200, content=payload))))
+    with pytest.raises(provider.GenerationError):
+        budget.acquire_tokenizer()
+    assert not (directory / "tokenizer.json").exists()
+    assert not list(directory.glob(".pending-*"))
+
+
+def test_live_gate_ignores_environment_and_rejects_before_http_construction(monkeypatch):
+    assert provider.LIVE_INFERENCE_ENABLED is False
+    monkeypatch.setenv("GROQ_LIVE_ENABLED", "true")
+    monkeypatch.setenv("LIVE_INFERENCE_ENABLED", "true")
+    def fail(**kwargs): pytest.fail("live HTTP transport constructed")
+    monkeypatch.setattr(httpx, "HTTPTransport", fail)
+    monkeypatch.setattr(httpx, "AsyncHTTPTransport", fail)
+    with pytest.raises(provider.GenerationError, match="^external_transmission_not_approved$"):
+        asyncio.run(provider.generate_structured([HumanMessage(content="test")], settings()))
+
+
+def test_prepared_live_transport_branch_uses_zero_retries_without_network(monkeypatch):
+    calls = []
+    def fake(**kwargs):
+        calls.append(kwargs)
+        return httpx.MockTransport(lambda request: pytest.fail("HTTP dispatched"))
+    monkeypatch.setattr(httpx, "HTTPTransport", fake)
+    monkeypatch.setattr(httpx, "AsyncHTTPTransport", fake)
+    # Test only the dormant factory; no invocation, source permission or real HTTP.
+    monkeypatch.setattr(provider, "LIVE_INFERENCE_ENABLED", True)
+    assert all(type(t) is httpx.MockTransport for t in provider._transports(None))
+    assert calls == [{"retries": 0}, {"retries": 0}]
+
+
+def test_prepared_transport_setup_error_is_sanitized_without_network(monkeypatch, capfd, caplog):
+    def fail(**kwargs): raise RuntimeError(SYNTHETIC_KEY)
+    monkeypatch.setattr(provider, "LIVE_INFERENCE_ENABLED", True)
+    monkeypatch.setattr(httpx, "HTTPTransport", fail)
+    with pytest.raises(provider.GenerationError, match="^generation_failed$"):
+        asyncio.run(provider.generate_structured([HumanMessage(content="test")], settings()))
+    assert capfd.readouterr() == ("", "")
+    assert SYNTHETIC_KEY not in caplog.text
+
+
+def test_real_pinned_tokenizer_compresses_without_truncation():
+    if os.environ.get("RUN_LOCAL_GENERATION_TESTS") != "1":
+        pytest.skip("set RUN_LOCAL_GENERATION_TESTS=1 after explicit tokenizer acquisition")
+    text = "Preserve all five original evidence chunks. " * 200
+    tokenizer = budget.load_tokenizer()
+    encoded = tokenizer.encode(text, add_special_tokens=False)
+    assert tokenizer.decode(encoded.ids, skip_special_tokens=False) == text
+    assert len(encoded.ids) < len(text.encode()) / 2
+    assert tokenizer.truncation is None and tokenizer.padding is None
+    literal = tokenizer.encode("<|endoftext|>", add_special_tokens=False)
+    assert len(literal.ids) > 1
+    assert tokenizer.decode(literal.ids, skip_special_tokens=False) == "<|endoftext|>"

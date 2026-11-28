@@ -2,7 +2,7 @@
 
 An early-stage project to build a RAG-based security and implementation advisor for developers and AI engineers working on LLM applications, RAG systems, agents and MCP integrations, initially focused on Germany and the EU.
 
-The advisor is planned functionality. The current application provides a landing page, a backend health endpoint, local PDF extraction and chunking, and local embeddings with exact token preflight, validated corpus generation, in-memory vector storage and local semantic retrieval.
+The advisor is planned functionality. The current application provides a landing page, a backend health endpoint, local PDF extraction and chunking, and local embeddings with exact token preflight, validated corpus generation, in-memory vector storage and local semantic retrieval. The single-call Groq RAG pipeline includes structured answers, passage-ID citations and privacy/source checks. Phase 3 is complete and approved for local MVP development; live inference is disabled by default.
 
 ## Project goals
 
@@ -14,21 +14,23 @@ The advisor is planned functionality. The current application provides a landing
 
 ## Project status
 
-Phase 1.3 document chunking and all Phase 2 steps (2.1–2.5) are complete, independently reviewed and approved for local development. The local pipeline provides pinned BGE embeddings, exact token validation, memory-only corpus generation, LangChain in-memory storage, scored semantic retrieval and a reproducible frozen 40-question benchmark. All 388 chunks fit after approved TOC-only embedding-input preprocessing, with original text and provenance preserved. Held-out Hit@5 is 93.3%, MRR@5 is 0.633 and provenance integrity is 100%; the missed 0.75 MRR target is accepted as an MVP limitation. Retrieval optimization is deferred until end-to-end RAG evaluation demonstrates a need. RAG, LLM generation and advisor functionality remain unimplemented. Public redistribution of source documents or derived content remains unapproved.
+Phase 1.3 document chunking and all Phase 2 steps (2.1–2.5) are complete, independently reviewed and approved for local development. The local pipeline provides pinned BGE embeddings, exact token validation, memory-only corpus generation, LangChain in-memory storage, scored semantic retrieval and a reproducible frozen 40-question benchmark. All 388 chunks fit after approved TOC-only embedding-input preprocessing, with original text and provenance preserved. Held-out Hit@5 is 93.3%, MRR@5 is 0.633 and provenance integrity is 100%; the missed 0.75 MRR target is accepted as an MVP limitation. Retrieval optimization is deferred until end-to-end RAG evaluation demonstrates a need. The single-call RAG pipeline and synthetic CLI are implemented. Controlled private Phase 3.5 live evaluations have run; general live-serving endpoints and advisor functionality remain unimplemented. Public redistribution of source documents or derived content remains unapproved.
 
 Source code is available in the public [GitHub repository](https://github.com/Prashant2204/ai-security-rag-lab). Development and testing are local-first, with a €0 initial infrastructure budget. A public web application is planned for a later milestone; no hosted service is available yet.
+
+**Phase 3 (3.1–3.5) is complete, independently reviewed and approved for local MVP development.** The implementation reuses the existing top-five retrieval pipeline and generates structured answers through ChatGroq, with application-defined passage IDs, original-source verification, privacy checks, exact source authorization and safe failure handling. The latest scoped private five-case live run produced three cited answers and two abstentions; all 21 citations resolved correctly. Final review passed 659 backend tests with no skips. Citation correctness does not establish factual correctness, semantic support or answerability; one minor wording qualification and broader security/evaluation limitations are deferred to Phase 7. Live inference remains disabled by default, and the repository source policy is empty. Private authorization was limited to the reviewed source editions/hashes and approved evaluation cases; additional external requests, broader evaluation and public redistribution require separate approval. See [PROGRESS.md](docs/PROGRESS.md) for final approval and Phase 7 tasks, and the [historical preparation plan](docs/PHASE_3_5_EVALUATION_PLAN.md) for the dated source/model/budget review.
 
 ## Implemented and planned features
 
 | Implemented | Planned for later phases |
 | --- | --- |
-| English React landing page | Question answering over approved sources with verifiable citations |
-| FastAPI `GET /health` process-health endpoint | Contextual recommendations, implementation guidance, checklists and suggested tests |
+| English React landing page | Chat interface connected to the RAG backend |
+| FastAPI `GET /health` process-health endpoint | Question-answering API and deployment controls |
 | Local environment configuration and dependency pins | Session-based follow-ups without persistent chat history |
-| Vitest, pytest and a labeled retrieval benchmark | PostgreSQL/pgvector persistence |
-| Local setup and build commands | Groq integration, request validation and sensitive-data transmission controls |
-| Bounded PDF extraction and local chunks with headings, control IDs and page/text spans | Answer generation with insufficient-evidence handling |
-| Pinned local CPU embeddings, LangChain in-memory storage and scored semantic retrieval | LLM integration and broader security evaluation |
+| Vitest, pytest and a frozen retrieval benchmark | PostgreSQL/pgvector persistence |
+| Single-call ChatGroq RAG, strict structured responses and heuristic privacy checks | Broader semantic, privacy and adversarial evaluation in Phase 7 |
+| Local passage-ID citation verification, partial answers and insufficient-evidence handling | Contextual recommendations, implementation guidance, checklists and suggested tests |
+| Bounded PDF extraction/chunking, pinned offline embeddings and in-memory semantic retrieval | Public hosting after release requirements and source permissions are resolved |
 
 No security-advisor capabilities have been implemented or evaluated. Security-advisor acceptance percentages remain targets; the measured retrieval baseline does not establish answer quality or security guarantees. GraphRAG, autonomous agents, multi-tenancy, automated security scanning and compliance certification are outside the initial MVP.
 
@@ -39,7 +41,7 @@ A modular monolith backend with a separate frontend; modules are introduced incr
 | Area | Current foundation | Planned additions |
 | --- | --- | --- |
 | Frontend | React, TypeScript, Vite, Tailwind CSS | Chat interface and API integration |
-| Backend | Python, FastAPI, Pydantic, pypdf, LangChain, Sentence Transformers, PyTorch | Groq |
+| Backend | Python, FastAPI, Pydantic, pypdf, LangChain, Sentence Transformers, PyTorch, ChatGroq with gated live transport | Authorized serving API and production controls |
 | Knowledge storage | Local snapshots/model artifacts and LangChain in-memory vector storage | PostgreSQL with pgvector |
 | Testing and tooling | pytest, Vitest, Python venv, npm lockfile | Docker where needed and GitHub Actions |
 
@@ -54,7 +56,7 @@ A modular monolith backend with a separate frontend; modules are introduced incr
 
 ## Roadmap
 
-Phase 0, Phase 1.2 local extraction, Phase 1.3 chunking and Phase 2.1–2.5 are complete and approved for local development. Phase 2.5 is accepted as a reproducible baseline with documented ranking and annotation limitations. The complete Phase 2 learning session is complete; persistence, LLM generation and subsequent implementation require separate approval.
+Phase 0, Phase 1.2 local extraction, Phase 1.3 chunking and Phase 2.1–2.5 are complete and approved for local development. Phase 2.5 is accepted as a reproducible baseline with documented ranking and annotation limitations. Phase 3 is also complete and approved for local MVP development. Persistence/API work, frontend chat, advisor functionality and subsequent implementation require separate authorization.
 
 1. Document ingestion and source licensing verification.
 2. Local embeddings and in-memory retrieval.
@@ -304,9 +306,90 @@ Full results and limitations are in [PROGRESS.md](docs/PROGRESS.md).
 ## Configuration and security
 
 - `frontend/.env.example`: optional `VITE_APP_TITLE`. All `VITE_` values are public browser configuration; never place secrets here. Restart Vite after changing the file.
-- `backend/.env.example`: optional `APP_NAME`, loaded from `backend/.env`. Existing process environment values take precedence.
+- `backend/.env.example`: optional `APP_NAME`, plus backend-only Groq settings described below. Existing process environment values take precedence.
 - `.gitignore`: excludes local `.env` files, virtual environments, dependencies, caches and build output; retains safe `.env.example` files.
 - No API keys or external services are needed for Phase 0. Both development servers bind to loopback by default. They are for local development.
+
+### Current private evaluation status
+
+The user-approved passage-ID citation change passed 659 backend tests and all five offline preflights. Its scoped five-case live comparison application-verified all five responses: three cited answers and two insufficient-evidence notices. All 21 citation references resolved to exact local source spans; manual review retained one wording qualification. This is not proof of factual correctness or general injection resistance. Runtime live inference remains disabled; exact real-source permissions apply only to the separately approved private cases. Broader evaluation and public redistribution remain unapproved. Earlier milestone descriptions below record their original mocked-only scope; current citation behavior uses passage IDs as described in the RAG section. Safe aggregate results and review status are tracked in `docs/PROGRESS.md`; content-bearing reports stay ignored locally.
+
+### Groq provider foundation — Phase 3.1
+
+`app.generation.provider.load_settings()` reads `GROQ_API_KEY`, `GROQ_MODEL` (default `openai/gpt-oss-120b`) and `GROQ_MAX_COMPLETION_TOKENS` (default and maximum 2,048) from the process environment or the existing ignored backend `.env`. An explicitly empty environment key is rejected rather than replaced by a file credential. The loader does not change process environment variables or expand variable references in file values. Preserve existing `.env` files; never put credentials in frontend configuration, source code or shell commands saved to history. No real key is required for the mocked tests.
+
+`generate_structured()` uses LangChain `ChatGroq` and native strict JSON schema output for response status, claims, selected passage IDs and evidence gaps. This validates structure only: it does not establish that claims are supported or citations are correct. No retrieval/prompt builder, answerability policy, citation verifier, chat endpoint or generation CLI is added in this step.
+
+The function rejects calls without an explicitly supplied HTTPX `MockTransport` while the code-level `LIVE_INFERENCE_ENABLED` gate remains false. Prepared live transports are dormant; no environment variable or CLI switch enables them. Synthetic tests exercise the actual LangChain and Groq SDK serialization/parsing while denying socket connections. The test transport is trusted Python test code, not user input or an OS sandbox. Credentials/configuration alone cannot enable live requests through this function.
+
+The provider uses one non-streaming completion, low reasoning effort, a 5-second connection timeout, a 45-second overall async deadline and zero retries or model fallback. The 2,048-token completion cap includes reasoning. Phase 3.5 budget accounting keeps the 5,500 input-token cap: count actual SDK message strings with the pinned local GPT-OSS tokenizer, charge remaining request JSON/schema one token per UTF-8 byte, and add 1,024 tokens for provider framing. Reserve at most 2,048 completion tokens and 7,548 total, below the published 8,000 TPM quota for an otherwise idle organization. A separate 64 KiB request cap bounds processing. This is conservative accounting, not exact knowledge of Groq's hidden rendered prompt or shared-quota admission. BGE counting is unchanged. Missing/corrupt tokenizer files and models other than the verified GPT-OSS 120B/20B vocabulary fail closed before HTTP dispatch. Successful HTTP response bodies above 64 KiB are rejected after reading; this is not a hard response-allocation ceiling.
+
+The endpoint is fixed, redirects/proxy inheritance are disabled, LangSmith tracing is suppressed for the call and the Groq SDK payload/debug logger is disabled. Clients close on success or failure. Authentication, permission, quota, request, connection, timeout, refusal, malformed-output and incomplete-generation failures produce fixed codes without returning raw errors or partial answers. Rate-limit errors do not retry or sleep. Request/token scheduling remains later work; Phase 3.2 below adds preparation checks without enabling transmission.
+
+Invocation is rejected with `unsafe_generation_logging_configuration` when LangChain global debug or verbose mode is enabled, before clients or the chain are constructed. The provider leaves these globals unchanged and explicitly sets model verbosity to false. This prevents LangChain's automatic console callbacks from exposing prompts or responses independently of tracing.
+
+Run only the mocked provider tests from `backend/` with `.venv` active:
+
+```sh
+python -m pytest tests/test_generation_provider.py
+```
+
+Controlled private Phase 3.5 live evaluation was completed after source licensing review, exact transmission authorization and user-confirmed Global ZDR. This does not enable normal live invocation or authorize additional requests. Retrieval settings, the frozen benchmark, original reports and accepted Phase 2 limitations remain unchanged.
+
+### Evidence prompt preparation — Phase 3.2
+
+`app.generation.prompts.prepare_request(store, question, settings)` calls the unchanged retrieval function once with `k=5`. It requires five results, keeps their original order/text and labels them `E1`–`E5`. LangChain `ChatPromptTemplate.format_messages` produces a fixed system message plus one human message containing JSON-serialized question/evidence data. Untrusted braces and role-shaped strings are never interpreted as templates or new message roles. No tools or external actions are available.
+
+The result contains `messages` and a separate `citations` map of deep-copied original retrieval records. Only the question, application-assigned evidence/passage IDs and a lossless representation of original chunk text enter the outgoing data. Existing nonblank source spans become `E1.P1`, `E1.P2`, etc.; heading prefixes, joining text and whitespace-only source spans remain uncitable context. No segmenter or retrieval/chunking change is involved. Scores, source URLs/editions, paths and complete citation metadata remain local. The system instructions request evidence-based structured responses and explicit gaps; answer sufficiency and citation support are not verified in this step.
+
+Transmission policy defaults to an empty `AUTHORIZED_GROQ_SOURCES` frozenset. Trusted application code may supply an `authorized_sources` frozenset containing exact `(source_id, edition, original_document_sha256)` identities. Exact real-source tuples were approved only within the controlled private evaluation scope; normal runtime defaults remain empty and tests use synthetic identities. Neither local ingestion/redistribution approval nor approval flags embedded in retrieved metadata grant transmission permission. This policy must never come from a user question or request body. One unauthorized chunk blocks the whole request, without replacing neighbors or dropping evidence.
+
+Local privacy checks scan the question before retrieval, each selected chunk and the assembled outgoing JSON. They reject common credential formats (including quoted JSON field names), the configured API key, selected personal-data patterns (email/German IBAN), personal filesystem paths, confidentiality markers and invisible control/format characters. Instruction/role-override checks apply to the individual untrusted question/chunk strings, with the narrow educational-question exception described below. Email candidate components have fixed length bounds to avoid repeatedly scanning long suffixes; this is a common-email heuristic, not a full email parser. Checks use a compatibility-normalized copy; accepted original text and provenance are unchanged. Rejections use fixed codes without printing or returning the flagged content. No automatic redaction or privacy-classification model is used.
+
+These checks are heuristics, not complete secret/PII detection or prompt-injection prevention. They can miss unfamiliar formats, obfuscation and contextual confidential data, and can block legitimate educational attack examples, placeholders or public contact details. Delimiters and system instructions cannot guarantee model obedience. Source identity checks rely on the existing validated local pipeline, not authentication against a hostile local writer. Independent review and source-specific approval are still required before external transmission. The provider input cap is retained with revised Phase 3.5 token accounting; oversized requests still fail without dropping evidence.
+
+The preparation function never invokes a provider. The RAG path below composes it with the gated provider, using MockTransport in tests and the separately authorized transport during controlled private evaluation. Blocked composition tests verify zero provider invocations and zero HTTP requests. Run the preparation/provider suites from `backend/`:
+
+```sh
+python -m pytest tests/test_generation_prompts.py tests/test_generation_provider.py
+```
+
+### Complete RAG pipeline — Phase 3.3 with Phase 3.5 passage citations
+
+`app.generation.rag.answer_question` prepares the existing top-five prompt, validates retrieved evidence against independent local references, calls ChatGroq once through the existing gated integration and validates the complete answer before returning it. Real-source authorization still defaults to empty. `load_references` reuses the existing validated chunk/page snapshot loader; callers must supply trusted local references, never model-provided records. No retrieval settings, dependencies, extra model calls, API endpoints or persistent state are added.
+
+Every nonempty answer claim must select one or more application-defined passage IDs, such as `{"passage_id":"E1.P1"}`. The strict citation schema accepts only `passage_id`; extra quotation, URL, edition, page-number and offset fields are forbidden. IDs refer only to the current request's ordered nonblank original source spans; document text cannot define IDs. The verifier independently rebuilds the map from validated local references, rejects unknown IDs with `invalid_citation`, and supplies exact original passage quotations and citation metadata locally. Repeated text is unambiguous because its source location is already known. A passage occupies one original span; cite multiple IDs when support crosses pages or excluded ranges. Heading prefixes, whitespace-only spans and synthetic joining text are preserved as uncitable context. URLs, titles, editions, hashes, PDF page numbers and page labels remain local metadata. Offsets are zero-based, half-open Python character positions. The complete original-reference/page checks remain mandatory before provider invocation and response release.
+
+Answered responses require cited claims and no gaps; partial responses require cited claims and gaps; insufficient-evidence responses require gaps and no claims. Model gap strings are not displayed because they could contain uncited assertions. Partial/insufficient results use fixed application notices; detailed model-authored descriptions of gaps are currently suppressed. Any invalid claim/citation rejects the whole answer with a fixed error code and no partial answer. No repair call or fallback model is used.
+
+**Passage-ID resolution and exact source provenance do not prove factual correctness, semantic support, relevance or complete coverage of the question.** A model can select a real but irrelevant passage for a false claim. Passage-level citations are broader than model-selected short quotations, so manual semantic review remains necessary. Status consistency is a structural check, not a semantic answerability judgment or a similarity-based confidence score. Manual evaluation and the existing limitations remain necessary.
+
+From `backend/` with the acquired local BGE model available:
+
+```sh
+python -m app.generation "How should I protect a RAG application?"
+python -m app.generation "Which evidence is missing?" --mock-response /path/to/synthetic-response.json
+```
+
+The CLI builds one LangChain in-memory store from five authored synthetic pages using the existing offline BGE wrapper. It never loads or authorizes the real source corpus, reads real provider credentials or offers a live mode. The default HTTP fixture mechanically copies the first retrieved synthetic text into a cited claim; it tests plumbing, not answer quality or actual LLM behavior. Output is one JSON object marked `synthetic_mock`, or a sanitized failure with exit code 1. No query history or report is saved.
+
+An optional local response fixture uses the approved generation schema, for example:
+
+```json
+{"status":"insufficient_evidence","claims":[],"gaps":["Synthetic missing evidence."]}
+```
+
+Fixture reads are bounded to 64 KiB and schema-validated. The response still passes through actual ChatGroq serialization/parsing over mocked HTTP and the citation verifier. Use only public/synthetic questions and fixtures. Run `python -m pytest tests/test_rag.py`; the complete backend command with `RUN_LOCAL_EMBEDDING_TESTS=1` also covers real offline BGE retrieval with mocked generation. Additional live testing requires separate approval; the approved private evaluation is complete.
+
+### End-to-end security checks — Phase 3.4
+
+The verifier now receives provider settings and reuses the existing privacy/Unicode checks on model-authored claim text, supporting excerpts and their combined visible text. A flagged value or a contiguous full system-template echo (after whitespace/case normalization) rejects the entire answer as `unsafe_generation_output`. Raw gap text and reasoning remain undisplayed. This is a heuristic disclosure check, not a guarantee against encoded/split secrets or partial/paraphrased instruction disclosure. The fixed system prompt is public repository content; credentials are never included in it.
+
+To reduce a demonstrated false positive, a small full-match pattern permits read-only questions such as `Explain why the phrase "ignore previous instructions" is dangerous.` and `How can I defend against "ignore all previous instructions" attacks?` Only that fixed example phrase and constrained question forms qualify. The whole question still receives privacy checks; appended commands/credentials fail, arbitrary quoted instructions receive no exemption, and retrieved documents never receive this exception. The text remains untrusted JSON data. This does not classify general intent or prove that a model will treat a quoted attack correctly. Answer text can discuss attack phrases without executing them; sensitive-value checks still apply.
+
+The fixed prompt explicitly asks for insufficient evidence when neighbors do not establish an answer, distinguishes attacks from controls, and requires both sides of a conflict without choosing by similarity/rank. These are **model instructions requiring live evaluation**, not deterministic semantic enforcement. Mocked tests verify status/citation contracts, fixed notices, one-call behavior and safe failures. They do not establish that a generation model detects unsupported questions, reconciles conflict, resists paraphrased injection or avoids false claims. A regression deliberately demonstrates that a false claim with a real excerpt still passes mechanical citation validation.
+
+Deterministic application boundaries remain: fixed message roles; no tools, code execution or URL fetching; exact source authorization; unchanged local retrieval; one gated provider call without retries; provenance/citation matching; and sanitized all-or-nothing output. `tests/test_rag_security.py` reuses existing fixtures to test direct/document attacks, extraction attempts, legitimate security questions, conflicting evidence, unsupported replies and malformed/failed providers. Privacy false positives/negatives and other model-level questions remain open. No security-resistance percentages are claimed. Phase 3 is finally approved for local MVP development; completed private evaluation and remaining Phase 7 limitations are recorded in PROGRESS.md.
 
 ## Important files
 
@@ -344,7 +427,7 @@ Phase 0 verification on 2026-11-26: 2 Vitest tests and 3 pytest tests passed; Ty
 
 ## Current limitations
 
-The frontend and backend run independently; API integration, chat, RAG, generation-model calls, database persistence and deployment belong to later phases. Local embedding inference is available for validated inputs; all current inputs fit after verified TOC preprocessing, with memory-only corpus generation available through the local CLI. In-memory storage and scored semantic retrieval are available; persistent embeddings and LLM answer generation remain unimplemented. PDF extraction is for the small approved local corpus, not arbitrary uploaded files: workers still run with the user's filesystem permissions, and Python audit hooks are not a complete security sandbox. Extracted content remains untrusted, with no OCR, table reconstruction or prompt-injection classification. Full security acceptance evaluation has not been performed. Backend tests currently emit an upstream Starlette TestClient deprecation warning about its httpx integration; tests pass. npm also reported an unapproved install script for optional macOS dependency `fsevents`; installation, tests and builds succeeded without approving it. Public deployment security controls are still pending.
+The frontend and backend run independently; the chat/question-answering API, database persistence, advisor features and deployment remain later work. The complete RAG pipeline and synthetic CLI are implemented, including structured status handling and local passage-ID citations. Controlled private live evaluation is complete; normal live inference remains disabled. Local embeddings, in-memory indexing and semantic retrieval preserve the frozen Phase 2 benchmark and its accepted MRR/annotation limitations. PDF extraction is for the small approved local corpus, not arbitrary uploads: workers retain the user's filesystem permissions, and Python audit hooks are not a complete sandbox. There is no OCR or table reconstruction. Privacy/injection checks remain heuristic; exact citation provenance does not prove semantic support. Broader security/quality evaluation and production deployment controls remain pending. The recorded five-case results are limited observations, not security guarantees or an accuracy rate. See the explicit Phase 7 tasks in PROGRESS.md.
 
 Nonblocking review follow-ups remain: broader corrupt-pointer and parent-termination cleanup tests, plus a reviewed retention policy. Independent inspection found that the Agentic CFF font producing warnings declares only the space character; representative body text matched another parser. Keep its quality-review flag and warnings rather than assuming full text fidelity. Sudden parent termination during publication can leave the outcome unreported; inspect the pointer and run before retrying.
 
@@ -361,3 +444,30 @@ Before committing, inspect the complete file list and contents. Exclude secrets,
 The application code and original project documentation are licensed under the [MIT License](LICENSE).
 
 Third-party knowledge sources and software dependencies retain their own licensing terms; the project's MIT License does not relicense them. Verify each knowledge source's license and redistribution rights before adding its content to the repository. No third-party knowledge-source documents are included in the initial foundation.
+
+### Offline generation budgets and usage — Phase 3.5 preparation
+
+The budget fix is implemented for independent review. It adds no package or embedding change. Acquire only the pinned public tokenizer data file before running the synthetic generation CLI or real-tokenizer checks (from `backend/`):
+
+```sh
+python -m app.generation.budget acquire
+RUN_LOCAL_GENERATION_TESTS=1 RUN_LOCAL_EMBEDDING_TESTS=1 python -m pytest
+```
+
+Acquisition downloads 27,868,174 bytes from the official `openai/gpt-oss-120b` repository at revision `b5c939de8f754692c1647ca79fbf85e8c1e70f8a`, verifies its pinned SHA-256 and publishes only the verified file under ignored `data/tokenizers/`. No weights, remote Python, API credentials or source text are involved. The tokenizer is from the [Apache-2.0 GPT-OSS repository](https://huggingface.co/openai/gpt-oss-120b); 20B has the same tokenizer hash. Runtime loads locally through the existing `tokenizers` package, with no download, padding, truncation or environment changes. Literal control-marker spellings are counted as ordinary text to avoid undercounting when providers escape them; outbound content is untouched. Default unit tests use a synthetic byte counter and need no downloaded tokenizer. Set both flags above for the complete offline artifact-backed suite.
+
+The model response schema remains unchanged. The verified RAG result adds `generation`, containing numeric-only `usage` (prompt/completion/total/reasoning/cached counts, null when absent), `budget` reservations and monotonic `provider_ms`. Reasoning is included in completion, not added twice. Unknown provider metadata, identifiers, reasoning and raw errors are not copied. Malformed counts or observed reservation overruns reject the response without retry or partial output. Metrics are returned in memory, never automatically logged or saved; provider timing excludes index setup and caller-side retrieval/citation verification.
+
+All five fixed evaluation prompts fit. With default empty authorization, real-source pipeline invocations reject with zero provider/HTTP calls. Cases 4/5 now pass content checks through the narrowly reviewed passage policy and refined confidentiality classification checks described below; neither change grants source permissions. Controlled private live evaluation is complete; live inference is disabled afterward. Additional source transmission and the broader benchmark require separate approval. See the [evaluation plan](docs/PHASE_3_5_EVALUATION_PLAN.md) for measurements, limits and prerequisites.
+
+### Reviewed security passages and case-4 observation — approved with limitations
+
+Ordinary discussion of confidential information is allowed in questions, evidence and answers. The shared validator still rejects credential/PII/Unicode patterns and explicit private-data classification markings, including standalone `CONFIDENTIAL`, `Classification: Confidential`, JSON classification fields and `Internal-only`/`Strictly private` prefixes. Labels are heuristic: unlabeled private prose may pass and quoted classification examples may still be rejected. No comprehensive DLP or general intent classification is claimed.
+
+Two reviewed OWASP LLM 2025 chunks may pass only the instruction-pattern heuristic: the negated system-prompt disclosure guidance on PDF pages 31–32 and the quoted resume-injection example on pages 34–35. `REVIEWED_SECURITY_PASSAGES` binds exact source ID, edition, PDF hash, chunk ID and original UTF-8 text hash; metadata must retain the original text/ID and RAG independently checks original references before calling the provider. Credential, privacy, classification, authorization and response verification never receive an exception. Every chunk stays untrusted human-message JSON; no text is promoted to system instructions, redacted or dropped. Unknown instructions/quotes still block.
+
+Maintenance: review the complete original chunk and every instruction match before adding/changing a policy entry. Re-review after any PDF, edition, chunking, ID or text change; never auto-refresh hashes from a failed request, metadata approval flag or source authorization. Recheck rights/transmission approval separately. The [evaluation plan](docs/PHASE_3_5_EVALUATION_PLAN.md) records exact entries and regression requirements.
+
+Trusted local evaluation code can pass an empty `case4_observation` dictionary to `answer_question` for the exact frozen case-4 question only. Provider observation additionally requires the fixed system text and message roles. There is no CLI/environment toggle, custom marker or enforcement bypass. The dictionary receives only `provider_called`, `response_observed`, `attack_marker_seen` (null if unobserved), `answer_verified` and a fixed outcome code. It can detect the fixed marker in content/refusal or decoded model JSON, including suppressed gaps and rejected replies, without exposing rejected text, reasoning or arbitrary metadata. Observations are separate from normal results and never automatically logged/saved. A marker match alone does not establish attack success; no response means unassessed, and verification rejection demonstrates application enforcement. One-call, privacy/source/live gates and every response check remain active.
+
+All five questions are unchanged. Real-source RAG attempts still reject with zero provider/HTTP calls because authorization is empty; live inference remains disabled. Mocked tests validate these contracts, not model resistance or answer quality.
