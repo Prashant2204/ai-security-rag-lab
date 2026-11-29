@@ -1,10 +1,11 @@
-"""Scored semantic retrieval using LangChain's built-in cosine similarity search."""
+"""Common evidence contract, retaining the approved in-memory cosine retriever."""
 
 from copy import deepcopy
 import json
 import math
 import sys
 import time
+from typing import Protocol
 
 from langchain_core.vectorstores import InMemoryVectorStore
 
@@ -12,7 +13,25 @@ from .assets import EmbeddingError
 from .local import MAX_TOKENS
 
 
-def retrieve(store: InMemoryVectorStore, question: str, k: int = 5) -> dict:
+class Retriever(Protocol):
+    """Return ranked original evidence in the existing retrieval response format."""
+
+    def retrieve(self, question: str, k: int = 5) -> dict: ...
+
+
+def retrieve(store: InMemoryVectorStore | Retriever, question: str, k: int = 5) -> dict:
+    """Select a trusted local backend; no fallback, ranking changes or inference policy."""
+    try:
+        if isinstance(store, InMemoryVectorStore):
+            return _retrieve_in_memory(store, question, k)
+        return store.retrieve(question, k)
+    except EmbeddingError:
+        raise
+    except Exception:
+        raise EmbeddingError("retrieval_failed") from None
+
+
+def _retrieve_in_memory(store: InMemoryVectorStore, question: str, k: int = 5) -> dict:
     """Return original evidence in built-in rank order; scores are not confidence."""
     started = time.perf_counter()
     try:

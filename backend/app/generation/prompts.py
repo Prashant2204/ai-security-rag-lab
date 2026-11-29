@@ -9,7 +9,7 @@ import unicodedata
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.vectorstores import InMemoryVectorStore
 
-from app.embeddings.retrieval import retrieve
+from app.embeddings.retrieval import Retriever, retrieve
 from app.ingestion.models import ChunkSpan
 from .provider import GenerationError, GroqSettings
 
@@ -162,7 +162,7 @@ def passage_evidence(label: str, result: dict) -> dict:
 
 
 def prepare_request(
-    store: InMemoryVectorStore, question: str, settings: GroqSettings, *,
+    store: InMemoryVectorStore | Retriever, question: str, settings: GroqSettings, *,
     authorized_sources: frozenset[tuple[str, str, str]] = AUTHORIZED_GROQ_SOURCES,
 ) -> dict:
     """Prepare validated messages and a separate local label/provenance map.

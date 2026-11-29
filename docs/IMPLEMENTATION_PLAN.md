@@ -49,6 +49,16 @@ Phase 3 (3.1–3.5) is complete, independently reviewed and approved for local M
 - Implement persistent knowledge storage.
 - Expose question-answering API endpoints.
 
+Approved milestones:
+
+- **4.1:** Docker database setup, schema, checksum-checked migrations and transactional persistent corpus import — accepted. Implementation and verification are tracked in PROGRESS.md; setup is in DATABASE_SETUP.md.
+- **4.2:** Exact PostgreSQL/pgvector retrieval and existing RAG integration — implemented and locally verified, awaiting review. The original in-memory path and frozen benchmark remain preserved.
+- **4.3:** FastAPI endpoints and end-to-end integration — implemented and locally verified, awaiting review.
+
+Milestones 4.1–4.3 are authorized; 4.1/4.2 are accepted and 4.3 awaits review. Live inference
+remains disabled; source permissions, original evidence and independent citation
+references remain unchanged. No commit or push is authorized.
+
 ## Phase 5 — Frontend
 
 - Build a simple React chat interface.

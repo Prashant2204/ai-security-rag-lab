@@ -2,7 +2,7 @@
 
 An early-stage project to build a RAG-based security and implementation advisor for developers and AI engineers working on LLM applications, RAG systems, agents and MCP integrations, initially focused on Germany and the EU.
 
-The advisor is planned functionality. The current application provides a landing page, a backend health endpoint, local PDF extraction and chunking, and local embeddings with exact token preflight, validated corpus generation, in-memory vector storage and local semantic retrieval. The single-call Groq RAG pipeline includes structured answers, passage-ID citations and privacy/source checks. Phase 3 is complete and approved for local MVP development; live inference is disabled by default.
+The advisor is planned functionality. The current application provides a landing page, a backend health endpoint, local PDF extraction and chunking, and local embeddings with exact token preflight, validated corpus generation, in-memory retrieval and PostgreSQL/pgvector persistence and retrieval. The single-call Groq RAG pipeline includes structured answers, passage-ID citations and privacy/source checks. Phase 3 is complete and approved for local MVP development; live inference is disabled by default. Database retrieval is integrated through a local Python interface and benchmark CLI; question-answering HTTP endpoints remain planned.
 
 ## License scope
 
@@ -20,11 +20,20 @@ The selected OWASP documents are governed by [CC BY-SA 4.0](https://creativecomm
 
 ## Project status
 
-Phase 1.3 document chunking and all Phase 2 steps (2.1–2.5) are complete, independently reviewed and approved for local development. The local pipeline provides pinned BGE embeddings, exact token validation, memory-only corpus generation, LangChain in-memory storage, scored semantic retrieval and a reproducible frozen 40-question benchmark. All 388 chunks fit after approved TOC-only embedding-input preprocessing, with original text and provenance preserved. Held-out Hit@5 is 93.3%, MRR@5 is 0.633 and provenance integrity is 100%; the missed 0.75 MRR target is accepted as an MVP limitation. Retrieval optimization is deferred until end-to-end RAG evaluation demonstrates a need. The single-call RAG pipeline and synthetic CLI are implemented. Controlled private Phase 3.5 live evaluations have run; general live-serving endpoints and advisor functionality remain unimplemented. Public redistribution of source documents or derived content remains unapproved.
+Phase 1.3 document chunking and all Phase 2 steps (2.1–2.5) are complete, independently reviewed and approved for local development. The local pipeline provides pinned BGE embeddings, exact token validation, memory-only corpus generation, LangChain in-memory storage, scored semantic retrieval and a reproducible frozen 40-question benchmark. All 388 chunks fit after approved TOC-only embedding-input preprocessing, with original text and provenance preserved. Held-out Hit@5 is 93.3%, MRR@5 is 0.633 and provenance integrity is 100%; the missed 0.75 MRR target is accepted as an MVP limitation. Retrieval optimization is deferred until end-to-end RAG evaluation demonstrates a need. The single-call RAG pipeline and synthetic CLI are implemented. Controlled private Phase 3.5 live evaluations have run; live serving remains disabled and advisor functionality unimplemented. Public redistribution of source documents or derived content remains unapproved.
 
 Source code is available in the public [GitHub repository](https://github.com/Prashant2204/ai-security-rag-lab). Development and testing are local-first, with a €0 initial infrastructure budget. A public web application is planned for a later milestone; no hosted service is available yet.
 
 **Phase 3 (3.1–3.5) is complete, independently reviewed and approved for local MVP development.** The implementation reuses the existing top-five retrieval pipeline and generates structured answers through ChatGroq, with application-defined passage IDs, original-source verification, privacy checks, exact source authorization and safe failure handling. The latest scoped private five-case live run produced three cited answers and two abstentions; all 21 citations resolved correctly. Final review passed 659 backend tests with no skips. Citation correctness does not establish factual correctness, semantic support or answerability; one minor wording qualification and broader security/evaluation limitations are deferred to Phase 7. Live inference remains disabled by default, and the repository source policy is empty. Private authorization was limited to the reviewed source editions/hashes and approved evaluation cases; additional external requests, broader evaluation and public redistribution require separate approval. See [PROGRESS.md](docs/PROGRESS.md) for final approval and Phase 7 tasks, and the [historical preparation plan](docs/PHASE_3_5_EVALUATION_PLAN.md) for the dated source/model/budget review.
+
+**Phase 4.1 is accepted; Phase 4.2 is implemented and locally verified, awaiting review.**
+PostgreSQL/pgvector stores the three approved documents and all 388 chunks/vectors.
+Exact database retrieval integrates with the existing RAG contract and preserves all
+200 ranked results from the frozen 40-question benchmark. Held-out Hit@5 remains
+93.3%, MRR@5 0.633 and provenance integrity 100%; accepted limitations remain.
+Milestone 4.2 is accepted; milestone 4.3 is implemented and awaiting review.
+The complete backend suite passed 698 tests without skips. The API exposes health,
+readiness and stateless questions with shared resources and bounded requests. See the [database setup guide](docs/DATABASE_SETUP.md).
 
 ## Implemented and planned features
 
@@ -33,9 +42,10 @@ Source code is available in the public [GitHub repository](https://github.com/Pr
 | English React landing page | Chat interface connected to the RAG backend |
 | FastAPI `GET /health` process-health endpoint | Question-answering API and deployment controls |
 | Local environment configuration and dependency pins | Session-based follow-ups without persistent chat history |
-| Vitest, pytest and a frozen retrieval benchmark | PostgreSQL/pgvector persistence |
+| Vitest, pytest and a frozen retrieval benchmark with database/memory comparison | Broader independent answer evaluation |
 | Single-call ChatGroq RAG, strict structured responses and heuristic privacy checks | Broader semantic, privacy and adversarial evaluation in Phase 7 |
 | Local passage-ID citation verification, partial answers and insufficient-evidence handling | Contextual recommendations, implementation guidance, checklists and suggested tests |
+| Local Docker PostgreSQL/pgvector import, exact retrieval and RAG integration | Shared-resource FastAPI integration |
 | Bounded PDF extraction/chunking, pinned offline embeddings and in-memory semantic retrieval | Public hosting after release requirements and source permissions are resolved |
 
 No security-advisor capabilities have been implemented or evaluated. Security-advisor acceptance percentages remain targets; the measured retrieval baseline does not establish answer quality or security guarantees. GraphRAG, autonomous agents, multi-tenancy, automated security scanning and compliance certification are outside the initial MVP.
@@ -48,8 +58,8 @@ A modular monolith backend with a separate frontend; modules are introduced incr
 | --- | --- | --- |
 | Frontend | React, TypeScript, Vite, Tailwind CSS | Chat interface and API integration |
 | Backend | Python, FastAPI, Pydantic, pypdf, LangChain, Sentence Transformers, PyTorch, ChatGroq with gated live transport | Authorized serving API and production controls |
-| Knowledge storage | Local snapshots/model artifacts and LangChain in-memory vector storage | PostgreSQL with pgvector |
-| Testing and tooling | pytest, Vitest, Python venv, npm lockfile | Docker where needed and GitHub Actions |
+| Knowledge storage | Local snapshots/model artifacts, in-memory retrieval and PostgreSQL/pgvector import/retrieval | API lifecycle integration |
+| Testing and tooling | pytest, Vitest, Python venv, npm lockfile, Docker Compose | GitHub Actions |
 
 ## Documentation
 
@@ -58,11 +68,12 @@ A modular monolith backend with a separate frontend; modules are introduced incr
 - [Security and evaluation](docs/SECURITY_AND_EVALUATION.md)
 - [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
 - [Project progress and review findings](docs/PROGRESS.md)
+- [Local PostgreSQL setup and corpus import](docs/DATABASE_SETUP.md)
 - [Knowledge-source inventory and licensing evidence](data/sources.json)
 
 ## Roadmap
 
-Phase 0, Phase 1.2 local extraction, Phase 1.3 chunking and Phase 2.1–2.5 are complete and approved for local development. Phase 2.5 is accepted as a reproducible baseline with documented ranking and annotation limitations. Phase 3 is also complete and approved for local MVP development. Persistence/API work, frontend chat, advisor functionality and subsequent implementation require separate authorization.
+Phase 0, Phase 1.2 local extraction, Phase 1.3 chunking and Phase 2.1–2.5 are complete and approved for local development. Phase 2.5 is accepted as a reproducible baseline with documented ranking and annotation limitations. Phase 3 and milestone 4.1 are also accepted for local MVP development. Milestone 4.2 is accepted; milestone 4.3 is implemented and awaiting review. Later implementation requires separate authorization.
 
 1. Document ingestion and source licensing verification.
 2. Local embeddings and in-memory retrieval.
@@ -98,12 +109,26 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
 cp .env.example .env
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 8 --no-access-log
 ```
 
 Open [the health endpoint](http://127.0.0.1:8000/health) for `{"status":"ok"}` or [the API documentation](http://127.0.0.1:8000/docs). Stop either server with Ctrl+C. For subsequent starts, dependencies and environment files are already present; activate the backend environment and run the respective server command.
 
+The API initializes its validated model, tokenizer, read-only database retriever and
+independent citation references once. `/health` stays available after a failed startup
+attempt; `/ready` returns 503 until dependencies are configured and the server is
+restarted. See [local API setup/contracts](docs/API.md) for prerequisites, limits and
+tests. Live inference remains disabled; real-corpus questions are blocked by the
+default transmission policy even when local readiness succeeds.
+
 ## Local knowledge data
+
+Phase 4.1 adds local PostgreSQL/pgvector persistence via Docker Compose and an
+explicit corpus-import CLI; Phase 4.2 adds exact database retrieval and the existing
+RAG integration. Follow the [database setup guide](docs/DATABASE_SETUP.md) for
+credentials, resource limits, import, retrieval, benchmarking and integration tests.
+The original in-memory retriever and synthetic RAG CLI remain available.
+Health, readiness and question endpoints are implemented in milestone 4.3; see [API contracts](docs/API.md). Live inference stays disabled.
 
 `data/sources.json` records the three selected OWASP sources, observed editions and formats, content hashes, licensing evidence and unresolved questions. Input file references are relative to a separately supplied local knowledge directory; personal absolute paths are not recorded.
 
@@ -433,7 +458,7 @@ Phase 0 verification on 2026-11-26: 2 Vitest tests and 3 pytest tests passed; Ty
 
 ## Current limitations
 
-The frontend and backend run independently; the chat/question-answering API, database persistence, advisor features and deployment remain later work. The complete RAG pipeline and synthetic CLI are implemented, including structured status handling and local passage-ID citations. Controlled private live evaluation is complete; normal live inference remains disabled. Local embeddings, in-memory indexing and semantic retrieval preserve the frozen Phase 2 benchmark and its accepted MRR/annotation limitations. PDF extraction is for the small approved local corpus, not arbitrary uploads: workers retain the user's filesystem permissions, and Python audit hooks are not a complete sandbox. There is no OCR or table reconstruction. Privacy/injection checks remain heuristic; exact citation provenance does not prove semantic support. Broader security/quality evaluation and production deployment controls remain pending. The recorded five-case results are limited observations, not security guarantees or an accuracy rate. See the explicit Phase 7 tasks in PROGRESS.md.
+The frontend and backend run independently; advisor features, frontend integration and deployment remain later work. The local question API is implemented with live generation disabled. Phases 4.1–4.2 provide local database persistence, exact retrieval and RAG integration for sequential local use, with a pinned validated corpus and caller-owned connection. The complete RAG pipeline and synthetic CLI are implemented, including structured status handling and local passage-ID citations. Controlled private live evaluation is complete; normal live inference remains disabled. Local embeddings, in-memory indexing and semantic retrieval preserve the frozen Phase 2 benchmark and its accepted MRR/annotation limitations. PDF extraction is for the small approved local corpus, not arbitrary uploads: workers retain the user's filesystem permissions, and Python audit hooks are not a complete sandbox. There is no OCR or table reconstruction. Privacy/injection checks remain heuristic; exact citation provenance does not prove semantic support. Broader security/quality evaluation and production deployment controls remain pending. The recorded five-case results are limited observations, not security guarantees or an accuracy rate. See the explicit Phase 7 tasks in PROGRESS.md.
 
 Nonblocking review follow-ups remain: broader corrupt-pointer and parent-termination cleanup tests, plus a reviewed retention policy. Independent inspection found that the Agentic CFF font producing warnings declares only the space character; representative body text matched another parser. Keep its quality-review flag and warnings rather than assuming full text fidelity. Sudden parent termination during publication can leave the outcome unreported; inspect the pointer and run before retrying.
 

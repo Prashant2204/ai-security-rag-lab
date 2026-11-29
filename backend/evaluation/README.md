@@ -88,3 +88,25 @@ until end-to-end RAG evaluation demonstrates a need, and do not use these
 already-inspected held-out cases as a fresh blind test for future tuning. The
 complete Phase 2 learning session is complete; no further implementation is included
 in this approval record.
+
+## Phase 4.2 database comparison
+
+The optional `--backend postgres` flag uses the same frozen dataset, labels,
+scoring and provenance checks with `PostgresRetriever` and read-only database
+credentials. It loads the already imported corpus, never generates document
+embeddings, and produces the same report with a backend identifier. The default
+`--backend memory` retains the original generation/index/search path.
+
+Run each backend in a separate process to compare process peak RSS and setup
+costs; neither includes Docker VM/container memory. Compare ranked chunk IDs and
+scores with the frozen original report, retaining new reports under different
+ignored filenames. Small FP32 cosine-score differences are expected between
+PostgreSQL and NumPy; report them and any ranking changes rather than changing
+labels or retrieval settings. Exact PostgreSQL distance ties use corpus ordinal
+order. No threshold, reranker or approximate index is added. Latency includes
+query embedding, consistency checks, SQL transport/search and evidence preparation;
+startup is separate, and PostgreSQL's first query may have a cold inference cost
+that memory generation has already paid. Single passes are observations, not SLAs.
+
+See [database setup](../../docs/DATABASE_SETUP.md) and PROGRESS.md for the measured
+comparison, unchanged accepted ranking/annotation limitations and security scope.

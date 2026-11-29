@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter
+from contextlib import ExitStack
 import hashlib
 import json
 from pathlib import Path
@@ -158,6 +159,8 @@ def evaluate(store, dataset, records, pages):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", type=Path, default=DATASET)
+    parser.add_argument("--backend", choices=["memory", "postgres"], default="memory",
+                        help="postgres reuses the imported corpus; memory retains the original baseline path")
     args = parser.parse_args()
     try:
         content = read_bounded(args.dataset, 1024 * 1024)
@@ -172,13 +175,25 @@ def main():
 
         started = time.perf_counter()
         model = LocalEmbeddings()
-        corpus = generate_corpus(model, sources, PROJECT_ROOT / "data/processed")
-        store, index_metrics = build_index(model, corpus, sources, PROJECT_ROOT / "data/processed")
-        setup_seconds = time.perf_counter() - started
-        report = evaluate(store, dataset, records, pages)
-        report.update({"status": "complete", "dataset_sha256": hashlib.sha256(content).hexdigest(),
-                       "setup_seconds": setup_seconds, "peak_rss_bytes": peak_rss_bytes(),
-                       "index": index_metrics, "snapshots": list(corpus.snapshots)})
+        with ExitStack() as resources:
+            if args.backend == "postgres":
+                from app.storage.database import connect
+                from app.storage.retrieval import PostgresRetriever
+
+                connection = resources.enter_context(connect(read_only=True))
+                store = PostgresRetriever(connection, model, sources, PROJECT_ROOT / "data/processed")
+                index_metrics = {"backend": "postgres", "corpus_id": store.corpus_id}
+                snapshots = store.snapshots
+            else:
+                corpus = generate_corpus(model, sources, PROJECT_ROOT / "data/processed")
+                store, index_metrics = build_index(model, corpus, sources, PROJECT_ROOT / "data/processed")
+                snapshots = corpus.snapshots
+            setup_seconds = time.perf_counter() - started
+            report = evaluate(store, dataset, records, pages)
+            report.update({"status": "complete", "backend": args.backend,
+                           "dataset_sha256": hashlib.sha256(content).hexdigest(),
+                           "setup_seconds": setup_seconds, "peak_rss_bytes": peak_rss_bytes(),
+                           "index": index_metrics, "snapshots": list(snapshots)})
         print(json.dumps(report, ensure_ascii=False, sort_keys=True))
         return 0
     except Exception:

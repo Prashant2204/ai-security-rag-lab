@@ -1,0 +1,140 @@
+# Local RAG API — milestone 4.3
+
+The API reuses the accepted database retriever and RAG pipeline. There is no
+authentication, conversation history, upload endpoint or frontend integration.
+Live inference remains disabled and source-transmission authorization empty.
+Requests cannot enable transmission, set policy or install a mock transport.
+
+## Setup
+
+Complete [database setup/import](DATABASE_SETUP.md) and the existing offline model
+and generation-tokenizer setup first. Preserve the ignored `backend/.env`, including
+the reader password and backend-only Groq settings. The existing settings validator
+requires a nonempty key even with inference disabled; startup does not authenticate
+against Groq or check provider availability, quota or account settings.
+
+From the repository root:
+
+```sh
+docker compose --env-file backend/.env up -d --wait db
+```
+
+From `backend/`, with its virtual environment active:
+
+```sh
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 8 --no-access-log
+```
+
+Use one process to avoid multiple model copies. Stop with Ctrl+C: active work drains
+before the connection/executor close and application model references are released.
+Stop Docker separately with `docker compose --env-file backend/.env stop db` from
+the root; the volume remains intact. Public deployment is outside this milestone.
+
+Startup validates and reuses one model, generation tokenizer, read-only retriever
+and independently loaded citation references. It never downloads, migrates, imports
+or generates document embeddings. Failed startup still permits process health once
+the startup attempt completes. Dependency failure is sticky: correct configuration/
+data and restart. Requests never trigger resource reload/reconnection. Reinitialize
+explicitly to switch the pinned corpus or settings; avoid reload mode for measurements.
+
+## Contracts
+
+Complete strict models are available in [OpenAPI](http://127.0.0.1:8000/openapi.json)
+and [interactive documentation](http://127.0.0.1:8000/docs).
+
+| Endpoint | Success | Meaning |
+| --- | --- | --- |
+| `GET /health` | `200 {"status":"ok"}` | Process health, independent of shared resources |
+| `GET /ready` | `200 {"status":"ready"}` | Initialized local resources and current pinned-corpus header/count consistency |
+| `POST /api/v1/questions` | `200` verified answer object | One stateless question; answered, partial or insufficient-evidence status |
+
+Readiness invokes neither embedding inference nor Groq. It uses resident validated
+assets/references and checks the database; it does not rehash every file/vector per
+probe or certify transmission permission, answer quality or provider availability.
+It returns `503 service_busy` while shared resources are occupied, or
+`503 dependencies_unavailable` after a missing/inconsistent dependency.
+
+Question input is UTF-8 `application/json`, with exactly one field:
+
+```sh
+curl -i http://127.0.0.1:8000/api/v1/questions \
+  -H 'Content-Type: application/json' \
+  --data '{"question":"How can I restrict tool permissions?"}'
+```
+
+`question` is a nonblank string, at most 4,096 Unicode code points. Extra fields,
+non-string values and query parameters are rejected. Original text is preserved;
+there is no trimming, redaction or truncation. The existing BGE limit of 512 tokens,
+including its query instruction, also applies. No session/history, evidence, model,
+source-permission or retrieval-tuning fields are accepted.
+
+Normal real-corpus calls currently return
+`503 {"error":{"code":"generation_not_enabled"}}`, even with local readiness:
+credentials alone cannot enable live generation or authorize sources. Synthetic
+success tests use trusted Python loader seams and HTTPX MockTransport only.
+
+Successful responses retain `status`, `claims`, `notice` and `generation`:
+
+- `status`: `answered`, `partial` or `insufficient_evidence`.
+- `claims`: verified text and locally resolved passage citations; empty on
+  insufficient evidence. Citations include original excerpts, source/edition/URL/PDF
+  identity, PDF pages/labels and half-open normalized-page character spans.
+- `notice`: null for answered, otherwise the existing fixed application notice.
+- `generation`: strict numeric `usage`, request `budget` and `provider_ms` fields;
+  unknown usage counts remain null. No raw reasoning or provider response is exposed.
+
+Nested response schemas forbid unknown fields. Invalid structure, provenance,
+citations or unsafe output reject the whole answer before release, with no partial
+claims, repair or retries. Citation provenance does not prove semantic support;
+existing heuristic/privacy and Phase 7 limitations remain.
+
+## Bounds and errors
+
+Question bodies are capped at **8,192 bytes before JSON parsing**, using declared
+length and actual ASGI chunks, including absent/misleading length headers.
+Compressed bodies are rejected. Body reading has a **five-second** deadline and
+at most **four question requests** can occupy the body/handler boundary. This
+bounds application buffering, not upstream server/socket allocation.
+
+One dedicated thread runs initialization and complete RAG operations away from
+the HTTP event loop. One shared operation is admitted; excess questions get `429`
+immediately, without a waiting work queue. Readiness shares the slot; health does
+not. Cancellation or caller timeout retains the slot until the actual work finishes.
+
+Database connections use `rag_reader`, default read-only transactions, five-second
+connect/statement timeouts and a one-second lock timeout. Caller waiting is capped
+at **65 seconds** for questions and **12 seconds** for readiness. This does not kill
+native embedding work; shutdown drains it safely. Existing provider limits remain
+five-second connect / 45-second total, bounded tokens/bytes and zero retries.
+Concurrency control is not provider account-quota pacing.
+
+All application errors contain only `{"error":{"code":"fixed_code"}}`:
+
+| HTTP | Codes |
+| --- | --- |
+| `400` / `422` | `invalid_request` |
+| `408` | `request_timeout` during body reading |
+| `413` / `415` | `request_body_too_large` / `unsupported_media_type` |
+| `422` | `question_rejected`, `question_too_long` |
+| `429` | `service_busy` |
+| `502` | `invalid_answer`, `generation_failed` |
+| `503` | `dependencies_unavailable`, `generation_not_enabled`; readiness may return `service_busy` |
+| `504` | `generation_timeout`, caller `request_timeout` |
+| `500` / `404` / `405` | `internal_error` / `not_found` / `method_not_allowed` |
+
+`question_rejected` can refer to question or evidence preparation; matched patterns
+are not disclosed. Input values, validation locations, SQL, paths, credentials,
+rejected output and upstream error details are omitted. Responses use
+`Cache-Control: no-store`; questions/answers/history are not automatically persisted.
+The application disables Uvicorn access logging to avoid raw URL/query logs; the
+recommended command also disables it. Existing tracing/debug protections remain.
+
+## Verification
+
+Use the PostgreSQL test wrapper in [DATABASE_SETUP.md](DATABASE_SETUP.md) with
+`tests/test_api.py tests/test_api_boundary.py tests/test_health.py`, or the full suite.
+Enable the existing local embedding/tokenizer opt-ins for previously verified assets.
+Tests use disposable databases, synthetic sources, real SQL and mocked generation,
+including a real offline BGE case. They cover startup/reuse/shutdown, status/citation
+contracts, input/output rejection, body streaming/timeouts, admission/cancellation,
+dependency loss, SQL timeouts and non-disclosure. No live inference is enabled.

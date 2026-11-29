@@ -4,6 +4,18 @@ Current status: Phase 3 is complete and independently approved for local MVP dev
 
 ## Security principles
 
+Milestone 4.2 preserves the existing privacy/transmission/citation/output boundaries
+when RAG uses `PostgresRetriever`. The read-only database role, parameterized exact
+cosine query and repeatable-read transactions add corpus consistency checks, with
+selected evidence/vector hashes compared to independently validated original
+snapshots. No source permissions, document exceptions, model settings, retries,
+thresholds or live-inference gates were broadened. Database-backed RAG tests use
+synthetic sources and mocked HTTP; the frozen 40-question comparison evaluates
+retrieval only. Full corpus/model validation runs on opening the retriever, and
+later activation requires explicit reopening to switch corpora. This local,
+sequential connection lifecycle is not a public serving/concurrency implementation.
+See PROGRESS.md for the measured parity and unchanged accepted Phase 7 limitations.
+
 - Enforce security boundaries through application code, not prompts alone.
 - Treat user input, retrieved documents and model responses as untrusted.
 - Prevent prompt injection from overriding application security policies.

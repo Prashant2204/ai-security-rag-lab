@@ -72,3 +72,8 @@ packaging==26.4
 # Groq generation integration; existing embedding/runtime pins are unchanged.
 groq==1.7.0
 langchain-groq==1.2.1
+
+# Local PostgreSQL persistence (direct SQL, no ORM).
+psycopg[binary]==3.3.9
+psycopg-binary==3.3.9
+pgvector==0.5.1

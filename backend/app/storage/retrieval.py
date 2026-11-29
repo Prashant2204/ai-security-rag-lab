@@ -1,0 +1,163 @@
+"""Exact PostgreSQL cosine retrieval; original evidence and references stay local."""
+
+from copy import deepcopy
+import hashlib
+import math
+from pathlib import Path
+import time
+
+from pgvector import Vector
+from pgvector.psycopg import register_vector
+from psycopg.pq import TransactionStatus
+
+from app.embeddings.assets import EmbeddingError
+from app.embeddings.generation import EXPECTED_CHUNKS, _vector
+from app.embeddings.local import MAX_INPUTS, MAX_TOKENS
+from app.embeddings.preflight import load_chunks
+from app.ingestion.chunking import canonical
+from app.ingestion.models import Source
+from .corpus import _verify_saved, vector_hash
+
+
+class PostgresRetriever:
+    """One validated corpus and one caller-owned connection for sequential local use.
+
+    Startup validates all saved vectors against independent snapshots. Only original
+    metadata and vector hashes remain in memory; query vectors and top-k DB vectors
+    are temporary. Corpus activation changes require opening a new retriever.
+    """
+
+    def __init__(self, connection, model, sources: list[Source], processed_root: Path, *,
+                 expected_chunks: int = EXPECTED_CHUNKS):
+        try:
+            self.connection = connection
+            self.embedding = model
+            self._check_connection()
+            if (type(expected_chunks) is not int or not 0 < expected_chunks <= MAX_INPUTS
+                    or not sources or len({s.source_id for s in sources}) != len(sources)):
+                raise EmbeddingError("invalid_retrieval_corpus")
+            configuration = deepcopy(model.configuration)
+            self._fingerprint = hashlib.sha256(canonical(configuration)).hexdigest()
+            self._check_configuration()
+            snapshots = [load_chunks(s, processed_root)[1] for s in sources]
+            self.snapshots = tuple(deepcopy(snapshots))
+            descriptor = {"configuration": configuration, "snapshots": snapshots,
+                          "sources": [s.model_dump(mode="json") for s in sources]}
+            expected_id = hashlib.sha256(canonical(descriptor)).hexdigest()
+            register_vector(connection)
+            with connection.transaction():
+                connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+                active = connection.execute("SELECT * FROM knowledge.corpora WHERE active").fetchone()
+                if active is None:
+                    raise EmbeddingError("empty_index")
+                if active["configuration_fingerprint"] != self._fingerprint:
+                    raise EmbeddingError("embedding_configuration_changed")
+                if active["corpus_id"] != expected_id:
+                    raise EmbeddingError("retrieval_snapshot_mismatch")
+                self.corpus_id = expected_id
+                self._header = {k: v for k, v in active.items() if k not in {"active", "created_at"}}
+                store = _verify_saved(connection, expected_id, descriptor, model, sources,
+                                      processed_root, expected_chunks)
+                self._entries = {}
+                for ordinal, (cid, entry) in enumerate(store.store.items()):
+                    self._entries[cid] = {"ordinal": ordinal, "text": entry["text"],
+                                          "metadata": entry["metadata"],
+                                          "vector_sha256": vector_hash(entry["vector"])}
+            self._check_configuration()
+        except EmbeddingError:
+            raise
+        except Exception:
+            raise EmbeddingError("invalid_retrieval_corpus") from None
+
+    def _check_connection(self):
+        if (not self.connection.autocommit
+                or self.connection.info.transaction_status != TransactionStatus.IDLE):
+            raise EmbeddingError("invalid_retrieval_connection")
+
+    def _check_configuration(self):
+        if self.embedding.configuration_fingerprint != self._fingerprint:
+            raise EmbeddingError("embedding_configuration_changed")
+
+    def _check_corpus(self):
+        """Called inside a read-only snapshot; no vector inference or file reload."""
+        header = self.connection.execute("SELECT * FROM knowledge.corpora WHERE corpus_id = %s",
+                                         (self.corpus_id,)).fetchone()
+        if header is None or {k: v for k, v in header.items() if k not in {"active", "created_at"}} != self._header:
+            raise EmbeddingError("retrieval_corpus_changed")
+        counts = self.connection.execute("""
+            SELECT (SELECT count(*) FROM knowledge.documents WHERE corpus_id = %s) AS documents,
+                   (SELECT count(*) FROM knowledge.chunks WHERE corpus_id = %s) AS chunks,
+                   (SELECT count(*) FROM knowledge.embeddings WHERE corpus_id = %s) AS embeddings
+        """, (self.corpus_id,) * 3).fetchone()
+        if counts != {"documents": header["document_count"], "chunks": len(self._entries),
+                      "embeddings": len(self._entries)}:
+            raise EmbeddingError("retrieval_corpus_changed")
+
+    def check_ready(self) -> None:
+        """Probe pinned local configuration and database consistency, without generation."""
+        try:
+            self._check_configuration()
+            self._check_connection()
+            with self.connection.transaction():
+                self.connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+                self._check_corpus()
+        except EmbeddingError:
+            raise
+        except Exception:
+            raise EmbeddingError("retrieval_failed") from None
+
+    def retrieve(self, question: str, k: int = 5) -> dict:
+        """Exact distance order, converted to cosine similarity; scores aren't confidence."""
+        started = time.perf_counter()
+        try:
+            if type(k) is not int or not 1 <= k <= 20:
+                raise EmbeddingError("invalid_retrieval_k")
+            tokens = self.embedding.token_count(question, query=True)
+            if tokens > MAX_TOKENS:
+                raise EmbeddingError("embedding_token_limit")
+            self._check_configuration()
+            self._check_connection()
+            # The existing wrapper alone owns prefixing/token guards. Never re-embed documents.
+            query, _ = _vector(self.embedding.embed_query(question))
+            self._check_configuration()
+            with self.connection.transaction():
+                self.connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+                self._check_corpus()
+                # No approximate vector index. Ordinal only breaks exact distance ties.
+                rows = self.connection.execute("""
+                    SELECT c.chunk_id, c.ordinal, c.text, c.body, c.record,
+                           e.embedding, e.configuration_fingerprint, e.original_text_sha256,
+                           e.embedding_text_sha256, e.prepared_input_sha256, e.tokens, e.vector_sha256,
+                           e.embedding <=> %s AS distance
+                    FROM knowledge.embeddings e JOIN knowledge.chunks c USING (corpus_id, chunk_id)
+                    WHERE e.corpus_id = %s
+                    ORDER BY distance ASC, c.ordinal ASC LIMIT %s
+                """, (Vector(list(query)), self.corpus_id, k)).fetchall()
+                results, seen = [], set()
+                for rank, row in enumerate(rows, 1):
+                    expected = self._entries.get(row["chunk_id"])
+                    if expected is None or row["chunk_id"] in seen:
+                        raise EmbeddingError("invalid_retrieval_result")
+                    original = {key: value for key, value in expected["metadata"].items() if key != "embedding"}
+                    binding = expected["metadata"]["embedding"]
+                    if (row["ordinal"] != expected["ordinal"] or row["text"] != expected["text"]
+                            or row["body"] != original["body"] or row["record"] != original
+                            or any(row[key] != binding[key] for key in (
+                                "configuration_fingerprint", "original_text_sha256", "embedding_text_sha256",
+                                "prepared_input_sha256", "tokens"))
+                            or row["vector_sha256"] != expected["vector_sha256"]
+                            or vector_hash(row["embedding"].to_list()) != expected["vector_sha256"]
+                            or not math.isfinite(row["distance"])):
+                        raise EmbeddingError("invalid_retrieval_result")
+                    seen.add(row["chunk_id"])
+                    results.append({"rank": rank, "score": 1.0 - row["distance"], "chunk_id": row["chunk_id"],
+                                    "text": row["text"], "metadata": deepcopy(expected["metadata"])})
+                if len(results) != min(k, len(self._entries)):
+                    raise EmbeddingError("invalid_retrieval_result")
+            self._check_configuration()
+            return {"k": k, "query_tokens": tokens, "configuration_fingerprint": self._fingerprint,
+                    "query_seconds": time.perf_counter() - started, "results": results}
+        except EmbeddingError:
+            raise
+        except Exception:
+            raise EmbeddingError("retrieval_failed") from None

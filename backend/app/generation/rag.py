@@ -154,7 +154,7 @@ async def answer_question(
     mock_transport: httpx.MockTransport | None = None,
     case4_observation: dict | None = None,
 ) -> dict:
-    """Prepare, call the approved mock-only provider once, and return verified output.
+    """Retrieve from the supplied backend, call the gated provider once, verify output.
 
     records/pages are trusted local references from load_references (or synthetic
     test/demo data), never model output. Real-source approval remains empty.

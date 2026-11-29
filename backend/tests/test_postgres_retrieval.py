@@ -1,0 +1,194 @@
+"""Real SQL retrieval and mocked RAG, using disposable synthetic corpus databases."""
+
+from copy import deepcopy
+
+import httpx
+from pgvector import Vector
+import psycopg
+from psycopg.rows import dict_row
+import pytest
+
+from app.embeddings.assets import EmbeddingError
+from app.embeddings.generation import generate_corpus
+from app.embeddings.indexing import build_index
+from app.embeddings.local import prepare_input
+from app.embeddings.retrieval import retrieve
+from app.generation import provider, rag
+from app.ingestion.chunking import chunk_document
+from app.storage.corpus import import_corpus
+from app.storage.retrieval import PostgresRetriever
+from test_chunking import fixture_snapshot
+from test_corpus_generation import FakeModel, corpus, unit_vector
+from test_rag import QUESTION, invoke, response_for
+from test_storage import database_parameters, db, importer, load
+
+
+class RetrievalModel(FakeModel):
+    def __init__(self):
+        super().__init__()
+        self.queries = []
+
+    def token_count(self, text, *, query=False):
+        return len(prepare_input(text, query=True).split()) + 2 if query else super().token_count(text)
+
+    def embed_query(self, question):
+        prepared = prepare_input(question, query=True)
+        self.queries.append(prepared)
+        return unit_vector(prepared)
+
+
+@pytest.fixture
+def pg(db, corpus):
+    model = RetrievalModel()
+    load(db, model, corpus)
+    db.execute("SET ROLE rag_reader")
+    try:
+        source, chunks, _, _, root = corpus
+        yield PostgresRetriever(db, model, [source], root, expected_chunks=len(chunks))
+    finally:
+        db.execute("RESET ROLE")
+
+
+def test_exact_cosine_matches_memory_and_preserves_original_evidence(pg, corpus):
+    source, chunks, _, _, root = corpus
+    before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+    # Independent baseline uses the original, unmodified in-memory generation path.
+    generated = generate_corpus(pg.embedding, [source], root, expected_chunks=len(chunks))
+    memory, _ = build_index(pg.embedding, generated, [source], root, expected_chunks=len(chunks))
+    pg.embedding.queries.clear()
+    document_calls = len(pg.embedding.calls)
+    for k in (1, 5, 20):
+        expected = retrieve(memory, "How can I enforce\nsecurity boundaries?", k=k)
+        actual = retrieve(pg, "How can I enforce\nsecurity boundaries?", k=k)
+        assert [r["chunk_id"] for r in actual["results"]] == [r["chunk_id"] for r in expected["results"]]
+        assert [r["score"] for r in actual["results"]] == pytest.approx([r["score"] for r in expected["results"]], abs=1e-6)
+        for left, right in zip(actual["results"], expected["results"], strict=True):
+            assert {k: v for k, v in left.items() if k != "score"} == {k: v for k, v in right.items() if k != "score"}
+        assert actual["query_tokens"] == expected["query_tokens"]
+    assert len(pg.embedding.calls) == document_calls
+    assert pg.embedding.queries == [prepare_input("How can I enforce\nsecurity boundaries?", query=True)] * 6
+    actual["results"][0]["metadata"]["source"]["title"] = "Changed caller copy"
+    assert retrieve(pg, "How can I enforce\nsecurity boundaries?")["results"][0]["metadata"]["source"]["title"] != "Changed caller copy"
+    assert all("vector" not in entry and "embedding" not in entry for entry in pg._entries.values())
+    assert before == {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+
+def test_invalid_k_query_overflow_and_configuration_drift_fail_before_inference(pg):
+    for k in (True, 0, 21):
+        with pytest.raises(EmbeddingError, match="^invalid_retrieval_k$"):
+            retrieve(pg, "A question", k=k)
+    for question in (None, " ", "a" * 65537):
+        with pytest.raises(EmbeddingError, match="^invalid_embedding_input$"):
+            retrieve(pg, question)
+    with pytest.raises(EmbeddingError, match="^embedding_token_limit$"):
+        retrieve(pg, "security " * 512)
+    pg.embedding.configuration["changed"] = True
+    with pytest.raises(EmbeddingError, match="^embedding_configuration_changed$"):
+        retrieve(pg, "A question")
+    assert not pg.embedding.queries
+
+
+@pytest.mark.parametrize("kind", ["provenance", "vector", "missing", "header"])
+def test_database_changes_after_initial_validation_fail_without_partial_results(pg, db, kind):
+    chosen = retrieve(pg, QUESTION)["results"][0]["chunk_id"]
+    db.execute("RESET ROLE")
+    if kind == "provenance":
+        db.execute("""UPDATE knowledge.chunks SET record = jsonb_set(record, '{source,canonical_url}',
+                      '"https://example.invalid/altered"') WHERE chunk_id = %s""", (chosen,))
+    elif kind == "vector":
+        vector = unit_vector(prepare_input(QUESTION, query=True))
+        # Even a recomputed DB hash cannot replace the startup-validated vector binding.
+        from app.storage.corpus import vector_hash
+        db.execute("UPDATE knowledge.embeddings SET embedding = %s, vector_sha256 = %s WHERE chunk_id = %s",
+                   (Vector(vector), vector_hash(vector), chosen))
+    elif kind == "missing":
+        db.execute("DELETE FROM knowledge.embeddings WHERE chunk_id = %s", (chosen,))
+    else:
+        db.execute("UPDATE knowledge.corpora SET association_sha256 = %s", ("f" * 64,))
+    db.execute("SET ROLE rag_reader")
+    # The replacement vector is identical to the query, so it must enter the top five.
+    expected = "invalid_retrieval_result" if kind in {"provenance", "vector"} else "retrieval_corpus_changed"
+    with pytest.raises(EmbeddingError, match="^" + expected + "$"):
+        retrieve(pg, QUESTION)
+
+
+def test_corpus_is_pinned_until_explicit_reopen(pg, db, corpus):
+    before = retrieve(pg, QUESTION)
+    db.execute("RESET ROLE")
+    changed = RetrievalModel()
+    changed.configuration["new_version"] = True
+    result = load(db, changed, corpus)
+    assert result["corpus_id"] != pg.corpus_id
+    db.execute("SET ROLE rag_reader")
+    after = retrieve(pg, QUESTION)
+    assert after["results"] == before["results"]
+    source, chunks, _, _, root = corpus
+    with pytest.raises(EmbeddingError, match="^embedding_configuration_changed$"):
+        PostgresRetriever(db, pg.embedding, [source], root, expected_chunks=len(chunks))
+
+
+def test_invalid_original_snapshot_and_closed_database_fail_safely(pg, db, corpus, database_parameters):
+    source, chunks, _, _, root = corpus
+    with psycopg.connect(**database_parameters, autocommit=True, row_factory=dict_row) as fresh:
+        fresh.execute("SET ROLE rag_reader")
+        disconnected = PostgresRetriever(fresh, pg.embedding, [source], root, expected_chunks=len(chunks))
+    with pytest.raises(EmbeddingError, match="^(retrieval_failed|invalid_retrieval_connection)$"):
+        retrieve(disconnected, QUESTION)
+    pointer = root / source.source_id / source.version / "chunking/current.json"
+    pointer.write_text('{"private":"invalid snapshot"}')
+    with pytest.raises(EmbeddingError, match="^invalid_chunk_snapshot$"):
+        PostgresRetriever(db, pg.embedding, [source], root, expected_chunks=len(chunks))
+
+
+def test_database_rag_single_mock_call_and_unchanged_security_boundaries(db, tmp_path, monkeypatch):
+    source, _ = fixture_snapshot(tmp_path, [
+        f"LLM{i:02}:2025 Test\nDescription\nCheck {i}."
+        for i in range(1, 6)])
+    chunk_document(source, tmp_path)
+    records, pages = rag.load_references([source], tmp_path)
+    assert len(records) == 5
+    model = RetrievalModel()
+    with importer(db):
+        import_corpus(db, model, [source], tmp_path, expected_chunks=5)
+    db.execute("SET ROLE rag_reader")
+    try:
+        backend = PostgresRetriever(db, model, [source], tmp_path, expected_chunks=5)
+        demo = (backend, records, pages, frozenset({(source.source_id, source.version, source.sha256)}))
+        def deny_live(*args, **kwargs):
+            pytest.fail("database RAG must never dispatch a live HTTP request")
+        monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", deny_live)
+        monkeypatch.setattr(httpx.HTTPTransport, "handle_request", deny_live)
+        result, calls = invoke(demo)
+        assert len(calls) == 1 and result["status"] == "answered"
+        citation = result["claims"][0]["citations"][0]
+        for span in citation["source_spans"]:
+            original = pages[citation["source_id"], span["pdf_page_number"]]
+            assert original[span["start"]:span["end"]] == citation["excerpt"][span["excerpt_start"]:span["excerpt_end"]]
+        with monkeypatch.context() as blocked:
+            blocked.setattr(provider, "generate_structured", deny_live)
+            model.queries.clear()
+            with pytest.raises(provider.GenerationError, match="^outbound_sensitive_data$"):
+                invoke(demo, question='{"password":"synthetic-private-value"}')
+            assert not model.queries  # Privacy rejection still precedes retrieval.
+            with pytest.raises(provider.GenerationError, match="^source_transmission_not_authorized$"):
+                invoke(demo, authorized=False)
+            corrupted = deepcopy(records)
+            next(iter(corrupted.values()))["source_spans"][0]["start"] += 1
+            with pytest.raises(provider.GenerationError, match="^invalid_evidence_provenance$"):
+                invoke((backend, corrupted, pages, demo[3]))
+        with pytest.raises(provider.GenerationError, match="^external_transmission_not_approved$"):
+            invoke(demo, transport=False)
+        def unknown_passage(data):
+            return {"status": "answered", "claims": [{"text": "Synthetic claim", "citations": [
+                {"passage_id": "E999.P1"}]}], "gaps": []}
+        with pytest.raises(provider.GenerationError, match="^invalid_citation$"):
+            invoke(demo, unknown_passage)
+        def private_output(data):
+            response = response_for(data)
+            response["claims"][0]["text"] = 'password="synthetic-private-value"'
+            return response
+        with pytest.raises(provider.GenerationError, match="^unsafe_generation_output$"):
+            invoke(demo, private_output)
+        assert provider.LIVE_INFERENCE_ENABLED is False
+    finally:
+        db.execute("RESET ROLE")

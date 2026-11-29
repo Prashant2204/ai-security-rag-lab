@@ -4,6 +4,11 @@
 
 Use a modular monolith with a separate React frontend and Python backend. Develop locally first and avoid unnecessary infrastructure.
 
+Current status: milestone 4.1 is accepted and 4.2 is implemented/locally verified,
+awaiting review. Database persistence and exact retrieval are available; HTTP RAG
+endpoints remain milestone 4.3. Earlier phase descriptions retain historical
+development context; current database behavior is described in the 4.1/4.2 sections.
+
 ## Technology stack
 
 - Frontend: React, Vite, TypeScript, Tailwind CSS.
@@ -16,6 +21,7 @@ Use a modular monolith with a separate React frontend and Python backend. Develo
 - Document storage: Local filesystem.
 - Testing: pytest and Vitest.
 - Infrastructure: Docker where necessary.
+- Phase 4.1–4.2 database access: pinned Psycopg 3/pgvector Python adaptation, direct SQL, explicit migrations and read-only exact cosine retrieval.
 - Version control and CI/CD: GitHub and GitHub Actions.
 
 ## Document ingestion pipeline
@@ -88,6 +94,32 @@ Results contain original chunk ID/text and complete copied metadata, so existing
 
 `python -m app.embeddings query --k 5` performs one model load, one corpus generation and one index build before entering a question loop. Invalid questions do not rebuild the index. `/exit` or EOF terminates the session, releasing the index. No question history, vector persistence, LLM generation or outbound model request is added. Example output under ignored `data/retrieval/` is an explicit local test artifact, not automatic user-query logging.
 
+### Database-backed semantic retrieval — Phase 4.2
+
+The minimal `Retriever.retrieve(question, k=5)` contract uses the same evidence
+format as the original in-memory store. The public retrieval function retains the
+unchanged memory implementation and dispatches database instances to
+`storage.retrieval.PostgresRetriever`; RAG prompt preparation uses this same seam.
+No provider/prompt/citation/security algorithm or response schema changes.
+
+Startup verifies the selected corpus identity and every persisted vector association
+against independent local files using the existing validator. Only original metadata
+and vector hashes remain in memory afterward. Queries use the unchanged BGE wrapper
+and parameterized SQL cosine distance, without approximate indexes, thresholds,
+reranking or fallback. A repeatable-read/read-only transaction checks corpus
+consistency and compares selected evidence/vector bindings against the validated
+snapshot before returning all results. The backend pins one corpus until explicitly
+reopened, preserving matching local citation references across later imports.
+
+The read-only role and bounded statements reuse the Phase 4.1 connection setup.
+One caller-owned synchronous connection supports sequential local use; API lifecycle
+and concurrency integration remain 4.3. `answer_question` still receives independent
+original chunk/page references, enforces top-five evidence and all original
+privacy/authorization/citation/output checks, and keeps live generation disabled.
+The frozen evaluator now supports `--backend postgres`; the default memory path
+and original reports/labels remain preserved. Setup and limits are documented in
+[DATABASE_SETUP.md](DATABASE_SETUP.md); measured parity/resources are in PROGRESS.md.
+
 ### Retrieval evaluation — Phase 2.5
 
 `python -m app.embeddings.evaluation` reads the frozen JSON labels, validates their source hashes, exact normalized-page spans and complete overlapping-chunk memberships against separately loaded snapshots, then builds one approved index. It calls the unchanged retrieval function with k=5 for each question. Metrics separate development from held-out cases and unsupported from supported queries. Each independent evidence group receives recall credit once; original text and full citation metadata are checked for every result. The runner emits a complete report without vectors or source paragraphs. Label/runner documentation is in `backend/evaluation/README.md`; local generated reports remain ignored. No additional framework, ranking logic, abstention mechanism or persistence is introduced.
@@ -132,6 +164,26 @@ Create modules incrementally as needed.
 
 ## Data model
 
+### Phase 4.1 — persistent import
+
+Local Docker PostgreSQL/pgvector now stores immutable corpus versions in four
+tables: `knowledge.corpora`, `documents`, `chunks` and `embeddings`. Corpus identity
+binds ordered source/snapshot metadata and the embedding configuration. Original
+chunk records remain lossless JSONB with indexed relational identities, original
+text/body and normalized 384-dimensional FP32 vectors. A transaction validates
+readback before switching the unique active corpus; identical imports validate
+and reuse vectors without inference. Prior corpora remain retained. Numbered,
+checksum-checked SQL migrations have a separate technical history table.
+
+The import CLI reuses existing validators and generation, including the current
+in-memory index builder only for vector-association/provenance validation. This
+import step does not itself perform retrieval or RAG. Independent reference snapshots
+and PDFs remain on the filesystem. Migration/admin, import and read-only roles
+are separated; no API startup migration/import or source authorization is added.
+See [database setup](DATABASE_SETUP.md) for resource bounds and limitations.
+Milestone 4.2 adds the database retrieval path described above; 4.3 API integration
+remains unimplemented.
+
 Three initial entities:
 
 - Documents: source metadata and version information.
@@ -164,3 +216,17 @@ Resolve these through implementation and testing.
 Do not introduce Next.js, NestJS, Neo4j, LangGraph, Supabase, AWS or microservices during initial local development.
 
 The cases 4/5 correction adds no model/dependency/retrieval change. The existing preparation validator distinguishes explicit private classifications from ordinary discussion and permits two exactly pinned reviewed chunks through the instruction heuristic only. These constants bind source/edition/PDF/chunk/original-text hash; permissions stay separate and all evidence remains untrusted JSON. Existing independent-reference and response validation still apply. `generation.evaluation` contains only fixed case-4 constants and safe observation helpers. A trusted local dictionary sink is bound to the exact question and fixed system/roles, receives flags/fixed codes before rejected content is suppressed, and changes no enforcement or live/source settings. Public results never include rejected model text or automatic evaluation observations.
+
+## Phase 4.3 — local FastAPI lifecycle
+
+FastAPI now exposes `/health`, `/ready` and `/api/v1/questions`. One dedicated
+worker initializes and reuses the model, generation tokenizer, validated database
+retriever and independent citation references. It admits one operation without a
+waiting queue; cancellation/timeouts retain the slot until actual work finishes.
+Readiness checks local configuration and pinned corpus consistency without inference.
+Failures require restart; health remains independent. Strict nested schemas, an
+8-KiB pre-parse body limit, four request intake slots, bounded body/SQL/provider
+waiting and sanitized errors preserve existing fail-closed RAG protections.
+Live inference remains disabled and source authorization empty. See [API.md](API.md)
+for contracts, timeouts, setup and limitations. No authentication, persistent
+conversation, frontend integration or new framework is introduced.
