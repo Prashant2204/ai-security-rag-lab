@@ -96,7 +96,7 @@ python -m app.storage import
 ```
 
 Migration uses `rag_admin`; import uses `rag_importer`; retrieval uses `rag_reader`
-with `default_transaction_read_only=on`. No HTTP serving integration exists yet. The importer has
+with `default_transaction_read_only=on`. Phase 4.3 uses the same restricted reader for HTTP serving. The importer has
 SELECT/INSERT/UPDATE on the four knowledge tables, no DELETE or schema privileges;
 the reader has SELECT only. The administrative role is restricted to explicit
 setup/test commands. All connections have a five-second connection timeout;

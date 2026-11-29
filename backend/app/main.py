@@ -11,7 +11,7 @@ from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from starlette.exceptions import HTTPException
 
 from .api import runtime
-from .api.boundary import RequestBoundary, error_response
+from .api.boundary import LocalOnly, RequestBoundary, error_response
 from .api.schemas import ErrorResponse, HealthResponse, QuestionRequest, QuestionResponse, ReadyResponse
 
 
@@ -34,6 +34,7 @@ def create_app(*, resource_loader=runtime.load_resources) -> FastAPI:
     application = FastAPI(title=os.environ.get("APP_NAME", values.get("APP_NAME", "AI Security & Trust Platform")),
                           lifespan=lifespan, redirect_slashes=False)
     application.add_middleware(RequestBoundary)
+    application.add_middleware(LocalOnly)
 
     @application.exception_handler(RequestValidationError)
     async def invalid_request(request, error):
@@ -54,7 +55,7 @@ def create_app(*, resource_loader=runtime.load_resources) -> FastAPI:
 
     @application.exception_handler(runtime.ApiError)
     async def api_error(request, error):
-        return error_response(error.status, error.code)
+        return error_response(error.status, error.code, retry_after=error.retry_after)
 
     @application.get("/health", response_model=HealthResponse)
     async def health():
@@ -73,10 +74,10 @@ def create_app(*, resource_loader=runtime.load_resources) -> FastAPI:
             if error.code == "request_timeout":
                 return error_response(503, "dependencies_unavailable")
             raise
-        return ReadyResponse()
+        return ReadyResponse(generation_enabled=state.resources.generation_enabled)
 
     @application.post("/api/v1/questions", response_model=QuestionResponse,
-                      responses={status: {"model": ErrorResponse} for status in (400, 408, 413, 415, 422, 429, 500, 502, 503, 504)})
+                      responses={status: {"model": ErrorResponse} for status in (400, 403, 408, 413, 415, 422, 429, 500, 502, 503, 504)})
     async def questions(payload: QuestionRequest, request: Request):
         """One bounded question; only the verified RAG result can be released."""
         state = request.app.state.runtime

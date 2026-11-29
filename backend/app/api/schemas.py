@@ -15,6 +15,7 @@ class HealthResponse(StrictModel):
 
 class ReadyResponse(StrictModel):
     status: Literal["ready"] = "ready"
+    generation_enabled: bool = False
 
 
 class QuestionRequest(StrictModel):
@@ -99,7 +100,8 @@ class ErrorDetail(StrictModel):
         "invalid_request", "request_body_too_large", "unsupported_media_type", "request_timeout",
         "service_busy", "dependencies_unavailable", "generation_not_enabled", "question_rejected",
         "question_too_long", "invalid_answer", "generation_timeout", "generation_failed",
-        "internal_error", "not_found", "method_not_allowed",
+        "internal_error", "not_found", "method_not_allowed", "local_access_only",
+        "generation_rate_limited", "generation_session_exhausted",
     ]
 
 

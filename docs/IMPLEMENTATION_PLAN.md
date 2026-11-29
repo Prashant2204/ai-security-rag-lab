@@ -52,18 +52,29 @@ Phase 3 (3.1–3.5) is complete, independently reviewed and approved for local M
 Approved milestones:
 
 - **4.1:** Docker database setup, schema, checksum-checked migrations and transactional persistent corpus import — accepted. Implementation and verification are tracked in PROGRESS.md; setup is in DATABASE_SETUP.md.
-- **4.2:** Exact PostgreSQL/pgvector retrieval and existing RAG integration — implemented and locally verified, awaiting review. The original in-memory path and frozen benchmark remain preserved.
-- **4.3:** FastAPI endpoints and end-to-end integration — implemented and locally verified, awaiting review.
+- **4.2:** Exact PostgreSQL/pgvector retrieval and existing RAG integration — accepted. The original in-memory path and frozen benchmark remain preserved.
+- **4.3:** FastAPI endpoints and end-to-end integration — accepted.
 
-Milestones 4.1–4.3 are authorized; 4.1/4.2 are accepted and 4.3 awaits review. Live inference
-remains disabled; source permissions, original evidence and independent citation
-references remain unchanged. No commit or push is authorized.
+Phase 4 (4.1–4.3) passed final independent review and was committed/pushed as
+`388aafa`. Live inference remains disabled and source authorization empty.
 
 ## Phase 5 — Frontend
 
 - Build a simple React chat interface.
 - Integrate the backend API.
 - Display answers, citations, loading and error states.
+
+Final review passed for the authorized local MVP scope: responsive memory-only chat with three editable
+examples, privacy/context notices, local API proxy, connection checks, structured
+claim/citation display, partial/insufficient responses and sanitized errors. No new
+dependencies, conversation persistence, authentication or streaming. Verification
+and remaining limitations are recorded in PROGRESS.md. Live inference stays disabled;
+the user accepted the milestone and authorized the Phase 5 commit/push. Final verification passed 723 backend and 37 frontend tests, TypeScript checks and production build; the three user-reported live smoke tests are recorded in PROGRESS.md.
+
+The separately approved controlled interactive local scope adds a default-off
+backend opt-in, fixed exact-source policy, 65-second provider-attempt interval and
+20-attempt process/session cap. It reuses the existing RAG controls and does not
+start Phase 6. See LOCAL_INFERENCE.md for operator steps and authorization boundaries.
 
 ## Phase 6 — Developer security advisor
 

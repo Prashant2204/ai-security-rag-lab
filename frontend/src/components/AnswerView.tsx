@@ -1,0 +1,34 @@
+import { safeSourceUrl } from '../api';
+import type { Answer } from '../api';
+
+export function AnswerView({ answer }: { answer: Answer }) {
+  return (
+    <div className="answer-content">
+      <p className={`answer-label ${answer.status}`}>
+        {answer.status === 'answered' ? 'Evidence-based answer' : answer.status === 'partial' ? 'Partial answer' : 'Insufficient evidence'}
+      </p>
+      {answer.notice && <p className="notice">{answer.notice}</p>}
+      {answer.claims.map((claim, index) => (
+        <div className="claim" key={index}>
+          <p className="prose-text">{claim.text}</p>
+          <div className="citations" aria-label={`Sources for claim ${index + 1}`}>
+            {claim.citations.map((citation, citationIndex) => {
+              const url = safeSourceUrl(citation.url);
+              return (
+                <details className="citation" key={`${citation.passage_id}-${citationIndex}`}>
+                  <summary>{citation.title} <span>· {citation.edition} · PDF p. {citation.pdf_pages.join(', ')}</span></summary>
+                  <div className="citation-detail">
+                    <p className="prose-text excerpt">{citation.excerpt}</p>
+                    <p className="citation-id">Passage {citation.passage_id} · {citation.source_id}</p>
+                    {url ? <a href={url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Open original source ↗</a>
+                      : <p>Source link unavailable: invalid or unsafe URL.</p>}
+                  </div>
+                </details>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

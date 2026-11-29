@@ -1,4 +1,4 @@
-"""Single-call ChatGroq integration; live inference remains disabled."""
+"""Single-call ChatGroq integration; private local inference requires startup opt-in."""
 
 import asyncio
 import logging
@@ -22,8 +22,8 @@ CHAT_COMPLETIONS_URL = GROQ_BASE_URL + "/openai/v1/chat/completions"
 CONNECT_TIMEOUT_SECONDS = 5.0
 REQUEST_DEADLINE_SECONDS = 45.0
 MAX_RESPONSE_BYTES = 65536
-# Deliberate code-level gate: no environment variable, CLI flag or caller option.
-# Future enablement requires separately reviewed source/terms/ZDR authorization.
+# Default only, never a mutable runtime switch. Explicit settings + local session
+# are both required; HTTP requests cannot supply either.
 LIVE_INFERENCE_ENABLED = False
 
 
@@ -37,6 +37,7 @@ class GroqSettings(BaseModel):
     api_key: SecretStr = Field(repr=False, exclude=True)
     model: str = Field(default="openai/gpt-oss-120b",
                        pattern=r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$")
+    local_live_inference_enabled: bool = Field(default=LIVE_INFERENCE_ENABLED, strict=True)
     max_completion_tokens: int = Field(default=2048, strict=True, ge=1, le=2048)
 
     @field_validator("api_key")
@@ -60,7 +61,14 @@ def load_settings(env_file: Path = BACKEND_ENV) -> GroqSettings:
         key = setting("GROQ_API_KEY")
         if not key:
             raise GenerationError("missing_groq_api_key")
-        return GroqSettings(api_key=SecretStr(key), model=setting("GROQ_MODEL", "openai/gpt-oss-120b"),
+        enabled = setting("LOCAL_LIVE_INFERENCE_ENABLED", "false")
+        if enabled not in {"true", "false"}:
+            raise GenerationError("invalid_groq_configuration")
+        model = setting("GROQ_MODEL", "openai/gpt-oss-120b")
+        if enabled == "true" and model != "openai/gpt-oss-120b":
+            raise GenerationError("invalid_groq_configuration")
+        return GroqSettings(api_key=SecretStr(key), model=model,
+                            local_live_inference_enabled=enabled == "true",
                             max_completion_tokens=int(setting("GROQ_MAX_COMPLETION_TOKENS", "2048")))
     except GenerationError:
         raise
@@ -101,11 +109,14 @@ class GenerationResponse(BaseModel):
         return deepcopy(self._metrics)
 
 
-def _transports(mock_transport):
-    """Prepared HTTP wiring, unreachable without a mock while the gate is false."""
+def _transports(mock_transport, settings: GroqSettings, live_session=None):
+    """Only explicit backend settings plus a local session permit live wiring."""
     if type(mock_transport) is httpx.MockTransport:
         return mock_transport, mock_transport
-    if mock_transport is not None or LIVE_INFERENCE_ENABLED is not True:
+    from .local_policy import LiveSession
+
+    if (mock_transport is not None or settings.local_live_inference_enabled is not True
+            or settings.model != "openai/gpt-oss-120b" or type(live_session) is not LiveSession):
         raise GenerationError("external_transmission_not_approved")
     return httpx.HTTPTransport(retries=0), httpx.AsyncHTTPTransport(retries=0)
 
@@ -145,11 +156,12 @@ async def generate_structured(
     messages: list[SystemMessage | HumanMessage], settings: GroqSettings, *,
     mock_transport: httpx.MockTransport | None = None,
     case4_observation: dict | None = None,
+    live_session=None,
 ) -> GenerationResponse:
-    """Exercise the real SDK over mocked HTTP; live transport is prepared but gated.
+    """Use one structured SDK call, default-off or explicitly opted-in private local.
 
     The test seam is trusted Python code, never a request option. Real sources
-    require the validated RAG path and separately approved live enablement.
+    require the validated RAG path, exact source permission and startup opt-in.
     This function does not retrieve evidence, build prompts or verify citations.
     """
     from .evaluation import initialize_provider_observation, observe_message
@@ -174,8 +186,13 @@ async def generate_structured(
         if str(request.url) != CHAT_COMPLETIONS_URL:
             raise GenerationError("invalid_generation_endpoint")
         budget.update(request_budget(request.content, settings))
+        if live_session is not None:
+            # After all RAG and actual serialized-budget checks, before HTTP dispatch.
+            live_session.admit()
 
     async def check_response(response: httpx.Response) -> None:
+        if live_session is not None:
+            live_session.observe(response.headers, rate_limited=response.status_code == 429)
         # ChatGroq 1.2.1 does not retain the provider's refusal field in AIMessage.
         # Check it before conversion; a refusal must never be returned as an answer.
         if response.is_success:
@@ -204,7 +221,7 @@ async def generate_structured(
                 raise GenerationError("generation_usage_budget_exceeded")
 
     try:
-        sync_transport, async_transport = _transports(mock_transport)
+        sync_transport, async_transport = _transports(mock_transport, settings, live_session)
         # The SDK logs complete request bodies and exception details at DEBUG.
         # Disable that logger even if GROQ_LOG or root logging enables DEBUG.
         logging.getLogger("groq._base_client").disabled = True

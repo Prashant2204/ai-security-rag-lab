@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from app.embeddings.assets import EmbeddingError
 from app.generation import prompts, rag
 from app.generation.provider import GenerationError, GroqSettings
+from app.generation.local_policy import LiveSession
 from app.storage import StorageError
 from .schemas import QuestionResponse
 
@@ -20,8 +21,9 @@ READY_DEADLINE_SECONDS = 12.0
 class ApiError(Exception):
     """Only fixed public codes cross the worker boundary."""
 
-    def __init__(self, status: int, code: str, *, unavailable: bool = False):
+    def __init__(self, status: int, code: str, *, unavailable: bool = False, retry_after: int | None = None):
         self.status, self.code, self.unavailable = status, code, unavailable
+        self.retry_after = retry_after
         super().__init__(code)
 
 
@@ -35,6 +37,10 @@ def generation_error(error: GenerationError) -> ApiError:
         return ApiError(422, "question_too_long")
     if code in {"invalid_generation_input", "invalid_embedding_input"}:
         return ApiError(422, "invalid_request")
+    if code in {"generation_rate_limited", "generation_session_exhausted"}:
+        return ApiError(429, code)
+    if code == "generation_input_budget_exceeded":
+        return ApiError(422, "question_too_long")
     if code == "generation_timeout":
         return ApiError(504, "generation_timeout")
     if code in {"invalid_citation", "invalid_answer", "invalid_generation_response",
@@ -54,9 +60,15 @@ class Resources:
     settings: GroqSettings
     records: dict
     pages: dict
-    # Trusted local test seams only. No request/configuration field populates these.
+    # Startup selects the fixed policy only under opt-in. Trusted tests may supply
+    # synthetic policy/transport; HTTP input cannot populate these fields.
     authorized_sources: frozenset = prompts.AUTHORIZED_GROQ_SOURCES
     mock_transport: httpx.MockTransport | None = None
+    live_session: LiveSession | None = None
+
+    @property
+    def generation_enabled(self):
+        return self.settings.local_live_inference_enabled and self.live_session is not None
 
     def ready(self):
         try:
@@ -68,10 +80,14 @@ class Resources:
         try:
             result = asyncio.run(rag.answer_question(
                 self.retriever, question, self.settings, self.records, self.pages,
-                authorized_sources=self.authorized_sources, mock_transport=self.mock_transport))
+                authorized_sources=self.authorized_sources, mock_transport=self.mock_transport,
+                live_session=self.live_session))
             return QuestionResponse.model_validate(result, strict=True)
         except GenerationError as error:
-            raise generation_error(error) from None
+            mapped = generation_error(error)
+            if mapped.code == "generation_rate_limited" and self.live_session is not None:
+                mapped.retry_after = self.live_session.retry_after()
+            raise mapped from None
         except (EmbeddingError, StorageError):
             raise ApiError(503, "dependencies_unavailable", unavailable=True) from None
         except ValidationError:
@@ -109,6 +125,9 @@ def load_resources() -> Resources:
                        for cid, entry in retriever._entries.items()}:
             raise EmbeddingError("retrieval_snapshot_mismatch")
         load_tokenizer()
+        if settings.local_live_inference_enabled:
+            return Resources(retriever, settings, records, pages,
+                             authorized_sources=prompts.LOCAL_INTERACTIVE_SOURCES, live_session=LiveSession())
         return Resources(retriever, settings, records, pages)
     except BaseException:
         connection.close()

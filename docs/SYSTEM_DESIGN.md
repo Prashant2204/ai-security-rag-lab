@@ -4,10 +4,10 @@
 
 Use a modular monolith with a separate React frontend and Python backend. Develop locally first and avoid unnecessary infrastructure.
 
-Current status: milestone 4.1 is accepted and 4.2 is implemented/locally verified,
-awaiting review. Database persistence and exact retrieval are available; HTTP RAG
-endpoints remain milestone 4.3. Earlier phase descriptions retain historical
-development context; current database behavior is described in the 4.1/4.2 sections.
+Current status: Phases 0–4 are independently approved; Phase 5 passed final
+review for the authorized local MVP scope. Database persistence, exact retrieval, shared-resource HTTP RAG
+endpoints and a local React chat interface are available. Live generation defaults disabled,
+with explicit opt-in for the separately approved private local scope. Earlier phase descriptions retain historical development context.
 
 ## Technology stack
 
@@ -30,7 +30,7 @@ Source documents → Extraction → Normalization → Metadata → Chunking → 
 
 Run ingestion independently from question answering. Preserve source URLs, document versions, licenses, section references and content hashes.
 
-Phase 1.2 implements a local CLI under `backend/app/ingestion/`, using pinned pypdf for the three explicitly approved PDF artifacts in `data/sources.json`. Original files remain in an externally supplied local input directory. The worker verifies the original hash and emits original/normalized text per page with source metadata and 1-based PDF page references. Phase 1.3 adds heuristic section/control mapping and chunking, complete and approved following independent re-review. Phase 2.1 adds local model setup and token preflight; Phase 2.2 adds validated corpus generation in memory. Phase 2.3 adds the built-in in-memory store; Phase 2.4 adds semantic retrieval; persistence remains unimplemented.
+Phase 1.2 implements a local CLI under `backend/app/ingestion/`, using pinned pypdf for the three explicitly approved PDF artifacts in `data/sources.json`. Original files remain in an externally supplied local input directory. The worker verifies the original hash and emits original/normalized text per page with source metadata and 1-based PDF page references. Phase 1.3 adds heuristic section/control mapping and chunking, complete and approved following independent re-review. Phase 2.1 adds local model setup and token preflight; Phase 2.2 adds validated corpus generation in memory. Phase 2.3 adds the built-in in-memory store; Phase 2.4 adds semantic retrieval; Phase 4 adds database persistence and serving.
 
 Derived content stays under ignored `data/processed/<source-id>/<version>/runs/<run-id>/`. Each run contains `document.json` and `pages.jsonl`. A single atomic `current.json` pointer replacement publishes the complete pair after both files and their directory have been synchronized. Successful pointer replacement is the commit point. Before it, a failure leaves the old pointer unchanged. After it, a failed directory sync returns a committed `PublicationResult` with uncertain durability; it does not roll back publication or claim the run is unpublished. Readers resolve the pointer once using `current_output()` and use that immutable run for both reads. Prior runs remain available. No independent replacement of the two output files is performed.
 
@@ -54,7 +54,7 @@ Chunk IDs are SHA-256 over canonical chunk content, source metadata, extraction-
 
 ### Local embeddings and token preflight — Phase 2.1
 
-`backend/app/embeddings/` contains a fixed model configuration, allowlisted acquisition with pinned SHA-256 verification, an offline CPU wrapper around LangChain's `HuggingFaceEmbeddings`, and a read-only chunk-snapshot preflight CLI. Model files are published as a verified directory under ignored `data/models/`; source/extraction/chunk files are untouched. The wrapper uses 384 dimensions, FP32, normalization and batch size 8. This setup requires no remote inference. Phase 2.3 adds the in-memory index described below; retrieval is available through the Phase 2.4 local CLI, with no HTTP service or persistent embedding cache.
+`backend/app/embeddings/` contains a fixed model configuration, allowlisted acquisition with pinned SHA-256 verification, an offline CPU wrapper around LangChain's `HuggingFaceEmbeddings`, and a read-only chunk-snapshot preflight CLI. Model files are published as a verified directory under ignored `data/models/`; source/extraction/chunk files are untouched. The wrapper uses 384 dimensions, FP32, normalization and batch size 8. This setup requires no remote inference. Phase 2.3 adds the in-memory index described below; the Phase 2.4 CLI provides local retrieval; Phase 4 adds persistence and HTTP serving.
 
 Preflight validates snapshot hashes, deterministic chunk IDs, approved source metadata, body/heading provenance and exact coverage against existing normalized pages. It resolves each current pointer once. It does not rerun structural chunking. The model tokenizer counts assembled chunk text after the exact pinned preprocessing, with special tokens and query instructions included. Both application prechecks and an inference-time comparison against actual unpadded input IDs prevent silent truncation. Over 512 tokens fails before inference; no automatic splitting, dropping or limit extension occurs.
 
@@ -84,7 +84,7 @@ The CLI `python -m app.embeddings generate` prints only completed metrics or one
 
 The store retains the original chunk IDs/text and the complete original chunk record as JSON-compatible metadata, with separate `embedding` metadata for fingerprint and hashes. The source-bound preprocessing is used only to verify the vector input hashes; transformed text never replaces stored citation text. Construction recomputes the approved ordered vector association digest and validates `get_by_ids` round trips and stored vector equality before returning the store. All intermediate objects stay local on failure.
 
-`python -m app.embeddings index` runs corpus generation once followed by index construction, then prints metrics only. Vectors and documents remain in memory and vanish on process exit. The separate Phase 2.4 CLI provides the application query path; Phase 2.5 provides retrieval evaluation; persistence/serialization remain unimplemented. The store is mutable because it is the built-in LangChain object; callers must use the verified construction path rather than arbitrary mutation. Future dependency updates must preserve its dictionary schema and pass the focused integration tests.
+`python -m app.embeddings index` runs corpus generation once followed by index construction, then prints metrics only. Vectors and documents remain in memory and vanish on process exit. The separate Phase 2.4 CLI provides the application query path; Phase 2.5 provides retrieval evaluation; this CLI does not persist its index; Phase 4 adds separate database persistence. The store is mutable because it is the built-in LangChain object; callers must use the verified construction path rather than arbitrary mutation. Future dependency updates must preserve its dictionary schema and pass the focused integration tests.
 
 ### Built-in semantic retrieval — Phase 2.4
 
@@ -112,8 +112,8 @@ snapshot before returning all results. The backend pins one corpus until explici
 reopened, preserving matching local citation references across later imports.
 
 The read-only role and bounded statements reuse the Phase 4.1 connection setup.
-One caller-owned synchronous connection supports sequential local use; API lifecycle
-and concurrency integration remain 4.3. `answer_question` still receives independent
+The CLI uses a caller-owned synchronous connection; Phase 4.3 adds shared-resource
+API lifecycle and admission control. `answer_question` still receives independent
 original chunk/page references, enforces top-five evidence and all original
 privacy/authorization/citation/output checks, and keeps live generation disabled.
 The frozen evaluator now supports `--backend postgres`; the default memory path
@@ -124,11 +124,11 @@ and original reports/labels remain preserved. Setup and limits are documented in
 
 `python -m app.embeddings.evaluation` reads the frozen JSON labels, validates their source hashes, exact normalized-page spans and complete overlapping-chunk memberships against separately loaded snapshots, then builds one approved index. It calls the unchanged retrieval function with k=5 for each question. Metrics separate development from held-out cases and unsupported from supported queries. Each independent evidence group receives recall credit once; original text and full citation metadata are checked for every result. The runner emits a complete report without vectors or source paragraphs. Label/runner documentation is in `backend/evaluation/README.md`; local generated reports remain ignored. No additional framework, ranking logic, abstention mechanism or persistence is introduced.
 
-All Phase 2 steps (2.1–2.5) are independently reviewed and approved for local development. The frozen evaluation baseline reproduced all 200 ranked chunk associations and cosine scores exactly in an offline review run. Held-out Hit@5 is 93.33%, MRR@5 is 0.6333 and provenance integrity is 100%. The missed MRR target is an accepted MVP limitation; incomplete equivalence labels also under-credit useful appendix evidence. Retrieval has no answerability/abstention mechanism. Preserve the current architecture and frozen artifacts; consider retrieval optimization only if later end-to-end RAG evaluation demonstrates a need. Phase 3 now implements the single-call RAG pipeline below; broader context extraction, serving APIs and advisor features remain planned.
+All Phase 2 steps (2.1–2.5) are independently reviewed and approved for local development. The frozen evaluation baseline reproduced all 200 ranked chunk associations and cosine scores exactly in an offline review run. Held-out Hit@5 is 93.33%, MRR@5 is 0.6333 and provenance integrity is 100%. The missed MRR target is an accepted MVP limitation; incomplete equivalence labels also under-credit useful appendix evidence. Retrieval has no answerability/abstention mechanism. Preserve the current architecture and frozen artifacts; consider retrieval optimization only if later end-to-end RAG evaluation demonstrates a need. Phase 3 now implements the single-call RAG pipeline below; broader context extraction and contextual advisor features remain planned; Phase 4.3 implements serving APIs.
 
 ## Question-answering pipeline
 
-Current status: Phase 3 is complete and finally approved for local MVP development. The passage-ID pipeline passed 659 backend tests and a five-case private live evaluation; default live transport remains disabled and source authorization empty. Exact private permissions applied only to the approved cases. Provenance does not prove semantic support; broader robustness and one minor wording qualification are Phase 7 tasks. The milestone descriptions below retain their original development context; current status and authorization are recorded in PROGRESS.md.
+Current status: Phase 3 is complete and finally approved for local MVP development. The passage-ID pipeline passed 659 backend tests and a five-case private live evaluation; default live transport remains disabled and source authorization empty. Phase 3 private permissions applied only to the approved cases; the subsequent interactive local extension is documented in LOCAL_INFERENCE.md. Provenance does not prove semantic support; broader robustness and one minor wording qualification are Phase 7 tasks. The milestone descriptions below retain their original development context; current status and authorization are recorded in PROGRESS.md.
 
 Phase 3 architecture and the Phase 3.1 provider foundation are independently reviewed and approved. `backend/app/generation/provider.py` uses ChatGroq with a configurable GPT-OSS 120B default and native strict JSON schema responses. Plain functions and Pydantic records define backend settings, claims, selected passage IDs and response status/gaps. HTTPX mock transports exercise the actual provider integration without a live request path.
 
@@ -181,8 +181,7 @@ import step does not itself perform retrieval or RAG. Independent reference snap
 and PDFs remain on the filesystem. Migration/admin, import and read-only roles
 are separated; no API startup migration/import or source authorization is added.
 See [database setup](DATABASE_SETUP.md) for resource bounds and limitations.
-Milestone 4.2 adds the database retrieval path described above; 4.3 API integration
-remains unimplemented.
+Milestone 4.2 adds the database retrieval path described above; 4.3 adds shared-resource API integration.
 
 Three initial entities:
 
@@ -206,9 +205,9 @@ Target initial infrastructure cost: €0.
 
 ## Open decisions
 
-- Exact generation model. Initial embedding model and TOC-only preprocessing are approved for local development; the in-memory store is implemented; local semantic retrieval is implemented; persistence and LLM generation await their authorized phase.
-- Initial document selection and licensing verification.
-- Detailed API contracts.
+- Broader generation authorization and evaluation beyond the accepted scoped private cases. The current GPT-OSS integration, local embeddings, retrieval, persistence and API are implemented; live inference defaults disabled; the private interactive opt-in is separately approved.
+- Public redistribution rights and attribution resolution for selected knowledge sources.
+- Public API/deployment controls; local contracts are documented in API.md.
 - Public backend and database hosting.
 
 Resolve these through implementation and testing.
@@ -227,6 +226,45 @@ Readiness checks local configuration and pinned corpus consistency without infer
 Failures require restart; health remains independent. Strict nested schemas, an
 8-KiB pre-parse body limit, four request intake slots, bounded body/SQL/provider
 waiting and sanitized errors preserve existing fail-closed RAG protections.
-Live inference remains disabled and source authorization empty. See [API.md](API.md)
+Live inference defaults disabled and source authorization empty. See [API.md](API.md)
 for contracts, timeouts, setup and limitations. No authentication, persistent
 conversation, frontend integration or new framework is introduced.
+
+
+## Phase 5 — local React chat
+
+React component state holds display-only exchanges, with no browser storage or
+history transmission. `api.ts` sends the original current question only, applies
+Unicode-code-point/serialized-UTF-8 bounds, uses explicit timeouts and checks the
+response fields used for display. The backend remains authoritative for validation,
+privacy, source authorization and verified output. Requests omit credentials, reject
+redirects and bypass browser caching; question retries require user action.
+
+The Vite development proxy forwards only the three existing API routes to loopback
+port 8000, avoiding backend CORS changes. Health/readiness are checked sequentially
+on mount or explicit user action, never polled during generation. Readiness does not
+establish generation permission. React escapes all model/source text; no raw HTML,
+Markdown renderer, embedded remote media or generated links are interpreted. Citation
+links require a parsed HTTPS URL without credentials and suppress referrer/opener
+access. Source provenance does not establish semantic support. Production reverse
+proxy configuration and public release controls remain future work.
+
+
+## Controlled private interactive inference — 2026-11-29
+
+Explicit strict backend startup opt-in defaults false and is read once with the
+existing key loader. API resources select the fixed three source/edition/PDF-hash
+tuples only when enabled; default policy remains empty. The provider requires both
+opted-in settings and a process-local session; runtime mutation of the legacy default
+constant does not enable transport. The existing complete RAG validation path is
+unchanged apart from carrying that trusted session to the provider request hook.
+
+A locked monotonic admission counter, after exact serialized-budget validation,
+reserves each attempt immediately before dispatch: 65-second minimum interval,
+20 attempts per process, failures charged, no queue or retries. Bounded provider
+quota headers may extend the deadline; unusable quota data stops the session.
+Local peer/Host/Origin checks precede body handling. Readiness adds only a safe
+generation-enabled boolean; frontend policy and credentials never enter requests.
+See [LOCAL_INFERENCE.md](LOCAL_INFERENCE.md) for exact operator steps, authorization,
+attribution conditions, remaining limitations and offline checks. No deployment,
+new dependency, persistent conversation or account-wide quota service is introduced.

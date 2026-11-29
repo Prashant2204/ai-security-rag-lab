@@ -1,8 +1,9 @@
 # Local RAG API — milestone 4.3
 
 The API reuses the accepted database retriever and RAG pipeline. There is no
-authentication, conversation history, upload endpoint or frontend integration.
-Live inference remains disabled and source-transmission authorization empty.
+authentication, server-side conversation history or upload endpoint. Phase 5 adds a local React frontend.
+Live inference defaults disabled and source-transmission authorization empty.
+Explicit private interactive opt-in is documented in [LOCAL_INFERENCE.md](LOCAL_INFERENCE.md).
 Requests cannot enable transmission, set policy or install a mock transport.
 
 ## Setup
@@ -22,7 +23,7 @@ docker compose --env-file backend/.env up -d --wait db
 From `backend/`, with its virtual environment active:
 
 ```sh
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 8 --no-access-log
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 8 --no-access-log --no-proxy-headers
 ```
 
 Use one process to avoid multiple model copies. Stop with Ctrl+C: active work drains
@@ -45,7 +46,7 @@ and [interactive documentation](http://127.0.0.1:8000/docs).
 | Endpoint | Success | Meaning |
 | --- | --- | --- |
 | `GET /health` | `200 {"status":"ok"}` | Process health, independent of shared resources |
-| `GET /ready` | `200 {"status":"ready"}` | Initialized local resources and current pinned-corpus header/count consistency |
+| `GET /ready` | `200 {"status":"ready","generation_enabled":false}` | Initialized local resources and current pinned-corpus header/count consistency |
 | `POST /api/v1/questions` | `200` verified answer object | One stateless question; answered, partial or insufficient-evidence status |
 
 Readiness invokes neither embedding inference nor Groq. It uses resident validated
@@ -68,9 +69,11 @@ there is no trimming, redaction or truncation. The existing BGE limit of 512 tok
 including its query instruction, also applies. No session/history, evidence, model,
 source-permission or retrieval-tuning fields are accepted.
 
-Normal real-corpus calls currently return
+With the default disabled configuration, real-corpus calls return
 `503 {"error":{"code":"generation_not_enabled"}}`, even with local readiness:
-credentials alone cannot enable live generation or authorize sources. Synthetic
+credentials alone cannot enable live generation or authorize sources. Explicit backend
+startup opt-in selects only the three separately approved exact source tuples; see
+[interactive local setup](LOCAL_INFERENCE.md). Synthetic
 success tests use trusted Python loader seams and HTTPX MockTransport only.
 
 Successful responses retain `status`, `claims`, `notice` and `generation`:
@@ -106,7 +109,9 @@ connect/statement timeouts and a one-second lock timeout. Caller waiting is capp
 at **65 seconds** for questions and **12 seconds** for readiness. This does not kill
 native embedding work; shutdown drains it safely. Existing provider limits remain
 five-second connect / 45-second total, bounded tokens/bytes and zero retries.
-Concurrency control is not provider account-quota pacing.
+Opted-in local inference adds a 65-second minimum dispatch interval, a 20-attempt
+process/session cap and provider-header cooldowns; no queued waiting or automatic retries.
+These local controls cannot establish or reset shared organization quota.
 
 All application errors contain only `{"error":{"code":"fixed_code"}}`:
 
@@ -116,7 +121,8 @@ All application errors contain only `{"error":{"code":"fixed_code"}}`:
 | `408` | `request_timeout` during body reading |
 | `413` / `415` | `request_body_too_large` / `unsupported_media_type` |
 | `422` | `question_rejected`, `question_too_long` |
-| `429` | `service_busy` |
+| `403` | `local_access_only` |
+| `429` | `service_busy`, `generation_rate_limited`, `generation_session_exhausted` |
 | `502` | `invalid_answer`, `generation_failed` |
 | `503` | `dependencies_unavailable`, `generation_not_enabled`; readiness may return `service_busy` |
 | `504` | `generation_timeout`, caller `request_timeout` |
@@ -138,3 +144,30 @@ Tests use disposable databases, synthetic sources, real SQL and mocked generatio
 including a real offline BGE case. They cover startup/reuse/shutdown, status/citation
 contracts, input/output rejection, body streaming/timeouts, admission/cancellation,
 dependency loss, SQL timeouts and non-disclosure. No live inference is enabled.
+
+
+## Local frontend integration — Phase 5
+
+Run `npm run dev` from `frontend/` and open http://127.0.0.1:5173. The Vite
+local proxy forwards health, readiness and question requests to
+`http://127.0.0.1:8000`; no CORS changes are needed. The backend additionally checks loopback peer, Host
+and browser Origin; use the documented addresses and `--no-proxy-headers`. A production
+deployment requires separately configured same-origin API routing. Vite preview
+inherits the local proxy, but still requires the backend/database to be running.
+
+The frontend sends only `{ "question": "..." }`. Displayed conversation history
+lives in React memory, is cleared on reload and is never supplied as context.
+Client checks enforce 4,096 Unicode code points and 8,192 serialized UTF-8 bytes;
+the backend's authoritative token and safety checks still apply. Client waiting is
+bounded to 5 seconds for health, 15 for readiness and 70 for questions, leaving
+room for the server's 12/65-second limits. A timeout does not cancel underlying
+server work. There is no polling or automatic question retry.
+
+Readiness includes a strict `generation_enabled` boolean, derived from the startup
+opt-in/session configuration. The UI shows enabled, disabled or unavailable status
+from that response; it never sends a policy toggle or key. Enabled status is not
+provider reachability, remaining session allowance or quota certification. Rate
+limits return fixed codes and, when known, a bounded numeric `Retry-After`; session
+exhaustion is distinct. Source links remain HTTPS and model text is escaped plain
+text. Do not submit sensitive information. See [LOCAL_INFERENCE.md](LOCAL_INFERENCE.md)
+for explicit enable/disable/restart steps, exact source/license scope and limits.

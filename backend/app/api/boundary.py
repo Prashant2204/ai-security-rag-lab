@@ -1,6 +1,7 @@
 """Small ASGI boundary: bound question bodies before parsing and suppress raw errors."""
 
 import asyncio
+import ipaddress
 import re
 
 from starlette.responses import JSONResponse
@@ -10,9 +11,40 @@ BODY_DEADLINE_SECONDS = 5.0
 MAX_QUESTION_REQUESTS = 4
 
 
-def error_response(status: int, code: str):
-    return JSONResponse({"error": {"code": code}}, status_code=status,
-                        headers={"Cache-Control": "no-store"})
+def error_response(status: int, code: str, *, retry_after: int | None = None):
+    headers = {"Cache-Control": "no-store"}
+    if retry_after is not None:
+        headers["Retry-After"] = str(retry_after)
+    return JSONResponse({"error": {"code": code}}, status_code=status, headers=headers)
+
+
+LOCAL_HOSTS = frozenset(f"{host}:{port}" for host in ("127.0.0.1", "localhost", "[::1]")
+                        for port in (8000, 5173, 4173))
+LOCAL_ORIGINS = frozenset("http://" + host for host in LOCAL_HOSTS)
+
+
+class LocalOnly:
+    """Reject non-loopback peers and unexpected browser origins/hosts, before body reads."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        headers = scope.get("headers", [])
+        hosts = [v.decode("latin1") for k, v in headers if k.lower() == b"host"]
+        origins = [v.decode("latin1") for k, v in headers if k.lower() == b"origin"]
+        sites = [v for k, v in headers if k.lower() == b"sec-fetch-site"]
+        try:
+            local_peer = ipaddress.ip_address(scope["client"][0]).is_loopback
+        except (ValueError, KeyError, TypeError, IndexError):
+            local_peer = False
+        if (not local_peer or len(hosts) != 1 or hosts[0] not in LOCAL_HOSTS
+                or len(origins) > 1 or any(origin not in LOCAL_ORIGINS for origin in origins)
+                or any(site == b"cross-site" for site in sites)):
+            return await error_response(403, "local_access_only")(scope, receive, send)
+        return await self.app(scope, receive, send)
 
 
 class RequestBoundary:

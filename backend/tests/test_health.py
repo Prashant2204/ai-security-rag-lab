@@ -10,7 +10,7 @@ from app.main import create_app
 def client():
     def unavailable():
         raise RuntimeError("synthetic unavailable dependency")
-    with TestClient(create_app(resource_loader=unavailable)) as test_client:
+    with TestClient(create_app(resource_loader=unavailable), base_url="http://127.0.0.1:8000", client=("127.0.0.1", 50000)) as test_client:
         yield test_client
 
 

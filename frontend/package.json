@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "preview": "vite preview --host 127.0.0.1 --strictPort",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:integration": "node scripts/check-api.mjs"
   },
   "dependencies": {
     "react": "19.3.1",

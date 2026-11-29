@@ -153,11 +153,12 @@ async def answer_question(
     authorized_sources: frozenset[tuple[str, str, str]] = prompts.AUTHORIZED_GROQ_SOURCES,
     mock_transport: httpx.MockTransport | None = None,
     case4_observation: dict | None = None,
+    live_session=None,
 ) -> dict:
     """Retrieve from the supplied backend, call the gated provider once, verify output.
 
     records/pages are trusted local references from load_references (or synthetic
-    test/demo data), never model output. Real-source approval remains empty.
+    test/demo data), never model output. Default real-source approval remains empty.
     """
     from .evaluation import initialize_observation
 
@@ -171,7 +172,8 @@ async def answer_question(
             case4_observation["provider_called"] = True
         response = await provider.generate_structured(prepared["messages"], settings,
                                                       mock_transport=mock_transport,
-                                                      case4_observation=case4_observation)
+                                                      case4_observation=case4_observation,
+                                                      live_session=live_session)
         phase = "verification_failed"
         verified = verify_response(response, prepared["citations"], records, pages, settings)
         verified["generation"] = response.metrics

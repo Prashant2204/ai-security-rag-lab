@@ -14,9 +14,17 @@ from app.ingestion.models import ChunkSpan
 from .provider import GenerationError, GroqSettings
 
 # Trusted application policy, never populated from a question or retrieved metadata.
-# All real sources remain unapproved. Tests pass exact synthetic identities only.
+# Default stays empty; approved interactive policy is passed explicitly at API startup.
 # Entries are (source_id, edition, original_document_sha256); no wildcard approvals.
 AUTHORIZED_GROQ_SOURCES: frozenset[tuple[str, str, str]] = frozenset()
+
+# User-authorized private interactive scope, 2026-11-29. Not a public release grant.
+# Preserve Phase 3 attribution/license ledger, including the Agentic ambiguity.
+LOCAL_INTERACTIVE_SOURCES = frozenset({
+    ("owasp-llm-top10", "2025", "eee39216f0e6750fe08f11d17beb1b7e132557db3ed87dcd389cd3d035c4a4c1"),
+    ("owasp-aisvs", "1.01", "4fe4d0189e2603f29fb0edfb4889aca9636134398abf1aa57b587fb630fcce43"),
+    ("owasp-agentic-top10", "2026", "a2db94cd00b08e0b3a5e5b619afe024bdbcd74503111085705e4f3dd886fcb5c"),
+})
 
 # Instruction-pattern exceptions ONLY; these never grant transmission permission.
 # Each entry binds source/edition/PDF, chunk ID and SHA-256 of original UTF-8 text.

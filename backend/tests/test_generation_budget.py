@@ -158,17 +158,18 @@ def test_prepared_live_transport_branch_uses_zero_retries_without_network(monkey
     monkeypatch.setattr(httpx, "HTTPTransport", fake)
     monkeypatch.setattr(httpx, "AsyncHTTPTransport", fake)
     # Test only the dormant factory; no invocation, source permission or real HTTP.
-    monkeypatch.setattr(provider, "LIVE_INFERENCE_ENABLED", True)
-    assert all(type(t) is httpx.MockTransport for t in provider._transports(None))
+    from app.generation.local_policy import LiveSession
+    assert all(type(t) is httpx.MockTransport for t in provider._transports(None, settings(local_live_inference_enabled=True), LiveSession()))
     assert calls == [{"retries": 0}, {"retries": 0}]
 
 
 def test_prepared_transport_setup_error_is_sanitized_without_network(monkeypatch, capfd, caplog):
     def fail(**kwargs): raise RuntimeError(SYNTHETIC_KEY)
-    monkeypatch.setattr(provider, "LIVE_INFERENCE_ENABLED", True)
+    from app.generation.local_policy import LiveSession
     monkeypatch.setattr(httpx, "HTTPTransport", fail)
     with pytest.raises(provider.GenerationError, match="^generation_failed$"):
-        asyncio.run(provider.generate_structured([HumanMessage(content="test")], settings()))
+        asyncio.run(provider.generate_structured([HumanMessage(content="test")],
+            settings(local_live_inference_enabled=True), live_session=LiveSession()))
     assert capfd.readouterr() == ("", "")
     assert SYNTHETIC_KEY not in caplog.text
 
