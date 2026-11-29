@@ -1,6 +1,19 @@
 # Security and Evaluation — MVP v1.0
 
-Current status: Phase 3 is complete and independently approved for local MVP development. All 659 backend tests passed; the latest five-case private live evaluation resolved all 21 citations correctly, with one minor semantic wording qualification. Default live inference remains disabled and source authorization empty. The phase-specific notes below include historical mocked-only preparation states; current approval and explicit semantic/security/evaluation limitations are recorded under Phase 7 tasks in PROGRESS.md. Additional external requests, broader evaluation and public redistribution require separate authorization.
+Current status: Phases 0–5 are accepted for the local MVP. Final verification on
+2026-11-29 passed 723 backend tests (no skips), 37 frontend tests and TypeScript/build
+checks; provider responses in automated tests were mocked. Three live smoke tests
+were user-reported. These are not security-resistance or answer-accuracy guarantees.
+
+Current private interactive policy, exact source scope and 65-second/20-attempt
+admission are defined in [LOCAL_INFERENCE.md](LOCAL_INFERENCE.md). Inference defaults
+off; readiness checks neither provider quota nor operator-confirmed ZDR. The controls
+below retain their dated implementation history. In particular, Phase 3.1's mock-only
+code gate was extended by Phase 5, and Phase 3.3's model-copied-quotation approach was
+superseded by request-local passage-ID resolution. [System design](SYSTEM_DESIGN.md#question-answering-pipeline)
+describes the verifier; [PROGRESS.md](PROGRESS.md) preserves approvals, semantic
+qualifications and deferred Phase 7 work. Public redistribution/hosting remains
+separately gated; private interactive approval does not grant either.
 
 ## Security principles
 
@@ -21,13 +34,13 @@ See PROGRESS.md for the measured parity and unchanged accepted Phase 7 limitatio
 - Prevent prompt injection from overriding application security policies.
 - Prevent unauthorized transmission of sensitive information.
 - Validate requests and prevent unauthorized sensitive-data transmission before calling Groq.
-- Keep conversation context session-based, without persistent chat history.
+- Keep conversation display in frontend memory only. Current backend questions are stateless; conversational context remains planned.
 - Protect API keys and credentials.
 - Restrict filesystem access and unnecessary network access.
 - Separate document ingestion from question answering.
 - Validate inputs, outputs and citations.
 
-Phase 3.1 provider boundaries (independently reviewed and approved):
+Historical Phase 3.1 provider boundaries (independently reviewed and approved):
 
 - Live inference is unavailable: `generate_structured` rejects calls without an explicit HTTPX mock transport. No environment flag enables transmission. Tests use synthetic keys/messages and deny network connections; injection of test transports is a trusted-code seam, not an OS sandbox.
 - Backend-only configuration uses a non-serialized/non-repr secret field and fixed sanitized errors. Process values take precedence, including empty values; configuration loading does not alter HF offline settings. The fixed endpoint, disabled redirects and explicit clients prevent inherited proxy/base-URL settings from routing requests elsewhere. A request hook rejects unexpected endpoints.
@@ -38,14 +51,14 @@ Phase 3.1 provider boundaries (independently reviewed and approved):
 - Avoid logging sensitive information.
 - Communicate insufficient evidence instead of fabricating answers.
 
-Phase 3.2 preparation boundaries (independently reviewed and approved):
+Historical Phase 3.2 preparation boundaries (independently reviewed and approved):
 
 - Reuse the existing top-five retrieval path without filtering, thresholds, reranking or text rewriting. A fixed ChatPromptTemplate formats one system message and one JSON human message. User/evidence strings are untrusted data; braces, delimiters and role-shaped JSON are not re-interpolated or promoted to system roles. Only question/labels/original chunk text leave preparation; all citation metadata and scores remain in a separate deep-copied local map.
 - Trusted application policy must explicitly authorize every exact source ID, edition and original PDF SHA-256 for Groq. The default frozenset is empty and all real-source transmission stays unapproved. No question, retrieved approval flag, local-development permission or redistribution permission grants transmission authority. Tests use synthetic policies only; malformed policy or one unauthorized neighbor blocks the entire request.
 - Scan the question before local retrieval, every retrieved chunk and the assembled outgoing data for common credential patterns (including quoted JSON keys), the configured provider key, emails, German IBANs, personal paths, explicit private-data classification markings, invisible characters and explicit injection/role-override patterns. Email candidate components have fixed bounds to prevent unbounded suffix backtracking; regression tests cover adversarial inputs through 65,536 characters with a child-process deadline. Use NFKC only for inspection; do not alter originals, silently redact or drop evidence. Errors contain fixed codes and no sensitive values. Blocked composition tests assert zero provider invocations and HTTP requests; normal generation remains mock-only.
 - These are small heuristics, not complete DLP or injection resistance. They can miss unknown secrets, disguised instructions and contextual private information, and reject benign placeholders, public contacts and legitimate educational attacks. Prompt wording/JSON serialization cannot enforce model obedience. Source checks inherit the accepted local snapshot/mutable-store trust boundaries. Independent source/licensing review, external transmission approval and ZDR remain required before live testing.
 
-Phase 3.3 RAG verification boundaries (independently reviewed and approved):
+Historical Phase 3.3 RAG verification boundaries (independently reviewed and approved):
 
 - Run existing preparation before provider invocation. Compare all five copied evidence records to independently loaded original chunk/page references before generation and again during response verification. Source spans must be ordered, in bounds, length-consistent and reproduce original body/page text; only synthetic joining newlines may lack page positions. Duplicate IDs, stale metadata, corrupt mappings and invalid page numbers fail safely.
 - Reuse the approved structured generation schema. Require cited, nonempty model claims and status/gap consistency. Each supporting excerpt must occur exactly once in the cited original body and match text actually supplied to the model. Invalid labels, fabricated/blank/ambiguous excerpts, heading-only matches and uncited claims reject the entire answer without partial output or repair calls. Derive URLs, titles, editions, PDF pages/labels and character spans from trusted local references, never model-supplied coordinates or URLs.
@@ -53,7 +66,7 @@ Phase 3.3 RAG verification boundaries (independently reviewed and approved):
 - The CLI uses five authored synthetic pages, the existing offline BGE wrapper and built-in store, and actual ChatGroq parsing over HTTPX MockTransport. No live transport, real-source policy, credentials, corpus upload, endpoint or history is added. Optional synthetic response fixtures are bounded/schema-validated and still undergo verification. Caller-supplied reference dictionaries and operator policy are trusted local inputs, not a defense against arbitrary hostile Python or local file replacement.
 - Semantic answer evaluation, rate scheduling and live testing remain deferred. Resolve source licensing, external approval and ZDR before the later five-question live evaluation.
 
-Phase 3.4 security hardening (independently reviewed and approved for mocked-only use):
+Historical Phase 3.4 security hardening (independently reviewed and approved for mocked-only use):
 
 - Reuse privacy/Unicode checks on individual model-authored claims, cited excerpts and combined visible output with explicit provider settings. Match the actual configured key and existing sensitive patterns; reject flagged output and normalized contiguous full-system-template echoes with one fixed code and no partial answer. Instructions quoted in answer text are not executable and are not rejected solely by the instruction-phrase detector. Encoded/split secrets and partial/paraphrased prompt disclosure remain heuristic/model-level limitations; the system template is public source code and contains no credentials.
 - Preserve full question/chunk/payload privacy validation. Apply instruction-phrase checks to each input field, with only full-match educational question forms about the fixed literal ignore-previous-instructions phrase exempted. Arbitrary quoted text, appended instructions, sensitive values and authorization flags receive no such exemption. Phase 3.5 adds only the two separately pinned reviewed-passage exceptions described below; other document instruction matches still block. This avoids specific false positives without claiming general intent classification. Original text, fixed roles and source authorization are unchanged.
@@ -85,7 +98,7 @@ Phase 1.3 local chunking boundaries (independently re-reviewed and approved for 
 - Synthetic tests cover cross-page references, control levels and oversized controls, appendix IDs, reference/context boundaries, TOC rejection, conservative exclusions, deterministic IDs, coverage/provenance corruption, malformed snapshots, limits and atomic pre/post-commit failures. Corpus checks measure coverage and identifiers, not semantic retrieval quality. Phase 2.1 now validates exact limits using the selected BGE tokenizer; the historical character cap alone is not sufficient.
 - The three-source run accounted for every normalized source character, but extraction fidelity is not guaranteed. Agentic warnings and image-only page 56 remain; LLM sponsor text on PDF pages 44–45 includes garbled characters. Flattened tables, heuristic headings, retained front matter and partial boilerplate removal require review. Public redistribution remains unapproved and all document/chunk content stays ignored by Git.
 
-Phase 2.1 local embedding boundaries:
+Historical Phase 2.1 local embedding boundaries:
 
 - Acquire only the repository file allowlist from `BAAI/bge-small-en-v1.5` at revision `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a`, through HTTPS with `token=False`. Verify exact sizes and SHA-256 values before exposing the model directory. Model/tokenizer configuration and modules are pinned together; no pickle weights or remote Python code are acquired. A valid existing model is verified and reused; corrupt artifacts are rejected rather than automatically replaced.
 - Runtime verifies local artifacts before loading with `local_files_only=True`, `trust_remote_code=False`, Safetensors, CPU and FP32. Offline flags, disabled implicit token use, telemetry and tracing are set before runtime library imports in the standalone CLI. Real-model tests deny socket connections during loading and inference. This is application configuration and testing, not an OS network sandbox or protection from all hostile local filesystem races.
@@ -107,7 +120,7 @@ Phase 2.2 corpus generation boundaries:
 - The CLI prints only aggregate metadata/statistics after success, or one sanitized failure object. Vector values and chunk bodies are absent from output. Optional local metric summaries remain ignored; they are not an embedding cache. Process memory limits remain observational rather than hard OS isolation, and memory is released on CLI process exit.
 - Corpus execution and instrumented verification deny socket/DNS operations during model load and generation. Automated tests cover all-or-nothing behavior after completed batches, late invalid snapshots, counts/IDs/dimensions, nonfinite/zero/non-normalized output, configuration drift, input association, unchanged snapshots and CLI success/failure contracts. Real-model tests compare batched vectors against individual inference and inherit offline/token-boundary checks.
 
-Phase 2.3 in-memory storage boundaries:
+Historical Phase 2.3 in-memory storage boundaries:
 
 - Use the built-in LangChain store, with no custom store implementation, added dependency, search endpoint or persistence. Insert precomputed vectors directly into its public dictionary; do not call `add_documents`, which would re-embed original citation text. No embedding generation is permitted during index construction.
 - Reload and validate the original chunk snapshots, require their identity/hash agreement with the completed corpus, and check exact ID sets/cardinality. Verify each vector's source/version, original/transformed/prepared-input hashes, token count and configuration fingerprint. Reuse numerical vector validation and recompute the ordered vector association digest to detect swapped vectors or incorrect bindings.
@@ -115,7 +128,7 @@ Phase 2.3 in-memory storage boundaries:
 - The resulting store is the ordinary mutable LangChain object. Integrity checks apply at construction; arbitrary caller mutations are not authenticated or automatically policed. Future semantic retrieval must enforce configuration compatibility and appropriate input controls when authorized. No semantic queries or retrieval-quality claims are part of this milestone.
 - Verify offline construction with document/query embedding methods replaced by failure sentinels after generation. Focused regressions cover the built-in type, complete original records, mixed TOC/prose provenance, missing/duplicate IDs, incorrect hashes/fingerprints, swapped vectors, stale snapshots, backend/readback failure and sanitized CLI outcomes. Existing resource/isolation and redistribution limitations remain unchanged.
 
-Phase 2.4 semantic retrieval boundaries:
+Historical Phase 2.4 semantic retrieval boundaries:
 
 - Delegate scoring/ranking entirely to the built-in `similarity_search_with_score`. Use the approved offline query wrapper, including BGE instruction, exact complete-input counting and actual-token guard. Reject invalid k and invalid/oversized queries before query embedding; enforce the existing 512-token limit without truncation.
 - Check stored embedding fingerprints against the active model before searching and before returning. The built-in store remains mutable as documented; this is a compatibility check, not authentication against malicious local writers or arbitrary trusted-caller mutation.

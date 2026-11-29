@@ -131,7 +131,11 @@ The Agentic PDF's attribution guidance names a different asset; the existing led
 identifies the actual Agentic document and retains that ambiguity. Interactive
 private processing extends the previously scoped permission; it does not resolve
 that ambiguity for public excerpts. No full-PDF upload, separately licensed assets,
-new source downloads, corpus publication or public transcript sharing is approved.
+new source downloads, corpus publication or broad public transcript sharing is
+approved by this private-inference scope. The maintainer separately approved the
+two response screenshots on 2026-11-30 under their [asset-specific license and
+attribution notices](TECHNICAL_REFERENCE.md#screenshot-publication-notices); that
+exception does not grant wider corpus/transcript redistribution.
 External processing and the previously recorded location/prompt-cache caveats
 remain accepted within this private scope; Global ZDR is operator-confirmed, not
 independently authenticated by the app. See the dated Phase 3 review for evidence.

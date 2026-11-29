@@ -8,8 +8,8 @@ Requests cannot enable transmission, set policy or install a mock transport.
 
 ## Setup
 
-Complete [database setup/import](DATABASE_SETUP.md) and the existing offline model
-and generation-tokenizer setup first. Preserve the ignored `backend/.env`, including
+Complete the ordered [corpus/model/tokenizer preparation](TECHNICAL_REFERENCE.md#first-time-corpus-and-asset-preparation)
+and [database setup/import](DATABASE_SETUP.md) first. Preserve the ignored `backend/.env`, including
 the reader password and backend-only Groq settings. The existing settings validator
 requires a nonempty key even with inference disabled; startup does not authenticate
 against Groq or check provider availability, quota or account settings.

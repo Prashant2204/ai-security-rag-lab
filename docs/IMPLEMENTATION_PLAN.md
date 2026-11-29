@@ -1,5 +1,9 @@
 # Implementation Plan — MVP v1.0
 
+Phases 0–5 are complete and accepted for the local MVP. Earlier milestone paragraphs
+retain their historical scope/approval language; Phase 5 and PROGRESS.md record the
+current state. Later phases remain plans. See [current setup and CLI reference](TECHNICAL_REFERENCE.md).
+
 ## Phase 0 — Project foundation
 
 - Set up React, Vite, TypeScript and Tailwind CSS.
@@ -91,7 +95,7 @@ start Phase 6. See LOCAL_INFERENCE.md for operator steps and authorization bound
 ## Phase 8 — Release and deployment
 
 - Prepare reproducible setup instructions.
-- Prepare the GitHub release; the repository is public from the beginning.
+- Prepare the GitHub release after publication review; repository visibility changes require separate authorization.
 - Verify free hosting options.
 - Deploy the public MVP.
 

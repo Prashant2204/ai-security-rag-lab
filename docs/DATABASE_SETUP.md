@@ -4,8 +4,11 @@ Phase 4.1 adds persistent corpus import; Phase 4.2 adds exact PostgreSQL cosine
 retrieval through the existing evidence/RAG contract. The synthetic RAG CLI remains
 in-memory and mock-only; Phase 4.3 adds shared-resource FastAPI health, readiness
 and question endpoints. See [API.md](API.md) for setup, limits and tests.
-Live inference remains disabled and source authorization
-empty; storing/retrieving a document does not authorize transmission or redistribution.
+Live inference defaults disabled with an empty default source policy; explicit private
+opt-in uses the fixed policy in [LOCAL_INFERENCE.md](LOCAL_INFERENCE.md). Storing or
+retrieving a document does not authorize transmission or redistribution. For a fresh
+checkout, complete [source/model/tokenizer preparation](TECHNICAL_REFERENCE.md#first-time-corpus-and-asset-preparation)
+before migration/import.
 
 ## Prerequisites and resources
 
