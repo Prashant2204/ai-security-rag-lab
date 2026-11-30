@@ -1,4 +1,4 @@
-# Local RAG API — milestone 4.3
+# Local RAG API
 
 The API reuses the accepted database retriever and RAG pipeline. There is no
 authentication, server-side conversation history or upload endpoint. Phase 5 adds a local React frontend.
@@ -48,7 +48,7 @@ and [interactive documentation](http://127.0.0.1:8000/docs).
 | --- | --- | --- |
 | `GET /health` | `200 {"status":"ok"}` | Process health, independent of shared resources |
 | `GET /ready` | `200 {"status":"ready","generation_enabled":false}` | Initialized local resources and current pinned-corpus header/count consistency |
-| `POST /api/v1/questions` | `200` verified answer object | One stateless question; answered, partial or insufficient-evidence status |
+| `POST /api/v1/questions` | `200` verified answer object | Stateless question with optional bounded context; answered, partial, insufficient-evidence or needs-context status |
 
 Readiness invokes neither embedding inference nor Groq. It uses resident validated
 assets/references and checks the database; it does not rehash every file/vector per
@@ -56,7 +56,7 @@ probe or certify transmission permission, answer quality or provider availabilit
 It returns `503 service_busy` while shared resources are occupied, or
 `503 dependencies_unavailable` after a missing/inconsistent dependency.
 
-Question input is UTF-8 `application/json`, with exactly one field:
+Question input is UTF-8 `application/json`, with a required question and optional history:
 
 ```sh
 curl -i http://127.0.0.1:8000/api/v1/questions \
@@ -64,11 +64,15 @@ curl -i http://127.0.0.1:8000/api/v1/questions \
   --data '{"question":"How can I restrict tool permissions?"}'
 ```
 
-`question` is a nonblank string, at most 4,096 Unicode code points. Extra fields,
-non-string values and query parameters are rejected. Original text is preserved;
-there is no trimming, redaction or truncation. The existing BGE limit of 512 tokens,
-including its query instruction, also applies. No session/history, evidence, model,
-source-permission or retrieval-tuning fields are accepted.
+`question` is a nonblank string, at most 4,096 Unicode code points. `history` defaults
+to `[]` and accepts at most four objects containing only `role` (`user` or `assistant`)
+and nonblank `text` (at most 1,500 code points per turn, 3,000 across history).
+For example, `{"question":"How should I test that boundary?","history":[{"role":"user","text":"Our agent can create tickets, but cannot deploy."}]}`.
+Unknown fields/roles, non-string values and query parameters are rejected. Original
+included text is preserved; it is not trimmed, redacted or truncated. The unchanged
+512-token BGE limit includes its query instruction, prior user text and current
+question. Prior assistant text is excluded from that search query. No session ID,
+evidence, model, source-permission or retrieval-tuning fields are accepted.
 
 With the default disabled configuration, real-corpus calls return
 `503 {"error":{"code":"generation_not_enabled"}}`, even with local readiness:
@@ -77,13 +81,18 @@ startup opt-in selects only the three separately approved exact source tuples; s
 [interactive local setup](LOCAL_INFERENCE.md). Synthetic
 success tests use trusted Python loader seams and HTTPX MockTransport only.
 
-Successful responses retain `status`, `claims`, `notice` and `generation`:
+Successful responses contain `status`, `claims`, `clarifications`, `notice` and `generation`:
 
-- `status`: `answered`, `partial` or `insufficient_evidence`.
+- `status`: `answered`, `partial`, `insufficient_evidence` or `needs_context`.
 - `claims`: verified text and locally resolved passage citations; empty on
   insufficient evidence. Citations include original excerpts, source/edition/URL/PDF
   identity, PDF pages/labels and half-open normalized-page character spans.
-- `notice`: null for answered, otherwise the existing fixed application notice.
+- `clarifications`: empty except for `needs_context`, which requires one to three
+  unique codes: `architecture`, `capabilities`, `data`, `access`, `reference`. The UI
+  maps these to fixed application-authored questions; arbitrary model questions/advice
+  cannot bypass claim citations. `needs_context` may include cited conditional claims,
+  has no model gaps and means missing application context, not missing source evidence.
+- `notice`: null for answered/needs-context, otherwise the existing fixed evidence notice.
 - `generation`: strict numeric `usage`, request `budget` and `provider_ms` fields;
   unknown usage counts remain null. No raw reasoning or provider response is exposed.
 
@@ -129,7 +138,7 @@ All application errors contain only `{"error":{"code":"fixed_code"}}`:
 | `504` | `generation_timeout`, caller `request_timeout` |
 | `500` / `404` / `405` | `internal_error` / `not_found` / `method_not_allowed` |
 
-`question_rejected` can refer to question or evidence preparation; matched patterns
+`question_rejected` can refer to question, history or evidence preparation; matched patterns
 are not disclosed. Input values, validation locations, SQL, paths, credentials,
 rejected output and upstream error details are omitted. Responses use
 `Cache-Control: no-store`; questions/answers/history are not automatically persisted.
@@ -156,10 +165,21 @@ and browser Origin; use the documented addresses and `--no-proxy-headers`. A pro
 deployment requires separately configured same-origin API routing. Vite preview
 inherits the local proxy, but still requires the backend/database to be running.
 
-The frontend sends only `{ "question": "..." }`. Displayed conversation history
-lives in React memory, is cleared on reload and is never supplied as context.
+The frontend sends the current question and bounded recent text context from up to
+two completed exchanges after the most recent failed request. Source excerpts, citation objects and generation metrics
+are not replayed. Oversized assistant replies are omitted while retaining user facts
+where possible; an oversized recent user turn stops selection of older exchanges.
+The context notice states the 1,500-character per-message and 3,000-character total
+limits, included question/reply counts and actual omitted question/reply counts.
+Failed input and all exchanges before that failure are excluded from new follow-ups,
+so an omitted correction cannot restore older facts. The notice asks users to retry
+explicitly or restate needed context; a manual retry retains its original snapshot.
+Display/context live only in React memory and clear on conversation reset or reload;
+the backend retains no conversation state. Old assistant text is untrusted context,
+not evidence, and only current independently verified passages are citable.
 Client checks enforce 4,096 Unicode code points and 8,192 serialized UTF-8 bytes;
-the backend's authoritative token and safety checks still apply. Client waiting is
+the backend's authoritative combined-query/provider-token and safety checks still apply.
+Overflow is rejected with guidance to shorten input or clear conversation. Client waiting is
 bounded to 5 seconds for health, 15 for readiness and 70 for questions, leaving
 room for the server's 12/65-second limits. A timeout does not cancel underlying
 server work. There is no polling or automatic question retry.

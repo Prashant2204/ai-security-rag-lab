@@ -93,8 +93,20 @@ class Citation(BaseModel):
 class Claim(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    text: str
+    text: str = Field(description=(
+        "Nonblank, scope-qualified advice. Requested tests: action and supported observable outcome."
+    ))
     citations: list[Citation]
+
+
+ClarificationCode = Literal["architecture", "capabilities", "data", "access", "reference"]
+CLARIFICATION_QUESTIONS = {
+    "architecture": "What kind of AI application are you building: RAG, an agent, or a chatbot?",
+    "capabilities": "Which tools or actions can it use, and which actions are forbidden?",
+    "data": "What categories of data will it handle? Describe categories only, without sensitive values.",
+    "access": "Who can access it, and which resources should each user be allowed to use?",
+    "reference": "Which earlier control or boundary does your follow-up refer to?",
+}
 
 
 class GenerationResponse(BaseModel):
@@ -102,9 +114,15 @@ class GenerationResponse(BaseModel):
 
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    status: Literal["answered", "partial", "insufficient_evidence"]
+    status: Literal["answered", "partial", "insufficient_evidence", "needs_context"] = Field(description=(
+        "First needs_context for material missing application facts; otherwise partial/insufficient_evidence "
+        "for missing source support; otherwise answered."
+    ))
     claims: list[Claim]
-    gaps: list[str]
+    gaps: list[str] = Field(description="Nonblank evidence gaps for partial/insufficient_evidence; empty otherwise.")
+    clarifications: list[ClarificationCode] = Field(default_factory=list, max_length=3, description=(
+        "One to three unique codes for needs_context; empty otherwise."
+    ))
     _metrics: dict = PrivateAttr(default_factory=dict)
 
     @property

@@ -2,7 +2,7 @@
 
 Explore AI security risks and implementation controls with answers linked to OWASP source evidence. This local RAG application combines a React chat interface, FastAPI and pgvector retrieval so developers can inspect both a response and its supporting passages.
 
-**Status:** Functional local MVP with an independently reviewed implementation. Private interactive inference is available through an explicit backend opt-in and is disabled by default. Conversational application context and public hosting remain planned.
+**Status:** Phase 6 implementation milestone complete and independently reviewed; AI quality acceptance remains unresolved. The final live assessment stopped at reset output validation after four calls; concrete-test formatting improved, but contextual guidance and valid clarification remain insufficient. Quality gaps are recorded for Phase 7. Private interactive inference requires explicit backend opt-in and is disabled by default. Public hosting remains planned.
 
 ## Application preview
 
@@ -28,11 +28,13 @@ Explore AI security risks and implementation controls with answers linked to OWA
 - Responsive React chat with editable example questions, privacy guidance and clear connection/error states.
 - Structured claims with expandable source citations, original excerpts, editions and PDF pages.
 - Explicit partial-answer and insufficient-evidence responses.
+- Fixed clarification questions for missing application context, distinct from missing source evidence.
+- Bounded recent conversation context in frontend memory, with clear/reload reset and stateless backend requests.
 - Local PDF extraction/chunking, pinned BGE embeddings and PostgreSQL/pgvector retrieval.
 - Stateless FastAPI endpoints with bounded requests and independently checked citation provenance.
 - Controlled private Groq inference: default-off backend opt-in, exact source authorization, 65-second minimum interval and 20 attempts per process/session.
 
-Conversation history exists only in frontend memory. Each question is independent; previous messages provide no backend context.
+Up to two recent successful exchanges supply bounded text context. Long replies and oversized/older messages may be omitted; the UI shows how many prior questions fit. Earlier assistant answers are untrusted context, not source evidence. Clear or reload removes the conversation.
 
 ## Architecture
 
@@ -49,7 +51,7 @@ flowchart LR
     API --> UI
 ```
 
-Question privacy checks run before retrieval. Evidence privacy, independent provenance and request budgets are checked before inference. Ingestion and corpus import are separate local setup steps. [Detailed architecture](docs/SYSTEM_DESIGN.md).
+Question/context privacy checks run before retrieval. Prior user text joins the current retrieval query; assistant text does not. Evidence privacy, independent provenance and request budgets are checked before inference. Ingestion and corpus import are separate local setup steps. [Detailed architecture](docs/SYSTEM_DESIGN.md).
 
 ## Technology stack
 
@@ -62,13 +64,15 @@ Question privacy checks run before retrieval. Evidence privacy, independent prov
 
 ## Verification
 
-Latest verified results: **2026-11-30** (final Phase 5.5 regression verification).
+Recorded verification: **2026-11-30** (automated checks and final live findings are distinct evidence).
 
 | Evidence | Recorded result |
 | --- | --- |
-| Backend suite | 741 passed, no skips; local assets/disposable PostgreSQL enabled, provider responses mocked; `pip check` passed |
-| Frontend checks | 37 tests passed; TypeScript/production build and dependency-tree checks passed |
-| Frozen 40-question retrieval benchmark | Reproduced on memory and PostgreSQL: Hit@5 93.33%, MRR@5 0.6333; provenance integrity 100%; ranked IDs and scores unchanged against each backend’s baseline |
+| Backend suite | 765 passed, no skips; existing local assets/disposable PostgreSQL enabled, provider responses mocked |
+| Frontend checks | 49 tests passed; TypeScript/production build passed, including Phase 6.3 review fixes |
+| Phase 6.3 preflight | All eight prepared inputs passed offline privacy/provenance/provider-budget checks; correction/follow-up/reset context exercised with synthetic replies |
+| Frozen 40-question retrieval benchmark | Phase 5.5 reproduced memory/PostgreSQL: Hit@5 93.33%, MRR@5 0.6333; provenance 100%; original ranks/scores unchanged. Not repeated or altered in Phase 6.3 |
+| Final Phase 6 live assessment | Four calls, three verified replies then reset rejection; S5 not run. Limited test-format improvement, unresolved contextual/clarification quality; 12,296 actual tokens |
 | Manual live smoke tests | Three user-reported successful local tests; not an independent accuracy benchmark |
 
 MRR@5 is below the 0.75 target. Labels omit some equivalent evidence; the benchmark does not measure answer quality or security resistance. See [methodology](backend/evaluation/README.md), [technical results](docs/TECHNICAL_REFERENCE.md#current-limitations-and-historical-evaluation) and [review history](docs/PROGRESS.md).
@@ -152,9 +156,9 @@ Selected source prose is governed by **CC BY-SA 4.0**, separately from the appli
 
 ## Roadmap
 
-**Completed:** Phase 5.5 technical debt fixes and code simplification; all nine findings passed independent review.
+**Completed:** Phase 5.5 technical debt fixes and code simplification; all nine findings passed independent review. Phase 6 implementation milestone: contextual generation contract, fixed-code clarification, bounded ephemeral conversation handling and private rejection diagnostics; independent implementation review approved.
 
-Planned work: conversational application context, broader answer/adversarial evaluation and baseline comparison, then reproducible public deployment after security and source-rights requirements are resolved. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md).
+**Quality acceptance unresolved:** Phase 6 implementation completion does not establish overall advisor-quality acceptance. The final approved assessment closed after reset output failed verification on call four; S5 was not run. No further Phase 6 optimization is planned. Phase 7 must address demonstrated source-coverage, contextual guidance, test-oracle support and valid clarification limitations before broader quality claims, followed by reproducible public deployment after security and source-rights requirements are resolved. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md) and [Phase 6 evaluation record](docs/PHASE_6_EVALUATION_PLAN.md).
 
 ## License and contributions
 

@@ -24,7 +24,7 @@ from app.storage.corpus import import_corpus
 SYNTHETIC_KEY = "synthetic-test-credential"
 MESSAGES = [SystemMessage(content="Synthetic schema test."), HumanMessage(content="Synthetic question.")]
 ANSWER = {"status": "answered", "claims": [
-    {"text": "Validate inputs.", "citations": [{"passage_id": "E1.P1"}]}], "gaps": []}
+    {"text": "Validate inputs.", "citations": [{"passage_id": "E1.P1"}]}], "gaps": [], "clarifications": []}
 
 
 def fixture_snapshot(tmp_path, texts, source_id="owasp-llm-top10"):
@@ -160,7 +160,7 @@ def response_for(data):
         {"passage_id": first["id"]}]}], "gaps": []}
 
 
-def invoke(demo, response_factory=response_for, *, question=QUESTION, authorized=True, transport=True):
+def invoke(demo, response_factory=response_for, *, question=QUESTION, authorized=True, transport=True, history=None):
     store, records, pages, policy = demo
     calls = []
     def handler(request):
@@ -173,7 +173,7 @@ def invoke(demo, response_factory=response_for, *, question=QUESTION, authorized
     result = asyncio.run(rag.answer_question(
         store, question, SETTINGS, records, pages,
         authorized_sources=policy if authorized else frozenset(),
-        mock_transport=httpx.MockTransport(handler) if transport else None))
+        mock_transport=httpx.MockTransport(handler) if transport else None, history=history))
     return result, calls
 
 

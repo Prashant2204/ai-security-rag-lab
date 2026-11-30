@@ -8,7 +8,7 @@ from app.embeddings.assets import EmbeddingError
 from app.embeddings.preflight import load_references as _load_references
 from app.ingestion.models import ChunkSpan, Source
 from . import prompts, provider
-from .provider import GenerationError, GenerationResponse, GroqSettings
+from .provider import CLARIFICATION_QUESTIONS, GenerationError, GenerationResponse, GroqSettings
 
 
 def load_references(sources: list[Source], processed_root: Path) -> tuple[dict, dict]:
@@ -101,24 +101,42 @@ def resolve_citation(passage_id: str, evidence: dict, records: dict) -> dict:
 def verify_response(response: GenerationResponse, evidence: dict, records: dict, pages: dict,
                     settings: GroqSettings) -> dict:
     """Reject invalid structure/citations. No entailment or factual-correctness claim."""
+    from .diagnostics import _observe_answer_failure
+
     validate_evidence(evidence, records, pages)
+    reason = "answer_schema_invalid"
     try:
         response = GenerationResponse.model_validate(response.model_dump(), strict=True)
-        if (any(not gap.strip() for gap in response.gaps)
-                or (response.status == "answered" and (not response.claims or response.gaps))
-                or (response.status == "partial" and (not response.claims or not response.gaps))
-                or (response.status == "insufficient_evidence" and (response.claims or not response.gaps))):
-            raise ValueError()
+        reason = "answer_validation_internal_error"
+        # Same fail-closed rules as before; fixed reasons contain no rejected data.
+        for invalid, failure in (
+            (any(not gap.strip() for gap in response.gaps), "answer_gap_blank"),
+            (len(set(response.clarifications)) != len(response.clarifications), "answer_clarifications_duplicate"),
+            (response.status == "needs_context" and (not response.clarifications or response.gaps), "answer_needs_context_shape"),
+            (response.status != "needs_context" and response.clarifications, "answer_clarifications_unexpected"),
+            (response.status == "answered" and (not response.claims or response.gaps), "answer_answered_shape"),
+            (response.status == "partial" and (not response.claims or not response.gaps), "answer_partial_shape"),
+            (response.status == "insufficient_evidence" and (response.claims or not response.gaps), "answer_insufficient_evidence_shape"),
+        ):
+            if invalid:
+                reason = failure
+                raise ValueError()
         claims = []
         for claim in response.claims:
-            if not claim.text.strip() or not claim.citations:
+            if not claim.text.strip():
+                reason = "answer_claim_blank"
+                raise ValueError()
+            if not claim.citations:
+                reason = "answer_claim_uncited"
                 raise ValueError()
             claims.append({"text": claim.text, "citations": [
                 resolve_citation(c.passage_id, evidence, records) for c in claim.citations]})
         # Output is untrusted too. Reuse privacy/Unicode checks without treating
         # educational attack descriptions in answer text as executable instructions.
         # Check the combined visible claims/excerpts as well as each individual text.
-        visible = []
+        # Only fixed application questions can bypass claim citations. The model
+        # cannot smuggle uncited advice, arbitrary gap text or secrets into them.
+        visible = [CLARIFICATION_QUESTIONS[code] for code in response.clarifications]
         for claim in claims:
             visible.extend([claim["text"], *(c["excerpt"] for c in claim["citations"])])
         if visible:
@@ -133,13 +151,15 @@ def verify_response(response: GenerationResponse, evidence: dict, records: dict,
             raise GenerationError("unsafe_generation_output")
         # Raw gap strings could contain uncited assertions. Publish only application
         # notices; every model-authored answer claim must pass citation checks.
-        notices = {"answered": None,
+        notices = {"answered": None, "needs_context": None,
                    "partial": "Some requested information is not supported by the supplied evidence.",
                    "insufficient_evidence": "The supplied evidence is insufficient to answer this question."}
-        return {"status": response.status, "claims": claims, "notice": notices[response.status]}
+        return {"status": response.status, "claims": claims, "notice": notices[response.status],
+                "clarifications": response.clarifications}
     except GenerationError:
         raise
     except Exception:
+        _observe_answer_failure(reason)
         raise GenerationError("invalid_answer") from None
 
 
@@ -148,6 +168,7 @@ async def answer_question(
     authorized_sources: frozenset[tuple[str, str, str]] = prompts.AUTHORIZED_GROQ_SOURCES,
     mock_transport: httpx.MockTransport | None = None,
     live_session=None,
+    history: list | None = None,
 ) -> dict:
     """Retrieve from the supplied backend, call the gated provider once, verify output.
 
@@ -156,7 +177,8 @@ async def answer_question(
     """
     from .diagnostics import _observe
     try:
-        prepared = prompts.prepare_request(store, question, settings, authorized_sources=authorized_sources)
+        prepared = prompts.prepare_request(store, question, settings, authorized_sources=authorized_sources,
+                                          history=history)
         validate_evidence(prepared["citations"], records, pages)
         _observe("stage", "generation_failed")
         response = await provider.generate_structured(prepared["messages"], settings,

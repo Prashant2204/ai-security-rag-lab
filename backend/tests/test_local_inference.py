@@ -180,7 +180,7 @@ def test_status_and_sanitized_cooldown_contract():
         generation_enabled = True
         def ready(self): pass
         def close(self): pass
-        def answer(self, question):
+        def answer(self, question, history=None):
             raise runtime.ApiError(429, 'generation_rate_limited', retry_after=65)
     with TestClient(create_app(resource_loader=Resources), base_url='http://127.0.0.1:8000',
                     client=('127.0.0.1', 50000)) as client:

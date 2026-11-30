@@ -11,7 +11,11 @@ the repository root. Shell examples use a POSIX shell.
 
 The React UI uses stateless FastAPI questions, pinned local BGE retrieval and
 PostgreSQL/pgvector. Controlled Groq inference requires a separate backend startup
-opt-in and exact source authorization. History is display-only frontend memory.
+opt-in and exact source authorization. Phase 6.3 sends bounded recent text context
+from frontend memory; the backend remains stateless. Fixed clarification codes and
+context/query limits are specified in [the API contract](API.md). Implementation
+has passed review; Phase 6.4 live evaluation stopped at an output-validation failure
+and partial results await review. No overall live-advice improvement is claimed.
 Current HTTP serving and persistence do not depend on rebuilding an in-memory
 index at every question; the separate legacy CLI workflows below still do so.
 `npm run preview` inspects the built frontend locally and inherits the Vite API proxy;
@@ -439,7 +443,13 @@ CLI/environment/HTTP setting, custom marker or enforcement bypass is exposed. Ra
 reasoning, errors, rejected text and arbitrary metadata are not retained or logged.
 A marker may be a defensive quotation; absence, split markers and paraphrases do
 not establish resistance. General `generation.diagnostics.citation_diagnostics()`
-retains only the first allowlisted citation-failure reason in its own context.
+retains the first allowlisted citation-failure reason and first invalid-answer
+verifier reason in its own context. Answer reasons distinguish schema, status,
+clarification, gap and claim failures plus internal validation errors, without raw
+content or indices. Neither diagnostic is returned by the API or logged; existing
+public errors and fail-closed rules remain unchanged. Provider parsing errors use
+their existing separate path. These prospective reasons cannot diagnose the
+historical Phase 6.4 reset rejection retroactively.
 
 `embeddings.preflight.load_references()` is shared by the benchmark and RAG adapter.
 It reloads independently validated filesystem originals, rejects empty/duplicate

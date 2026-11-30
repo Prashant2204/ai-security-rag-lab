@@ -79,9 +79,9 @@ def create_app(*, resource_loader=runtime.load_resources) -> FastAPI:
     @application.post("/api/v1/questions", response_model=QuestionResponse,
                       responses={status: {"model": ErrorResponse} for status in (400, 403, 408, 413, 415, 422, 429, 500, 502, 503, 504)})
     async def questions(payload: QuestionRequest, request: Request):
-        """One bounded question; only the verified RAG result can be released."""
+        """Bounded question/context; only the verified RAG result can be released."""
         state = request.app.state.runtime
-        return await state.run(lambda: state.resources.answer(payload.question),
+        return await state.run(lambda: state.resources.answer(payload.question, payload.history),
                                deadline=runtime.QUESTION_DEADLINE_SECONDS)
 
     return application

@@ -76,12 +76,12 @@ class Resources:
         except Exception:
             raise ApiError(503, "dependencies_unavailable", unavailable=True) from None
 
-    def answer(self, question):
+    def answer(self, question, history=None):
         try:
             result = asyncio.run(rag.answer_question(
                 self.retriever, question, self.settings, self.records, self.pages,
                 authorized_sources=self.authorized_sources, mock_transport=self.mock_transport,
-                live_session=self.live_session))
+                live_session=self.live_session, history=history))
             return QuestionResponse.model_validate(result, strict=True)
         except GenerationError as error:
             mapped = generation_error(error)

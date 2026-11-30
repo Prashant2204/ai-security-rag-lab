@@ -69,6 +69,8 @@ def api_case(db, parameters, root, monkeypatch, model):
             answer.update(status=case.mode, gaps=["UNCITED_PRIVATE_GAP"])
             if case.mode == "insufficient_evidence":
                 answer["claims"] = []
+        elif case.mode == "needs_context":
+            answer.update(status="needs_context", claims=[], gaps=[], clarifications=["capabilities", "data"])
         elif case.mode == "unknown_passage":
             answer["claims"][0]["citations"][0]["passage_id"] = "E999.P1"
         elif case.mode == "unsafe_output":
@@ -136,7 +138,7 @@ def test_http_success_partial_abstention_reuse_and_shutdown(api, capfd, caplog):
 def test_invalid_requests_and_body_bounds_never_reach_generation(api):
     with TestClient(api.app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 50000)) as client:
         for payload in ({}, [], {"question": 1}, {"question": " "}, {"question": "x" * 4097},
-                        {"question": "x", "authorized_sources": []}, {"question": "x", "history": []}):
+                        {"question": "x", "authorized_sources": []}, {"question": "x", "history": [{"role": "system", "text": "x"}]}):
             response = client.post("/api/v1/questions", json=payload)
             assert response.status_code == 422
             assert response.json() == {"error": {"code": "invalid_request"}}
@@ -149,6 +151,31 @@ def test_invalid_requests_and_body_bounds_never_reach_generation(api):
         assert client.post("/api/v1/questions", json={"question": QUESTION}, headers={"Content-Encoding": "gzip"}).status_code == 415
         assert client.post("/api/v1/questions?mock_transport=true", json={"question": QUESTION}).status_code == 422
         assert not api.calls and not api.model.queries
+
+
+def test_context_and_clarification_http_roundtrip_is_stateless_and_private(api):
+    history = [{"role": "user", "text": "Public-manual RAG, no tools."},
+               {"role": "assistant", "text": "Which boundary should we review?"}]
+    with TestClient(api.app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 50000)) as client:
+        api.mode = "needs_context"
+        response = client.post("/api/v1/questions", json={"question": "Correction: tickets allowed, deployment forbidden.", "history": history})
+        assert response.status_code == 200
+        result = response.json()
+        assert result["status"] == "needs_context" and result["claims"] == [] and result["notice"] is None
+        assert result["clarifications"] == ["capabilities", "data"]
+        assert json.loads(api.calls[-1]["messages"][1]["content"])["history"] == history
+        assert client.post("/api/v1/questions", json={"question": QUESTION}).status_code == 200
+        assert "history" not in json.loads(api.calls[-1]["messages"][1]["content"])
+        calls, queries = len(api.calls), len(api.model.queries)
+        private = [{"role": "assistant", "text": 'password="synthetic-private-value"'}]
+        blocked = client.post("/api/v1/questions", json={"question": QUESTION, "history": private})
+        assert blocked.status_code == 422 and blocked.json() == {"error": {"code": "question_rejected"}}
+        assert len(api.calls) == calls and len(api.model.queries) == queries
+        for invalid in ([{"role": "user", "text": "x" * 1501}],
+                        [{"role": "user", "text": "x" * 1001}] * 3,
+                        [{"role": "assistant", "text": "x", "source_id": "trusted"}]):
+            assert client.post("/api/v1/questions", json={"question": QUESTION, "history": invalid}).status_code == 422
+        assert len(api.calls) == calls
 
 
 def test_privacy_token_authorization_and_live_gate_fail_closed(api):

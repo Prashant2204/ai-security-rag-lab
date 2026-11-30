@@ -96,7 +96,12 @@ def test_actual_request_schema_configuration_and_single_call(monkeypatch):
         schema = payload["response_format"]
         assert schema["type"] == "json_schema" and schema["json_schema"]["strict"] is True
         assert schema["json_schema"]["schema"]["additionalProperties"] is False
-        assert set(schema["json_schema"]["schema"]["required"]) == {"status", "claims", "gaps"}
+        assert set(schema["json_schema"]["schema"]["required"]) == {"status", "claims", "gaps", "clarifications"}
+        properties = schema["json_schema"]["schema"]["properties"]
+        assert "First needs_context" in properties["status"]["description"]
+        assert "empty otherwise" in properties["gaps"]["description"]
+        assert "unique codes" in properties["clarifications"]["description"]
+        assert "supported observable outcome" in properties["claims"]["items"]["properties"]["text"]["description"]
         assert get_tracing_context()["enabled"] is False
         assert request.extensions["timeout"] == {"connect": 5.0, "read": 45.0, "write": 45.0, "pool": 45.0}
         return completion()
@@ -108,7 +113,7 @@ def test_actual_request_schema_configuration_and_single_call(monkeypatch):
 
 @pytest.mark.parametrize("status", ["partial", "insufficient_evidence"])
 def test_other_response_shapes(status):
-    answer = {"status": status, "claims": [], "gaps": ["Synthetic missing evidence."]}
+    answer = {"status": status, "claims": [], "gaps": ["Synthetic missing evidence."], "clarifications": []}
     assert run(lambda request: completion(answer)).model_dump() == answer
 
 
@@ -249,7 +254,7 @@ def test_provider_usage_is_numeric_only_and_not_part_of_model_schema(capfd, capl
     assert metrics["provider_ms"] >= 0
     assert metrics["budget"]["reserved_total_tokens"] <= 7548
     assert result.model_dump() == ANSWER
-    assert set(result.model_json_schema()["properties"]) == {"status", "claims", "gaps"}
+    assert set(result.model_json_schema()["properties"]) == {"status", "claims", "gaps", "clarifications"}
     assert SYNTHETIC_KEY not in json.dumps(metrics) + caplog.text
     assert capfd.readouterr() == ("", "")
     metrics["usage"]["prompt_tokens"] = -1

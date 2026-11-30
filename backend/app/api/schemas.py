@@ -4,6 +4,9 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.generation.prompts import ConversationTurn
+from app.generation.provider import ClarificationCode
+
 
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
@@ -20,6 +23,14 @@ class ReadyResponse(StrictModel):
 
 class QuestionRequest(StrictModel):
     question: str = Field(min_length=1, max_length=4096)
+    history: list[ConversationTurn] = Field(default_factory=list, max_length=4)
+
+    @field_validator("history")
+    @classmethod
+    def bounded_history(cls, value):
+        if sum(len(turn.text) for turn in value) > 3000:
+            raise ValueError("invalid_context")
+        return value
 
     @field_validator("question")
     @classmethod
@@ -86,8 +97,9 @@ class GenerationMetrics(StrictModel):
 
 
 class QuestionResponse(StrictModel):
-    status: Literal["answered", "partial", "insufficient_evidence"]
+    status: Literal["answered", "partial", "insufficient_evidence", "needs_context"]
     claims: list[VerifiedClaim]
+    clarifications: list[ClarificationCode] = Field(default_factory=list, max_length=3)
     notice: Literal[
         "Some requested information is not supported by the supplied evidence.",
         "The supplied evidence is insufficient to answer this question.",

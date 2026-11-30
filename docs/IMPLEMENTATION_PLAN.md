@@ -62,16 +62,52 @@ Results and consistent combined backend/frontend metrics are recorded in PROGRES
 Phase 5.5.3 and the complete Phase 5.5 passed final independent review with no
 outstanding findings. Finalization and normal push to main are authorized.
 
-## Phase 6 — Developer security advisor (planned)
+## Phase 6 — Developer security advisor (implementation complete; AI quality acceptance unresolved)
 
 - Add application context and follow-up handling without persistent conversation history.
 - Provide contextual controls, implementation guidance, checklists and suggested tests.
+
+**Implementation milestone complete.** Independent review approved Phase 6.3 and
+its focused fixes, followed by the final generation-contract/diagnostic/security
+review and five-call evaluation readiness with no blocking findings. This approves
+the implementation and evaluation controls, not successful overall AI quality.
+The user approved milestone finalization and normal source commit/push on 2026-11-30.
+
+Phase 6.1 capability analysis and Phase 6.2 four-attempt baseline are complete;
+[the evaluation record](PHASE_6_EVALUATION_PLAN.md) preserves source mappings and results.
+Phase 6.3 implements contextual/test instructions, a fixed-code clarification path
+and bounded ephemeral client context through the existing stateless RAG API. It and
+the focused P2/P3 fixes passed independent review and user acceptance. The user
+approved Phase 6.4's eight-attempt / 54,349-token ceiling and freshly confirmed
+account conditions. Execution stopped after seven attempts: six verified responses,
+then reset rejected with `invalid_answer`; S5 remains held under the agreed stop
+rule. Actual S4 history transport/correction worked, but applicability, clarification
+and test grounding remain mixed. No overall live-quality acceptance or completed
+eight-input result is claimed. The subsequent approved corrective batch aligns the
+existing generation contract and adds private fixed verifier diagnostics. The final
+offline investigation retains top-five retrieval: missing S1/S3 controls rank 24–238,
+and top-ten expansion neither recovers them nor fits provider budgets. Phase 6
+retrieval work is closed; remaining coverage/semantic limitations move to Phase 7.
+The final approved five-input assessment stopped after four calls: S1/S2/S3 verified,
+then reset failed with `answer_needs_context_shape`; S5 was not dispatched. S2 now
+includes concrete tests, but grounding remains mixed; S1/S3 contextual and clarification
+failures persist. Actual usage was 12,296 tokens; no further Phase 6 optimization or
+automatic continuation is planned. Existing conversation evidence is reused. Overall
+quality acceptance remains unresolved. Inference is off; additional implementation,
+live evaluation or public hosting requires separate approval.
 
 ## Phase 7 — Evaluation and security (planned)
 
 - Evaluate semantic support, completeness, false refusals and adversarial behavior against the [acceptance targets](SECURITY_AND_EVALUATION.md#target-acceptance-criteria).
 - Compare RAG with a standard LLM baseline, preserving independent final cases and the existing frozen benchmark.
 - Address the documented wording qualification, extraction/retention limitations and demonstrated weaknesses before making broader claims.
+- Close final Phase 6 quality gaps: relevant-source coverage for S1 within budgets;
+  context-qualified whole-claim/test-oracle support; completion of supported requested
+  tests; material-context clarification selection and valid bounded `needs_context`
+  output. Preserve source/citation/privacy gates and fixed clarification codes.
+- Obtain separately approved fresh compliance-proof and semantic follow-up evidence;
+  S5 was not dispatched in either Phase 6.4 run. Reuse verified conversation transport
+  evidence without treating it as semantic acceptance. No new architecture is assumed.
 
 ## Phase 8 — Public application deployment (planned)
 

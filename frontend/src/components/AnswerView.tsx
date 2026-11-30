@@ -1,13 +1,16 @@
-import { safeSourceUrl } from '../api';
+import { clarificationQuestions, safeSourceUrl } from '../api';
 import type { Answer } from '../api';
 
 export function AnswerView({ answer }: { answer: Answer }) {
   return (
     <div className="answer-content">
       <p className={`answer-label ${answer.status}`}>
-        {answer.status === 'answered' ? 'Evidence-based answer' : answer.status === 'partial' ? 'Partial answer' : 'Insufficient evidence'}
+        {answer.status === 'needs_context' ? 'Application context needed' : answer.status === 'answered' ? 'Evidence-based answer' : answer.status === 'partial' ? 'Partial answer' : 'Insufficient evidence'}
       </p>
       {answer.notice && <p className="notice">{answer.notice}</p>}
+      {answer.clarifications.length > 0 && <ul aria-label="Clarifying questions">
+        {answer.clarifications.map(code => <li key={code}>{clarificationQuestions[code]}</li>)}
+      </ul>}
       {answer.claims.map((claim, index) => (
         <div className="claim" key={index}>
           <p className="prose-text">{claim.text}</p>

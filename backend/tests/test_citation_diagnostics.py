@@ -15,6 +15,80 @@ from support import replace_synthetic_page
 pytestmark = pytest.mark.usefixtures("deny_network")
 
 
+@pytest.mark.parametrize("change,reason", [
+    ({"gaps": [" "]}, "answer_gap_blank"),
+    ({"clarifications": ["data", "data"]}, "answer_clarifications_duplicate"),
+    ({"status": "needs_context", "clarifications": []}, "answer_needs_context_shape"),
+    ({"status": "needs_context", "clarifications": ["reference"], "gaps": ["Missing"]}, "answer_needs_context_shape"),
+    ({"clarifications": ["reference"]}, "answer_clarifications_unexpected"),
+    ({"claims": []}, "answer_answered_shape"),
+    ({"gaps": ["Missing"]}, "answer_answered_shape"),
+    ({"status": "partial"}, "answer_partial_shape"),
+    ({"status": "partial", "claims": [], "gaps": ["Missing"]}, "answer_partial_shape"),
+    ({"status": "insufficient_evidence", "gaps": ["Missing"]}, "answer_insufficient_evidence_shape"),
+    ({"status": "insufficient_evidence", "claims": []}, "answer_insufficient_evidence_shape"),
+    ({"claims": [{"text": " ", "citations": [{"passage_id": "E1.P1"}]}]}, "answer_claim_blank"),
+    ({"claims": [{"text": "UNTRUSTED_PRIVATE_ANSWER", "citations": []}]}, "answer_claim_uncited"),
+])
+def test_answer_rejection_reasons_are_fixed_private_and_fail_closed(demo, change, reason, capsys, caplog):
+    def answer(data):
+        return response_for(data) | change
+    with caplog.at_level(logging.DEBUG), diagnostics.citation_diagnostics() as observation:
+        with pytest.raises(provider.GenerationError, match="^invalid_answer$") as caught:
+            invoke(demo, answer)
+        assert observation == {"citation_failure_reason": None, "answer_failure_reason": reason}
+        diagnostics._observe_answer_failure("answer_claim_uncited")
+        assert observation["answer_failure_reason"] == reason
+        assert vars(caught.value) == {} and caught.value.__cause__ is None
+        assert caught.value.__suppress_context__
+    diagnostics._observe_answer_failure("answer_gap_blank")
+    assert observation["answer_failure_reason"] == reason
+    assert capsys.readouterr() == ("", "")
+    for private in ("UNTRUSTED_PRIVATE_ANSWER", reason, prompts.SYSTEM_PROMPT,
+                    SETTINGS.api_key.get_secret_value(), *[r["text"] for r in demo[1].values()]):
+        assert private not in caplog.text
+    result, _ = invoke(demo)
+    assert "failure_reason" not in json.dumps(result)
+
+
+@pytest.mark.parametrize("failure,reason", [
+    ("schema", "answer_schema_invalid"), ("internal", "answer_validation_internal_error"),
+])
+def test_answer_schema_and_unexpected_failures_have_content_free_diagnostics(demo, monkeypatch, failure, reason):
+    prepared = prompts.prepare_request(demo[0], QUESTION, SETTINGS, authorized_sources=demo[3])
+    response = provider.GenerationResponse.model_validate(response_for(json.loads(prepared["messages"][1].content)))
+    if failure == "schema":
+        response.status = "UNTRUSTED_PRIVATE_STATUS"
+    else:
+        def broken(*args):
+            raise RuntimeError("UNTRUSTED_PRIVATE_EXCEPTION")
+        monkeypatch.setattr(rag, "resolve_citation", broken)
+    with diagnostics.citation_diagnostics() as observation:
+        with pytest.raises(provider.GenerationError, match="^invalid_answer$"):
+            rag.verify_response(response, prepared["citations"], demo[1], demo[2], SETTINGS)
+    assert observation == {"citation_failure_reason": None, "answer_failure_reason": reason}
+
+
+def test_answer_diagnostics_nested_concurrent_allowlisted_and_reset():
+    async def worker(reason):
+        with diagnostics.citation_diagnostics() as observation:
+            await asyncio.sleep(0)
+            diagnostics._observe_answer_failure(reason)
+            await asyncio.sleep(0)
+        return observation
+    async def run():
+        return await asyncio.gather(worker("answer_claim_uncited"), worker("answer_needs_context_shape"))
+    with diagnostics.citation_diagnostics() as outer:
+        with diagnostics.citation_diagnostics() as inner:
+            diagnostics._observe_answer_failure("UNTRUSTED_PRIVATE_REASON")
+        assert inner["answer_failure_reason"] == "answer_validation_internal_error"
+        results = asyncio.run(run())
+        assert outer == {"citation_failure_reason": None, "answer_failure_reason": None}
+    assert [r["answer_failure_reason"] for r in results] == ["answer_claim_uncited", "answer_needs_context_shape"]
+    with diagnostics.citation_diagnostics() as fresh:
+        assert fresh == {"citation_failure_reason": None, "answer_failure_reason": None}
+
+
 @pytest.mark.parametrize("problem,reason", [
     ("reference", "citation_reference_invalid"),
     ("empty", "citation_reference_invalid"),
@@ -35,7 +109,7 @@ def test_remaining_reasons_never_expose_content(demo, problem, reason, capsys, c
     with caplog.at_level(logging.DEBUG), diagnostics.citation_diagnostics() as observation:
         with pytest.raises(provider.GenerationError, match="^invalid_citation$") as caught:
             rag.resolve_citation(passage_id, evidence, records)
-        assert observation == {"citation_failure_reason": reason}
+        assert observation == {"citation_failure_reason": reason, "answer_failure_reason": None}
         assert caught.value.args == ("invalid_citation",) and vars(caught.value) == {}
         assert caught.value.__cause__ is None and caught.value.__suppress_context__
         assert json.dumps({"error": str(caught.value)}) == '{"error": "invalid_citation"}'
@@ -52,13 +126,13 @@ def test_only_exact_current_request_ids_are_accepted(demo, passage_id):
     with diagnostics.citation_diagnostics() as observation:
         with pytest.raises(provider.GenerationError, match="^invalid_citation$"):
             invoke(demo, answer)
-    assert observation == {"citation_failure_reason": "citation_reference_invalid"}
+    assert observation == {"citation_failure_reason": "citation_reference_invalid", "answer_failure_reason": None}
 
 
 def test_normal_generation_and_schema_exclude_model_metadata(demo):
     with diagnostics.citation_diagnostics() as observation:
         result, calls = invoke(demo)
-    assert observation == {"citation_failure_reason": None}
+    assert observation == {"citation_failure_reason": None, "answer_failure_reason": None}
     assert len(calls) == 1 and result["status"] == "answered"
     assert "citation_failure_reason" not in json.dumps(result)
     ordinary, calls = invoke(demo)
@@ -83,14 +157,14 @@ def test_first_failure_is_scoped_without_partial_answer_or_disclosure(demo, caps
     with caplog.at_level(logging.DEBUG), diagnostics.citation_diagnostics() as observation:
         with pytest.raises(provider.GenerationError, match="^invalid_citation$"):
             invoke(demo, answer)
-        assert observation == {"citation_failure_reason": "citation_reference_invalid"}
+        assert observation == {"citation_failure_reason": "citation_reference_invalid", "answer_failure_reason": None}
         assert responses == [1]
         diagnostics._observe_citation_failure("citation_excerpt_empty")
         assert observation["citation_failure_reason"] == "citation_reference_invalid"
     diagnostics._observe_citation_failure("citation_excerpt_empty")
     assert observation["citation_failure_reason"] == "citation_reference_invalid"
     with diagnostics.citation_diagnostics() as fresh:
-        assert fresh == {"citation_failure_reason": None}
+        assert fresh == {"citation_failure_reason": None, "answer_failure_reason": None}
     assert capsys.readouterr() == ("", "")
     for private in ("UNTRUSTED_ANSWER", "UNTRUSTED_ID", prompts.SYSTEM_PROMPT,
                     SETTINGS.api_key.get_secret_value(), *[r["text"] for r in demo[1].values()]):
@@ -109,11 +183,11 @@ def test_nested_and_concurrent_scopes_remain_isolated():
     with diagnostics.citation_diagnostics() as outer:
         with diagnostics.citation_diagnostics() as inner:
             diagnostics._observe_citation_failure("NOT_ALLOWLISTED")
-        assert inner == {"citation_failure_reason": "citation_validation_internal_error"}
+        assert inner == {"citation_failure_reason": "citation_validation_internal_error", "answer_failure_reason": None}
         results = asyncio.run(run())
-        assert outer == {"citation_failure_reason": None}
-    assert results == [{"citation_failure_reason": "citation_excerpt_empty"},
-                       {"citation_failure_reason": "citation_reference_invalid"}]
+        assert outer == {"citation_failure_reason": None, "answer_failure_reason": None}
+    assert results == [{"citation_failure_reason": "citation_excerpt_empty", "answer_failure_reason": None},
+                       {"citation_failure_reason": "citation_reference_invalid", "answer_failure_reason": None}]
 
 
 @pytest.mark.parametrize("mode", ["unauthorized", "no_live", "privacy"])
@@ -127,7 +201,7 @@ def test_observation_cannot_bypass_gates(demo, mode, monkeypatch):
         with pytest.raises(provider.GenerationError, match="^" + codes[mode] + "$"):
             invoke(demo, authorized=mode != "unauthorized", transport=mode != "no_live",
                    question='{"password":"synthetic-private-value"}' if mode == "privacy" else QUESTION)
-    assert observation == {"citation_failure_reason": None}
+    assert observation == {"citation_failure_reason": None, "answer_failure_reason": None}
     assert not prompts.AUTHORIZED_GROQ_SOURCES
 
 

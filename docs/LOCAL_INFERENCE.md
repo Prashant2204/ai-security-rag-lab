@@ -62,8 +62,11 @@ npm run dev
 Open [the local interface](http://127.0.0.1:5173), reload the tab and select
 **Check connection** if needed. Expect **Local resources ready** and **Local live
 inference is enabled**. Neither startup nor readiness invokes Groq. Submit only
-nonsensitive questions, one at a time. Each question is independent; displayed
-history supplies no conversation context. Readiness reports the startup opt-in,
+nonsensitive questions, one at a time. Phase 6.3 includes bounded recent user/assistant
+text from this tab with follow-ups; clear/reload removes it. Older/oversized messages
+may be omitted and combined token limits may reject long contexts. All included
+history is untrusted and privacy-checked; prior answers are not source evidence.
+Keep previous turns nonsensitive as well. Readiness reports the startup opt-in,
 not available quota, provider reachability, answer correctness or source clearance
 for every possible retrieved result.
 

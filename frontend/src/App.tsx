@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ApiError, askQuestion, checkBackend, questionBody } from './api';
-import type { Answer } from './api';
+import { ApiError, askQuestion, checkBackend, conversationHistory, questionBody } from './api';
+import type { Answer, HistoryTurn } from './api';
 import { AnswerView } from './components/AnswerView';
 
 const examples = [
@@ -9,7 +9,7 @@ const examples = [
   'What controls help prevent sensitive information disclosure in LLM applications?',
   'How should I restrict the permissions of an AI agent’s tools?',
 ];
-type Exchange = { id: number; question: string; answer?: Answer; error?: string };
+type Exchange = { id: number; question: string; history: HistoryTurn[]; answer?: Answer; error?: string };
 type Backend = { state: 'checking' | 'ready' | 'unavailable'; message: string; generationEnabled: boolean | null };
 const errorMessage = (error: unknown) => error instanceof ApiError
   ? error.message : 'An unexpected error occurred. Please try again.';
@@ -26,6 +26,7 @@ export default function App() {
   const nextId = useRef(0);
   const composer = useRef<HTMLTextAreaElement>(null);
   const latest = useRef<HTMLDivElement>(null);
+  const context = conversationHistory(exchanges);
 
   async function refreshBackend() {
     probe.current?.abort();
@@ -49,10 +50,11 @@ export default function App() {
     if (!pending && exchanges.length) composer.current?.focus();
   }, [pending, exchanges.length]);
 
-  async function submit(value: string) {
+  async function submit(value: string, retryHistory?: HistoryTurn[]) {
     if (active.current || backend.state !== 'ready') return;
+    const history = retryHistory ?? context.history;
     try {
-      questionBody(value);
+      questionBody(value, history);
     } catch (error) {
       setValidation(errorMessage(error));
       return;
@@ -61,12 +63,12 @@ export default function App() {
     const controller = new AbortController();
     active.current = controller;
     const id = nextId.current++;
-    setExchanges(previous => [...previous, { id, question: value }]);
+    setExchanges(previous => [...previous, { id, question: value, history }]);
     setQuestion('');
     setValidation('');
     setPending(true);
     try {
-      const answer = await askQuestion(value, controller.signal);
+      const answer = await askQuestion(value, controller.signal, history);
       if (!controller.signal.aborted) {
         setExchanges(previous => previous.map(item => item.id === id ? { ...item, answer } : item));
       }
@@ -126,7 +128,7 @@ export default function App() {
         </section>
         <div className={`safety-note${backend.generationEnabled ? ' live' : ''}`}>
           {backend.generationEnabled === true ? (
-            <><strong>Local live inference is enabled.</strong> Questions and selected source excerpts
+            <><strong>Local live inference is enabled.</strong> Questions, recent context and selected source excerpts
               are sent to Groq. At least 65 seconds between attempts; 20 attempts per session.</>
           ) : backend.generationEnabled === false ? (
             <><strong>Live inference is disabled.</strong> Enablement requires the explicit backend startup opt-in.</>
@@ -173,7 +175,7 @@ export default function App() {
                     ) : item.error ? (
                       <div className="error-message" role="alert">
                         <p>{item.error}</p>
-                        <button className="text-button" disabled={pending || backend.state !== 'ready'} onClick={() => void submit(item.question)}>
+                        <button className="text-button" disabled={pending || backend.state !== 'ready'} onClick={() => void submit(item.question, item.history)}>
                           Retry question
                         </button>
                       </div>
@@ -213,8 +215,20 @@ export default function App() {
           </form>
         </section>
         <p id="context-note" className="context-note">
-          Conversation history is displayed in this tab’s memory only and disappears on reload.
-          Each question is sent independently; previous messages do not provide context to the backend yet.
+          Conversation stays in this tab’s memory and disappears on clear or reload. New follow-ups use up
+          to two recent completed exchanges after the last failed request. Limits: 1,500 characters per
+          message and 3,000 context characters total. Older or oversized messages are omitted.
+          Previous answers are untrusted context, not source evidence.
+          {' '}Earlier questions included: {context.history.filter(turn => turn.role === 'user').length};
+          {' '}earlier replies included: {context.history.filter(turn => turn.role === 'assistant').length}.
+          {(context.omittedQuestions > 0 || context.omittedReplies > 0) && <span>
+            {' '}Messages not included — questions: {context.omittedQuestions}; replies: {context.omittedReplies}.
+            {' '}Restate any needed context or name the control you mean if its earlier reply is unavailable.
+          </span>}
+          {context.failureBoundary && <span>
+            {' '}Context starts after the most recent failed request. Its input and all earlier exchanges are excluded from new follow-ups.
+            {' '}Use Retry question explicitly or restate the needed context; failed input is never replayed automatically.
+          </span>}
         </p>
         <footer>Evidence supports your review; it does not guarantee correctness or compliance.</footer>
       </main>

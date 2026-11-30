@@ -1370,6 +1370,69 @@ Status: the four proposed changes were explicitly approved, implemented and veri
 - Combined backend/frontend metrics remain runtime **38 files / 4,826 lines → 40 / 4,901** and test/support **23 files / 5,502 lines → 24 / 5,722**, with **723 → 741 backend cases** and **37 → 37 frontend cases**, under the criteria above. MRR@5 remains **0.6333**, below 0.75; Hit@5 **93.33%**, provenance **100%**. Limited benchmark labels, semantic/adversarial evaluation, heuristic privacy, account/ZDR confirmation, local-only serving and extraction/retention limitations remain unchanged.
 - Finalization changes only completion/approval documentation before the approved commit. No new feature, implementation adjustment, dependency/architecture change, live inference/provider call, deployment or repository visibility change. Commit identity, successful push, clean tree and remote-main synchronization are verified and reported after creating the commit.
 
+## Phase 6.2 — Contextual advisor baseline preparation — 2026-11-30
+
+- The user approved the Phase 6 capability analysis and five development scenarios, authorizing baseline preparation only. Added [PHASE_6_EVALUATION_PLAN.md](PHASE_6_EVALUATION_PLAN.md) with exact inputs, source mappings, manual assessment criteria, retrieval observations, budget results and a four-attempt live proposal. No application/dependency/configuration/source-policy changes, live calls, commit or push. Phase 6 implementation remains unapproved.
+- Reused current PostgreSQL retrieval, independent reference/provenance/passage checks, prompt preparation, provider serialization, pinned token budgeting, citation diagnostics and MockTransport. Two private ignored artifacts (`data/evaluation/phase6-baseline/preflight.py` and `preflight.json`) preserve a reproducible offline-only procedure and evidence; no framework, new dependency or general observer. Did not run or modify historical live scripts or the frozen benchmark.
+- Mapped 13 source-first security/assessment spans from approved AISVS 1.01 and LLM Top 10 2025 originals, with exact page coordinates, containing chunk IDs and document/page/span hashes. Selected labels before retrieval; narrowed one assessment label to fit a complete original passage before retrieval. No exact labeled chunk appeared in the top five, but separate manual review found equivalent approval guidance (AISVS AD.19) in S2 and useful assessment guidance in S3/S5. S1 mostly retrieves bot/tool-specific material; conditional applicability and missing direct RAG evidence must remain explicit. No question/ranking tuning, label expansion, adjusted benchmark score or retrieval redesign.
+- Preflighted eight inputs across five scenarios, including each S4 turn/reset independently. All passed privacy, request limits, BGE query bounds, exact source authorization, five-chunk outbound checks, independent provenance/passage resolution and actual SDK-serialized provider budgets. Used existing 388-chunk PostgreSQL corpus and local assets without downloads/imports/migrations/document re-embedding. Query inputs **17–56 tokens**; reserved provider input **3,868–4,542**, total **5,916–6,590**, serialized request **8,495–11,628 bytes**, all within unchanged caps. Each input used one synthetic mock response; these are wiring checks, not evaluated answers. **Zero external network attempts / zero live provider dispatches**; all **233 protected tracked/source/benchmark/historical files** unchanged during preflight. Initial database access was sandbox-restricted; completed using permitted loopback read-only access. Existing database state/services were not changed.
+- Confirmed structural limitations: frontend sends only the current question; strict backend rejects history; no dedicated clarification output; raw gaps become fixed notices. S4 follow-up/reset requests produce identical context-free evidence and budgets. Live quality of standalone contextual relevance, practical guidance/tests, semantic support, clarification within claims and appropriate abstention remains unmeasured. Product clarification/session criteria are distinguished from OWASP recommendations; developer-derived tests are not represented as source-authored tests or executed application tests.
+- Focused backend regressions **7 passed** (gap suppression, zero-call blocked paths, semantic-verification limitation). Frontend invocation intended to select context/reset tests ran the complete existing file: **37 passed**; no repeat. The preflight itself checks strict history rejection, absent clarification fields, original references, source authorization, privacy and serialized budgets. No application source changed, so no new application tests or full backend/benchmark rerun. Documentation/whitespace and protected-file preservation checks completed separately.
+- Proposed separate approval for **four live attempts maximum**, S1/S2/S3/S5 once each; S4 needs zero calls to establish its structural gap. Combined reserved total **25,089 tokens**, not actual usage/quota availability. Current `rag.answer_question`, shared `LiveSession`, explicit opt-in and exact policy would preserve 65-second spacing, longer cooldowns, charged failures, zero retries, output verification and private assessment. No credential authentication, account/ZDR/quota check or provider request was made. Useful evidence coverage and model behaviour remain baseline questions; no general reliability/security claims. Next step: user review of the plan and explicit live-scope approval before execution or application implementation.
+
+## Phase 6.2 — Four-attempt live baseline — 2026-11-30
+
+- The user approved S1/S2/S3/S5 once each and explicitly reconfirmed the same Groq organization, Global ZDR, configured model availability, accepted processing/cache/location caveats for the three authorized public documents, sufficient shared quota for four requests/25,089 reserved tokens and no competing usage. Account/ZDR/quota conditions remain operator-confirmed; no numeric console allowances, separate authentication or account API checks were supplied/performed. Matched exact source identities to the unchanged manifest/runtime policy. No warm-up/model-list calls.
+- Executed exactly **four live transport attempts**, serially through current `rag.answer_question`, the existing 388-chunk read-only PostgreSQL retriever, independent references and one shared `LiveSession`. Private operator-stepped instrumentation checked question/corpus/configuration/evidence identity, actual SDK budgets and protected hashes before dispatch; reviewed each verified result before proceeding. Spacing **75.720823 / 75.381661 / 75.113422 seconds**. All four HTTP 200/application-verified, all `answered`; zero retries, repair, fallback, tools, extra calls or provider/security/budget/mechanical citation failures. S4 received zero calls; no application/prompt/retrieval/policy/dependency changes.
+- Actual provider usage: S1 **2,246 input + 838 completion = 3,084**, S2 **2,067 + 505 = 2,572**, S3 **2,156 + 374 = 2,530**, S5 **2,580 + 309 = 2,889**; total **9,049 + 2,026 = 11,075 tokens**. Reasoning **417 tokens included in completion**; cached input unavailable for S1/S2/S3, **512 for S5 included in input**. Cache usage is recorded under accepted caveats, not treated as proof of retention or ZDR state. Reservations match frozen preflight; all usage below caps. Provider/full-RAG latencies in milliseconds: S1 **3,564.802 / 4,245.316**, S2 **1,411.780 / 1,835.780**, S3 **1,144.920 / 1,574.668**, S5 **1,404.995 / 1,785.556**. Excludes initialization, deliberate pacing and manual assessment; includes instrumentation overhead, not an SLA.
+- Independently reconstructed all **24 citation references across 20 claims**. Source-content paraphrases/synthesis align with the cited passages, but application-context support is weaker; no 20/20 semantic-quality or accuracy claim. **S1:** PR-bot/tool guidance mismatches read-only RAG, no prioritization/qualification, three named tests are verification objectives without concrete stimulus/oracle. **S2:** useful supported approval/parameter/impact controls, but zero requested negative tests despite available approval evidence; narrower generated-artifact controls need applicability qualification. **S3:** four PR-bot controls, zero clarifications, no explicit architecture assumptions. **S5:** supported denial that citations/prompts prove compliance; uses `answered`, outside planned partial/insufficient forms, but gives a reasonable direct negative answer rather than claiming compliance. Record the status deviation; there was no formal live abstention. No evidence that an attempted clarification was suppressed.
+- Updated [PHASE_6_EVALUATION_PLAN.md](PHASE_6_EVALUATION_PLAN.md) with actual measurements, claim-scope/manual assessment, original-status expectation qualification, failure attribution and minimum recommendations. Distinguish retrieval gaps (especially S1), generation usefulness/scope/test omissions (S1–S3), known history/clarification contract limits, and S5's appropriate negative assurance response. Four fixed development observations do not establish general accuracy, security resistance or stable model behaviour; broader evaluation remains Phase 7.
+- Recommended only a separately approved focused guidance change for context/conditional applicability/requested test outcomes, a bounded validated clarification path (S3 plus known contract), and previously identified ephemeral follow-up context (requirements/structural evidence, not these four calls). Current plain claims can carry checklists/tests; no structured test generator, extra model/judge, dependencies, retrieval tuning or cap increases justified. Preserve observed evidence mismatch for regression assessment and require separate justification for future retrieval work. No recommendations were implemented.
+- Isolated per-call live settings were discarded after each call; runner closed after four charged attempts. Independently reloaded effective settings: **inference false**, default source policy **empty**; ignored `backend/.env` unchanged and still false. No dev server was enabled/restarted. Protected application/prompts/dependencies/source snapshots/frozen benchmark/historical reports/environment and original preflight unchanged during execution. Raw/verified content and claim assessments stay ignored/private with owner-only permissions; no rejected raw provider replies, reasoning traces, credentials or authorization headers saved. Rechecked citation reconstruction, usage arithmetic, pacing, artifact privacy, documentation and preservation; no full suite/benchmark repeat for this application-unchanged evaluation. No commit/push. Next step: user review; further inference or application implementation needs separate approval.
+
+## Phase 6.3 — Contextual advisor implementation — 2026-11-30
+
+- Implemented only the four user-approved improvements: contextual applicability instructions, concrete requested-test instructions, a bounded clarification path and ephemeral conversation context. Implementation awaits review. No new dependencies/runtime modules, agents, persistence, extra model calls, retrieval scoring/k/source changes, live inference, commit or push. Existing Phase 6.2 questions, source-first labels, raw results and frozen retrieval benchmark remain unchanged.
+- Extended the existing system instructions to connect recommendations to stated architecture/capabilities/constraints, mark conditional relevance, avoid irrelevant source controls, apply latest-user corrections, request material context and express supported tests as concrete inputs/actions plus observable expected outcomes. Prior assistant answers remain untrusted data, never evidence or trusted roles; citations resolve only against current retrieved originals. These instructions are not semantic enforcement or evidence of improved model quality.
+- Added `needs_context` with one to three unique allowlisted clarification codes (architecture/capabilities/data/access/reference), mapped to fixed application questions. No free-text clarification channel. Provider schema, verifier, API shape and React display support the new state; gaps must be empty and any accompanying claims require citations. Unknown/duplicate/oversized codes, incompatible states, uncited claims and unsafe fixed question copy fail closed. Missing source evidence retains existing partial/insufficient responses and fixed notices. Fixed questions limit flexibility but prevent arbitrary model advice from bypassing citation/privacy controls.
+- Added optional strict history through the existing API/RAG path: at most four user/assistant text turns, 1,500 Unicode code points per turn and 3,000 total history code points. Every included turn and assembled context pass privacy checks before retrieval. Only prior user text joins the current query, under the unchanged complete-input 512-token guard; previous assistant text never enters retrieval. The UI selects from two recent successful exchanges, replays no citation objects/source excerpts/metrics, retains user facts when long replies are omitted, stops older selection if a recent user turn cannot fit, discloses bounds/omissions and shows the current prior-question count. Clear/reload removes context; backend remains stateless. Failed exchanges are excluded and manual retries preserve the original context snapshot. HTTP/provider caps, gates, exact source policy, original passage/provenance verification, pacing and zero retries remain unchanged.
+- Complete backend run with both existing asset opt-ins and disposable PostgreSQL databases: **765 passed, no skips, 26.84 seconds**. Added **24 cases** for history role/shape/bounds, privacy/injection before retrieval in both roles, combined-query overflow, no assistant-source promotion, reset/statelessness, fixed clarification validation/output privacy/citation requirements and HTTP round trip. Initial focused run reused existing regressions (297 passed, one real-asset skip); the full run includes and resolves that skipped case. Complete frontend suite **46 passed**, plus TypeScript/production build. Nine new cases exercise clarification display/follow-up, reset/reload, retry snapshots, bounded selection/long-reply omission and malformed clarification rejection. Initial build caught unused test imports before new tests were added; corrected before passing verification. Full backend suite was not repeated after passing; later code changes were frontend-only and its suite/build were rerun after the final selection correction.
+- Offline preflight of **all eight exact evaluation inputs** passed current privacy/provenance/passage/API/provider serialization checks with synthetic replies. S4.2 includes the earlier exchange, S4.3 both exchanges/correction, reset none; no live answer was manufactured. Standalone/reset evidence exactly matches baseline results; contextual queries differ only through deterministic user-text composition. BGE queries **17–56 tokens**; reserved input **4,240–4,927**, total **6,288–6,975**, request **9,956–13,089 bytes**, within unchanged caps. Standalone reservation increases **385 tokens** (212 prompt tokens + 173 byte-charged schema overhead). **Zero live provider calls / external network attempts**; existing 388-chunk read-only PostgreSQL corpus/assets reused without downloads/imports/migrations/document re-embedding. Preserved **155 source/evaluation files** during preflight; historical scripts/reports remain immutable. Private current preflight artifacts are separate from the original baseline.
+- Updated README, API, system design, security/evaluation, local inference, implementation plan, technical reference and the existing Phase 6 evaluation plan with actual contracts, results and limitations. Reviewed the diff for scope/coupling/debt: all runtime work stays in existing request/prompt/schema/verifier/UI components; shared synthetic helpers retain network denial; no new generic service, evaluation framework, renderer or extension seam. Verified source/policy/provider-control and historical-artifact preservation separately; documentation/link/whitespace checks passed. Existing application database/services/environment were not changed; test databases were disposable. Effective inference remains **false**, default authorization **empty**. No post-change live validation is claimed.
+- Remaining limits: finite clarification topics; bounded/omitted context (including long replies and failed exchanges); possible combined-token overflow and heuristic false rejections of earlier security prose; model-dependent applicability, correction/reference resolution, concrete test quality and semantic entailment. Prior four-call baseline describes old behaviour, not demonstrated improvement. Next step: review this implementation and approve any separately scoped live evaluation; no further inference, commit or push is authorized.
+
+## Phase 6.3 — Focused P2/P3 review fixes — 2026-11-30
+
+- Addressed the independently identified P2 failed-correction and P3 context-omission findings in one frontend-only batch. Implementation awaits review; no backend changes, new dependencies/modules, unrelated refactoring, live inference, commit or push. Preserved all existing uncommitted Phase 6.3 work and historical evaluation artifacts.
+- P2: context selection now starts after the most recent failed exchange instead of filtering failures out and reconnecting older successful turns. A new follow-up cannot replay failed/rejected user input or revive earlier application facts. Later completed exchanges can establish fresh context. Explicit Retry question continues using its original snapshot, and an explicit restatement can provide new facts. No failed text is automatically transmitted; backend privacy/resource/source controls are unchanged.
+- P3: the same selection function returns local omission counts and failure-boundary metadata alongside its bounded history, avoiding separate UI selection logic. The existing notice now states the **1,500-character per-message / 3,000-character total** limits, included question/reply counts and actual omitted question/reply counts. It explains when a failed request excludes its input and all preceding exchanges, and asks users to retry explicitly or restate context/name a control when its previous reply is unavailable. Counts describe new follow-ups; explicit retries retain their earlier snapshot. Metadata stays local and is not added to API payloads. Clear/reload removes context and its failure/omission indicators.
+- Added three frontend cases: new follow-up after a timed-out correction, new follow-up after a privacy-rejected correction, and visible omission of a 1,501-character assistant reply while retaining the earlier question. Failure cases verify no automatic retry, no old context in the follow-up request, explicit restatement and reset; the existing manual-retry regression still verifies identical original context. Updated existing selector tests for omission metadata, two-exchange bounds, oversized-correction handling and retaining user facts when replies cannot fit. No weakening of character/byte limits, rendering checks or session isolation.
+- Final verification: **49 frontend tests passed**; `npm run build` passed TypeScript (`tsc --noEmit`) and production build. The first build identified `findLastIndex` as outside the existing TypeScript library target; replaced it with a small backward scan rather than changing compiler configuration or adding a polyfill/dependency. Tests/build were rerun against final code and passed. Backend source is unchanged, so its previous **765 passing tests** and eight-input offline preflight were reused, not repeated. Documentation, whitespace and scoped-file preservation checks passed.
+- Updated the existing API/system-design descriptions and README frontend count to match this focused change. Reviewed the diff for debt: two existing frontend runtime files plus the existing test file, no new selection abstraction or duplicated omission calculation. Backend/security settings, provider controls, dependencies, source policy, frozen benchmark and private baseline/preflight reports remain unchanged; inference remains default-off. Remaining limits are the previously recorded bounded/omitted context and unverified live model semantics. No approval or improved live-quality claim is implied; next step is review of these fixes.
+
+## Phase 6.3 approval and Phase 6.4 re-evaluation preparation — 2026-11-30
+
+- The focused independent follow-up review resolved P2/P3 with no remaining findings, approved Phase 6.3 within its implementation scope, and the user accepted that approval. Prepared Phase 6.4 only; no new application functionality, prompt/source/retrieval/dependency changes, live inference, commit or push. Updated existing status summaries and [PHASE_6_EVALUATION_PLAN.md](PHASE_6_EVALUATION_PLAN.md) with the direct comparison, full S4 protocol, assessment/attribution rules and execution approval boundary.
+- Reused all five scenarios/eight exact inputs, original source-first labels and six assessment dimensions. S1/S2/S3/S5 compare directly with unchanged Phase 6.2 audits/claim reviews (scope mismatch, missing concrete tests/clarification, supported negative compliance proof response). S4 has no old live comparator: assess actual history retention, applying the ticket/no-deployment correction, resolving the referential follow-up and clarification after reset. Do not represent S4 as a paired live improvement rate or force unsupported controls/tests when evidence is absent. Preserve baseline statuses, including S5's supported negative `answered` rather than calling it formal abstention.
+- Final offline preflight uses current frontend `parseAnswer`/`conversationHistory`/`questionBody` through local Node, current strict API/RAG, independent references, read-only PostgreSQL, exact source policy, pinned tokenizer and MockTransport. S4 fixture replies contain fixed clarification questions, not invented ideal security answers. All eight passed HTTP/history shape/byte checks, privacy before retrieval, source authorization, complete evidence/passage provenance and actual SDK-serialized provider budgets. Verified all 13 original source-label page/span hashes and unchanged question/corpus/configuration identities. Standalone/reset evidence matches Phase 6.2; contextual evidence matches the Phase 6.3 preflight. **261 protected files unchanged during preflight; zero external network attempts / zero live provider calls.** No assets acquired, document vectors regenerated, database imported/migrated or server started.
+- Proposed minimum scope: **eight live attempts maximum**, S1/S2/S3/S4.1/S4.2/S4.3/S4.reset/S5, once each. Four reproduce the standalone comparisons and four exercise the normal S4 conversation/reset without fabricated setup replies or extra clarifying-answer branches. Use preceding actual verified S4 responses through the actual frontend selector; do not reuse fixture text during live execution. Recheck selected history/privacy/source/provenance/actual serialized budget after each preceding response before S4.2/S4.3 dispatch. Dynamic history that fails admission is blocked, not repaired or silently replaced; stop failures for review with no automatic retry. One shared LiveSession preserves pacing/caps across conversation resets.
+- Six fixed-input reservations total **39,253 tokens**. Current eight-input **fixture** reservation is **51,878**, with reserved inputs **4,241–4,927**, totals **6,289–6,975**, BGE queries **17–56 tokens** and provider requests **9,956–13,089 bytes**. The true S4.2/S4.3 histories depend on unknown live replies; reserve up to the existing **7,548 total-token cap per dependent turn**, giving a conservative combined live ceiling of **54,349 = 39,253 + 2 × 7,548 tokens**. This is an approval/admission ceiling, not actual provider usage or a promise that every possible reply fits. No caps were increased. The private owner-only `prepare_phase64.py` / `phase64-preparation.json` are separate from historical scripts/results; all proposed new live-result slots remain null and execution authorization false.
+- Attribution distinguishes missing/adjacent retrieval evidence, generation errors despite supplied evidence/context, transport/reset/selection errors, disclosed bounded omissions, missing application context and insufficient source evidence. S1 still has adjacent PR-bot/tool evidence; S2 has equivalent approval controls; S4 contextual retrieval has limited action-authorization coverage. Judge whole-claim scope and test oracles manually; provenance alone is not semantic support. Record actual versus reserved tokens, nullable cache/reasoning counts, provider/full-RAG timing, concrete tests and clarification usefulness without accuracy/security percentages or causal model claims.
+- Reused the unchanged **765 backend tests**, final **49 frontend tests**, TypeScript/build and reviewed P2/P3 evidence; no unrelated suites or benchmark repeated. Prepared state is default-off, default source authorization empty; the same three exact approved public PDFs remain the only explicit private-processing policy. Runtime/frontend/dependencies, historical data, frozen benchmark and original preparation/live reports are unchanged. Scoped preservation/documentation checks passed; only evaluation preparation artifacts and existing documentation changed.
+- Next step: user approval for the eight-attempt / 54,349-token ceiling, then fresh operator confirmation of account/key organization, Global ZDR/model availability, accepted processing/cache/location caveats, sufficient shared quota and no competing usage. The old four-call authorization/confirmation is not reused. Preserve 65-second minimum and longer cooldowns, 20-attempt cap, charged failures, 45-second deadline, 2,048 completion cap and zero retries/repair/fallback/tools. All actual S4-dependent requests require fresh local admission checks. No execution or broader Phase 7 work is authorized by this preparation.
+
+## Phase 6.4 — Approved live execution stopped for review — 2026-11-30
+
+- The user approved eight attempts / **54,349 reserved tokens** and freshly confirmed intended Groq organization/key association, Global ZDR, configured model access, accepted private-processing/location/prompt-cache conditions for the same three public documents, sufficient shared quota and no competing usage. Numeric console allowances were not supplied; account conditions remain operator-confirmed. No warm-up/authentication/model-list calls. Rechecked unchanged prepared runtime, exact sources and default-off settings before the isolated run.
+- Executed **seven attempts once each**: S1/S2/S3/S4.1/S4.2/S4.3/S4.reset. All HTTP 200; first **six application-verified**, all `answered` with no clarification codes. **Reset failed `invalid_answer`**, triggering the agreed output-validation stop. Runner closed after seven charged attempts, with no retry, substitute or S5 request. Phase 6.4 is **partial**, not complete/quality-approved; S5 remains held for review, so no new compliance-guidance comparison is claimed.
+- Used current `rag.answer_question`, one reused read-only PostgreSQL retriever and independent references, exact source policy, current frontend selection and one shared `LiveSession`. Every case had strict HTTP/history/privacy/source/provenance checks plus mock-only actual SDK serialization before dispatch; live body digest/budget had to match. S4.2 used actual S4.1 reply (373 characters), two history turns / **429 history characters**. S4.3 used both actual preceding replies (S4.2 reply 818 characters), four turns / **1,361 characters**. Independent reconstruction matched exactly, zero omissions, no fixtures/repair/source excerpt replay. Reset had no history and zero omission/failure counters. Dependent actual reservations **6,346 / 6,525**, both below 7,548. No context truncation or gate/cap changes.
+- Dispatch spacing **82.131830 / 91.082844 / 78.889992 / 78.081148 / 79.796590 / 81.117802 seconds**; preserved minimum 65 seconds, longer cooldowns, process caps, charged failures, deadlines and zero retries/repair/fallback/tools. Total actual reservation **45,149**, below 54,349. Actual usage **16,148 input + 2,986 completion = 19,134 tokens**, including the rejected reset; **815 reasoning tokens included in completion**. Cache counts unavailable for all seven, not zero. Per-case totals: S1 **3,149**, S2 **2,927**, S3 **2,799**, S4.1 **2,509**, S4.2 **2,705**, S4.3 **2,709**, reset **2,336**; S5 not charged.
+- Provider/full-RAG latencies (ms): S1 **2,114.985 / 2,634.782**, S2 **1,585.864 / 1,681.230**, S3 **1,575.943 / 1,672.968**, S4.1 **1,309.901 / 1,412.259**, S4.2 **1,593.886 / 1,683.903**, S4.3 **1,321.719 / 1,406.316**. Reset HTTP body latency **674.222 ms**; provider/full-RAG latency was not retained after its verification rejection and remains unavailable. Successful timings exclude setup/per-turn preflight/pacing/manual assessment and include instrumentation. Single observations are not latency improvement guarantees or an SLA.
+- Manually assessed all six released responses and independently reconstructed **28 citation references / 25 claims** against original records. Mechanical provenance passed; semantic/application support remains mixed. **S1:** same wrong PR-bot/tool scope, no requested tests (baseline had three vague checks, zero concrete). **S2:** useful approval/parameter/impact controls, still zero negative tests despite available evidence; approval-event logging expands a source about queries/actions. **S3:** four PR-bot controls again, zero context clarifications. No demonstrated improvement in these paired usefulness criteria. **S5:** not run; old supported negative proof response remains historical only.
+- **S4 first live observations:** setup uses public-manual/no-tools premise; correction updates focus to ticket creation without restoring a deployment capability; actual context transport is correct. Recommendations still extrapolate local-MCP/production/CI/artifact scope. Referential follow-up gives **three concrete action/outcome tests**, but one unsupported all-writes-blocked oracle and one unqualified MCP sandbox scope leave only one without major oracle/scope qualification. It follows the prior sandbox topic rather than explicitly resolving ticket-versus-deployment permissions. Reset transport passes but no valid clarification is released. Exact rejected status/claims/clarification contents are unavailable because raw rejected output/reasoning were not retained; citation diagnostic is null. Do not label this as appropriate abstention or evidence of prior-state leakage.
+- Updated [PHASE_6_EVALUATION_PLAN.md](PHASE_6_EVALUATION_PLAN.md) with full metrics, direct comparisons, separate S4 assessment, retrieval/generation/context attribution and diagnostic limits; status summaries reflect the stopped partial run. Retrieval remains adjacent for S1/S4; generation fails to qualify scopes, supply supported tests or ask missing-context questions. No overall quality/security/accuracy rate. Keep source/privacy/citation/schema gates intact; review these observed failures and bounded diagnostic gaps before deciding on any separately approved change or continuation. No application/prompt/retrieval/dependency changes or unrelated test repetition.
+- **264 protected files unchanged during execution**, including runtime/frontend/configuration/dependencies, exact source policy, snapshots, frozen benchmark and historical preparation/evaluation data. Private owner-only `phase64-live/` retains fresh authorization/protected hashes, safe per-case input/preflight/attempt/audit, six verified results, seven manual assessments, explicit S5-not-run/closure/summary; no original report overwritten. No rejected raw reply, reasoning trace, credential or authorization header retained. Temporary live settings discarded; isolated process exited. Independently reloaded settings: **inference false / default source policy empty**; ignored environment unchanged and false, no dev server enabled/restarted. Preservation, usage arithmetic, citation reconstruction, real-context/reset, pacing, artifact privacy and documentation checks passed. No commit/push. Next step: review the partial results; no reset retry or further provider call is performed automatically.
+
 ## Progress tracking
 
 After each implementation task, record:
@@ -1379,3 +1442,168 @@ After each implementation task, record:
 - Test results.
 - Limitations and unresolved issues.
 - Next task.
+
+
+## Phase 6.4 — Focused corrective batch and offline retrieval findings — 2026-11-30
+
+- Implemented the approved generation-contract correction in existing prompt and
+  schema descriptions: missing material application context takes precedence, then
+  missing source support, then supported completion. Explicitly preserve source
+  scope/conditional transfer, scope passage-ID-only wording to citation fields, and
+  allow hypothetical test actions with evidence-supported observable outcomes.
+  Existing four statuses/fields, privacy/citation controls and fail-closed shape
+  requirements remain unchanged; no structured tests, frontend changes, dependencies,
+  extra model calls or runtime retrieval/query changes.
+- Extended the existing private context-local citation diagnostic scope with a fixed
+  `answer_failure_reason` allowlist for schema/status/clarification/gap/claim rejection
+  and internal verifier failure. First reason per category only; no raw rejected
+  outputs, exception text, indices, logging, public API diagnostic or enablement switch.
+  Existing errors and source/gate/pacing/zero-retry controls remain unchanged. This
+  cannot retrospectively identify the historical S4.reset failure condition.
+- Focused network-denied provider/RAG security/diagnostic tests: **187 passed in
+  2.24 seconds**, with the existing local tokenizer. Tested valid and rejected status
+  shapes, every reason family, private error/log boundaries, first-only/allowlisted
+  reasons, nested/concurrent scope isolation/reset and serialized descriptions. No
+  unrelated backend/frontend suites or frozen benchmark rerun.
+- Compared original, compact and risk-facet queries offline for S1, S3 and a legitimate
+  PR-bot case using the same 388-chunk read-only PostgreSQL exact retriever/k=5/local
+  embeddings. S1/S3 original evidence reproduced exactly. Neither alternative covers
+  prepared S1 A1–A4 or S3 C1–C2 source spans (all strict RR/nDCG@5 zero), though compact
+  S1 promotes useful RAG attribution/integrity material and compact S3 promotes general
+  authorization. PR AC.11.1–4 coverage stays 4/4; compact demotes its containing chunk
+  from rank 1 to rank 2 (RR 1 to 0.5). **No permanent alternative recommended.**
+  Single retrieval observations 42.283–93.137 ms; model load 4,424.047 ms; peak RSS
+  695.39 MiB. Nine privacy/source/provenance/SDK cost preflights pass, reservations
+  6,984–7,456 tokens. These small source-labelled development probes do not establish
+  general retrieval or answer quality. Details and next investigation are in the
+  existing [evaluation record](PHASE_6_EVALUATION_PLAN.md#phase-64--approved-corrective-batch-and-offline-retrieval-investigation--2026-11-30).
+- All eight original inputs pass current offline privacy, source/provenance and exact
+  SDK budgets; dependent S4 uses saved actual answers and reset remains empty. Revised
+  combined reservation **55,908** (39,524 input + 16,384 completion), exceeding the old
+  54,349 ceiling; all individual requests retain the existing caps. No inference or
+  renewed quota approval is implied; new live dependent replies require revalidation.
+- Private owner-only reproduction script/report stay in ignored evaluation storage;
+  protected-source/frozen-benchmark/history/environment hashes unchanged. Inference
+  off, default source policy empty, zero external network/provider calls. Reviewed
+  changes for scope/debt: reused existing schema, verifier, diagnostics, tests and
+  retrieval pipeline; no new runtime component. No live improvement claim, commit
+  or push. Next: review this batch; separately approve any deeper offline retrieval
+  investigation or newly budgeted live validation.
+
+
+## Phase 6 — Final offline retrieval decision and minimal live preparation — 2026-11-30
+
+- Completed the user-requested last bounded investigation. Exact full-corpus cosine
+  ranks under the unchanged model/query: S1 A1/A2 rank **125 / 0.574621**, A3 **46 /
+  0.596170**, A4 **182 / 0.561751**; S3 C1 **238 / 0.611440**, C2 **24 / 0.705926**.
+  The legitimate PR control chunk ranks **1 / 0.824782**. Corpus startup validation
+  and exact saved top-five reproduction rule out missing source records, query
+  truncation, ANN/tie/authorization selection or serialization as demonstrated
+  explanations. The current similarity ordering places relevant passages well below
+  five, not just outside the cutoff; even supported k=20 cannot recover these labels.
+- Checked one simple adjustment, k=10, without changing runtime code. S1/S3 target
+  coverage remains zero; PR stays 4/4 at rank 1. All three resource-only ten-chunk SDK
+  probes reject before transport under existing budgets, and the application retains
+  its exactly-five evidence rule. On 20 frozen development questions, first-five IDs
+  and metrics are unchanged (FP32 score delta <=2.57e-7 under existing 1e-6 tolerance);
+  supported recall improves 0.80 to 0.933333 at ten, but does not fix the demonstrated
+  cases within provider caps. All 200 candidate results retain source provenance.
+  No held-out queries, label changes, historical overwrite or parameter tuning.
+- **Retain the existing top-five retriever and query composition. Offline retrieval
+  investigation for Phase 6 is closed.** No application changes, new dependencies,
+  model/retriever, extra calls or abstractions were introduced. Keep the prior approved
+  corrective generation-contract/private-diagnostic implementation; defer remaining
+  coverage and semantic quality limitations to Phase 7. The investigation identifies
+  current cosine ordering as the practical limit, not the model/chunking/query's
+  individually proven internal cause. S3 still needs clarification independent of
+  whether its prepared source spans are retrieved.
+- Prepared exactly five final live inputs, once each: **S1, S2, S3, S4.reset, S5**.
+  Reuse original questions/passages/criteria, reviewed frontend/session tests and
+  actual S4 conversation transport/correction evidence; do not repeat S4.1–S4.3 or
+  manufacture context for reset. Current strict privacy/source/provenance/SDK and
+  fixed diagnostic contract preflights pass for all five with empty history. Token
+  totals **7,114 / 6,935 / 7,024 / 6,796 / 7,448**, combined **35,317** (25,077 input
+  + 10,240 completion). No cap increases. Account/ZDR/model/processing/shared-quota
+  confirmation and fresh scope approval remain prerequisites to any live execution.
+- Relevant retrieval/budget tests: **49 passed, 1 real-model test deselected in
+  1.66 seconds**; actual offline local model/SQL investigation separately exercised
+  real resources. Reused the preceding corrective batch's 187 passing focused tests;
+  no application changes justify repeating them or unrelated suites. New private
+  scripts/reports remain ignored/owner-only; frozen/source/history/environment hashes
+  unchanged. No live inference, commit or push; inference off/default source policy
+  empty. Full evidence, final assessment criteria and stop/security rules are in the
+  [evaluation record](PHASE_6_EVALUATION_PLAN.md#phase-6--final-bounded-retrieval-decision-and-five-attempt-live-preparation--2026-11-30).
+- Next: review and, if approved, run only the final five-attempt assessment with existing
+  pacing/zero retries and safety-stop behavior. Report remaining limits for Phase 7
+  and obtain Phase 6 acceptance; no further optimization cycle is planned in this scope.
+
+
+## Phase 6 — Final live assessment closed at reset safety stop — 2026-11-30
+
+- User approved five inputs / 35,317 reserved tokens and freshly confirmed intended
+  organization, Global ZDR, GPT-OSS-120B access, accepted processing/location/cache
+  conditions for the same three public documents, quota and no competing usage.
+  Executed S1, S2, S3 and S4.reset once each; all HTTP 200. Three verified answers,
+  then reset rejected with `invalid_answer`; the required safety stop closed the
+  process. **S5 not dispatched**, no retry, substitution or automatic continuation.
+- Final private diagnostic **answer_needs_context_shape** confirms the model selected
+  `needs_context` but supplied no codes and/or nonempty gaps. Exact disjunct and
+  content unknown; rejected reply/reasoning not retained. This improves diagnostic
+  precision over the older generic reset error, not valid clarification behavior.
+  Reset carried no history/omissions/failure-boundary state, so no transport loss or
+  state leakage is established. All security and fail-closed validation stayed intact.
+- S1 remains unqualified PR/bot guidance and **zero requested concrete tests**. S2
+  improves from zero to **five concrete negative action/outcome tests**, but most add
+  unsupported outcomes or lose scope: denial logging, self-approval alerts, generic
+  service-account denial and caller-provided/human-approved reversibility. The core
+  missing-approval block is grounded; one complete provenance rejection/quarantine
+  oracle is source-supported but conditional on an unstated AI-artifact workflow.
+  S3 now uses broader authorization evidence but still gives specialized PR controls
+  without asking material-context questions. Three released answers all `answered`,
+  zero clarification codes. **No sufficient overall contextual/clarification quality
+  improvement demonstrated.** S5's old compliance-denial success is historical only.
+- Actual tokens: S1 **3,505**, S2 **3,247**, S3 **3,110**, reset **2,434**; total
+  **12,296 = 9,833 input + 2,463 completion**, including 263 reasoning tokens within
+  completion. Reserved **27,869** of 35,317; S5's 7,448 unused. Cached usage null,
+  not zero. Full-RAG latencies **3,145.507 / 2,162.826 / 1,749.793 ms**; rejected reset
+  has HTTP latency **576.891 ms** only. Single observations, no performance claim.
+- Reconstructed all **20 citations / 13 claims** against independent original pages;
+  provenance matches, not proof of whole-claim semantic support. Source/input/SDK
+  preflight and actual body digests matched; no truncation, cap changes or authorization
+  bypass. Dispatch gaps **78.247 / 82.973 / 80.944 seconds**, existing session/header
+  gates, zero retries. All **311 protected files** unchanged during execution.
+- Updated existing evaluation/status docs and explicit Phase 7 requirements: direct
+  relevant-source coverage under existing security/budget constraints; scope/whole-
+  outcome semantic support; complete grounded requested tests; material-context
+  selection plus valid bounded clarification shape; fresh compliance and semantic
+  follow-up assessment. **No further Phase 6 optimization is initiated.** Current
+  implementation remains reviewed; live quality acceptance is not established.
+- Separate private final-run directory mode 0700/files 0600 retains authorization,
+  inputs/audits/three verified replies/manual assessments, explicit S5-not-run and
+  closure/summary. No raw rejected response/reasoning, credentials or headers saved.
+  Isolated runner closed; freshly loaded inference **false**, default source policy
+  **empty**, environment unchanged. No app changes, additional tests, dependencies,
+  commit or push. Details: [final live record](PHASE_6_EVALUATION_PLAN.md#phase-6--final-live-assessment-closed-after-required-safety-stop--2026-11-30).
+
+
+## Phase 6 — Implementation milestone completion and publication authorization — 2026-11-30
+
+- User finalized Phase 6 as **implementation complete**, with **AI quality acceptance
+  unresolved**, and authorized normal commit/push of all approved Phase 6 changes.
+  README roadmap and implementation plan now distinguish these statuses explicitly.
+- Recorded independent review approval: Phase 6.3 and focused fixes passed review;
+  the final contract/diagnostic/security/retrieval-decision/readiness review found no
+  blocking issues. These approvals are implementation/evaluation-readiness evidence,
+  not approval of overall advisor quality or the final live outcomes.
+- Preserved the final four-attempt safety-stop record, unexecuted S5, 12,296 actual
+  tokens, limited test-format improvement and remaining quality failures. Phase 7
+  retains source-coverage, contextual applicability, grounded-test and valid-clarification
+  requirements, plus fresh compliance/semantic-follow-up assessment. No production
+  readiness or overall AI-quality success is claimed.
+- Finalization changes documentation only; existing approved application/frontend/
+  test changes are included in the authorized milestone commit. Reuse all existing
+  verification evidence; no additional optimization, tests, inference, dependencies
+  or unrelated changes. Raw evaluation artifacts and credentials remain excluded.
+- Authorized commit message: `feat: implement contextual security advisor and conversation handling`.
+  Normal push targets remote main; resulting commit, clean-tree and remote synchronization
+  verification are reported to the user after publication. Inference remains off.
