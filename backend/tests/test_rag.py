@@ -1,72 +1,15 @@
 """Mock-only complete RAG, original page mapping, all-or-nothing answers and CLI."""
 
-import asyncio
 from copy import deepcopy
 import json
-import socket
 
 import httpx
-from pydantic import SecretStr
 import pytest
 
-from app.generation import __main__ as cli, prompts, provider, rag
-from test_embeddings import real_model
-from test_retrieval import QueryModel
+from app.generation import __main__ as cli, provider, rag
+from support import SETTINGS, QUESTION, DemoEmbeddings, response_for, invoke, mapped_response
 
-SETTINGS = provider.GroqSettings(api_key=SecretStr("synthetic-rag-test-credential"))
-QUESTION = "Which security controls should I apply?"
-
-
-class DemoEmbeddings(QueryModel):
-    def __init__(self):
-        super().__init__()
-        self.document_calls = 0
-
-    def embed_documents(self, texts):
-        self.document_calls += 1
-        return [[1., 0.] + [0.] * 382 for _ in texts]
-
-
-@pytest.fixture(autouse=True)
-def deny_network(monkeypatch):
-    def deny(*args, **kwargs):
-        pytest.fail("RAG tests must not access the network")
-    monkeypatch.setattr(socket.socket, "connect", deny)
-    monkeypatch.setattr(socket.socket, "connect_ex", deny)
-    monkeypatch.setattr(socket, "getaddrinfo", deny)
-
-
-@pytest.fixture
-def demo():
-    return cli.build_demo(DemoEmbeddings())
-
-
-def evidence_text(row):
-    return (row["context_before"] + "".join(p["context_before"] + p["text"]
-            for p in row["passages"]) + row["context_after"])
-
-
-def response_for(data):
-    first = data["evidence"][0]["passages"][0]
-    return {"status": "answered", "claims": [{"text": first["text"], "citations": [
-        {"passage_id": first["id"]}]}], "gaps": []}
-
-
-def invoke(demo, response_factory=response_for, *, question=QUESTION, authorized=True, transport=True):
-    store, records, pages, policy = demo
-    calls = []
-    def handler(request):
-        calls.append(json.loads(request.content))
-        data = json.loads(calls[-1]["messages"][1]["content"])
-        answer = response_factory(data)
-        return httpx.Response(200, json={"id": "synthetic", "object": "chat.completion", "created": 0,
-            "model": "openai/gpt-oss-120b", "choices": [{"index": 0, "finish_reason": "stop",
-                "message": {"role": "assistant", "content": json.dumps(answer)}}]})
-    result = asyncio.run(rag.answer_question(
-        store, question, SETTINGS, records, pages,
-        authorized_sources=policy if authorized else frozenset(),
-        mock_transport=httpx.MockTransport(handler) if transport else None))
-    return result, calls
+pytestmark = pytest.mark.usefixtures("deny_network")
 
 
 def test_complete_pipeline_one_query_one_call_and_trusted_citations(demo):
@@ -152,22 +95,6 @@ def test_blocked_pipeline_never_reaches_http(demo, reason, monkeypatch):
                authorized=reason != "unauthorized", transport=reason != "no_live")
 
 
-def mapped_response(demo, body, spans, page_texts):
-    store, records, pages, _ = demo
-    prepared = prompts.prepare_request(store, QUESTION, SETTINGS, authorized_sources=demo[3])
-    first = prepared["citations"]["E1"]
-    ref = records[first["chunk_id"]]
-    # Isolate these synthetic page maps from the other four evidence documents.
-    ref["source"]["source_id"] = "synthetic-mapped-demo"
-    source_id = ref["source"]["source_id"]
-    ref.update(body=body, text=body, source_spans=spans, pdf_pages=sorted(page_texts),
-               page_labels={str(n): f"label-{n}" for n in page_texts})
-    for n, text in page_texts.items():
-        pages[source_id, n] = text
-    first.update(text=body, metadata={**deepcopy(ref), "embedding": first["metadata"]["embedding"]})
-    return prepared["citations"], ref
-
-
 def test_cross_page_body_uses_distinct_passages_without_fabricated_separator(demo):
     body = "First page.\nSecond page."
     evidence, _ = mapped_response(demo, body, [
@@ -242,7 +169,7 @@ def test_same_page_excluded_range_keeps_original_passage_offsets(demo):
 
 def test_local_reference_loader_uses_existing_validated_snapshots(tmp_path):
     from app.ingestion.chunking import chunk_document
-    from test_chunking import fixture_snapshot
+    from support import fixture_snapshot
     source, _ = fixture_snapshot(tmp_path, ["Synthetic original source text."])
     chunk_document(source, tmp_path)
     records, pages = rag.load_references([source], tmp_path)

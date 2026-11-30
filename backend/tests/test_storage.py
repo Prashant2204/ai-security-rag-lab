@@ -1,61 +1,17 @@
 """Focused real-PostgreSQL persistence tests, isolated in a disposable database."""
 
-from contextlib import contextmanager
 import logging
-import os
-import uuid
 
 from pgvector import Vector
 import psycopg
-from psycopg.conninfo import conninfo_to_dict
 from psycopg.rows import dict_row
-from psycopg import sql
 import pytest
 
 from app.storage import StorageError
 from app.storage import __main__ as cli
-from app.storage.corpus import import_corpus
 from app.storage.database import MIGRATIONS, migrate
-from test_corpus_generation import FakeModel, corpus
-
-
-@pytest.fixture(scope="module")
-def database_parameters():
-    dsn = os.environ.get("TEST_DATABASE_ADMIN_DSN")
-    if not dsn:
-        pytest.skip("set TEST_DATABASE_ADMIN_DSN to run isolated PostgreSQL integration tests")
-    name = "test_storage_" + uuid.uuid4().hex
-    parameters = conninfo_to_dict(dsn)
-    # Never truncate/drop a caller's existing database: create a fresh named database.
-    with psycopg.connect(**parameters, autocommit=True) as admin:
-        admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
-        try:
-            yield {**parameters, "dbname": name}
-        finally:
-            admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
-
-
-@pytest.fixture
-def db(database_parameters):
-    with psycopg.connect(**database_parameters, autocommit=True, row_factory=dict_row) as connection:
-        migrate(connection)
-        connection.execute("TRUNCATE knowledge.corpora CASCADE")
-        yield connection
-
-
-@contextmanager
-def importer(db):
-    db.execute("SET ROLE rag_importer")
-    try:
-        yield db
-    finally:
-        db.execute("RESET ROLE")
-
-
-def load(db, model, corpus):
-    source, chunks, _, _, root = corpus
-    with importer(db):
-        return import_corpus(db, model, [source], root, expected_chunks=len(chunks))
+from support import importer, load_corpus as load
+from support import FakeModel
 
 
 def test_migrations_idempotent_checksum_checked_and_transactional(db, tmp_path):

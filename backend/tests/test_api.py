@@ -22,11 +22,10 @@ from app.main import create_app
 from app.storage import database
 from app.storage.corpus import import_corpus
 from app.storage import retrieval
-from test_chunking import fixture_snapshot
-from test_embeddings import real_model
-from test_postgres_retrieval import RetrievalModel
-from test_rag import QUESTION, SETTINGS, response_for
-from test_storage import database_parameters, db, importer
+from support import fixture_snapshot
+from support import RetrievalModel
+from support import QUESTION, SETTINGS, response_for
+from support import importer
 
 
 def api_case(db, parameters, root, monkeypatch, model):
@@ -171,7 +170,6 @@ def test_privacy_token_authorization_and_live_gate_fail_closed(api):
             response = client.post("/api/v1/questions", json={"question": QUESTION})
             assert response.status_code == 503 and response.json() == {"error": {"code": "generation_not_enabled"}}
         assert not api.calls and client.get("/ready").status_code == 200
-        assert provider.LIVE_INFERENCE_ENABLED is False
 
 
 @pytest.mark.parametrize("mode,code", [("unknown_passage", "invalid_answer"), ("unsafe_output", "invalid_answer"),
@@ -315,3 +313,19 @@ def test_explicit_local_startup_uses_fixed_policy_and_paces_mocked_api(api, monk
         assert blocked.json() == {"error": {"code": "generation_rate_limited"}}
         assert 1 <= int(blocked.headers["retry-after"]) <= 65
         assert api.resources.live_session.attempts == 1 and len(api.calls) == 1
+
+
+def test_offline_startup_without_key_preserves_privacy_and_default_source_gate(api, monkeypatch):
+    monkeypatch.setattr(provider, "load_settings", lambda: provider.GroqSettings())
+    # Use production resource loading, without the fixture's synthetic authorization/transport.
+    app = create_app(resource_loader=runtime.load_resources)
+    with TestClient(app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 50000)) as client:
+        assert client.get("/health").json() == {"status": "ok"}
+        assert client.get("/ready").json() == {"status": "ready", "generation_enabled": False}
+        assert app.state.runtime.resources.settings.api_key is None
+        response = client.post("/api/v1/questions", json={"question": QUESTION})
+        assert response.status_code == 503 and response.json() == {"error": {"code": "generation_not_enabled"}}
+        queries_before = len(api.model.queries)
+        response = client.post("/api/v1/questions", json={"question": 'password="synthetic-private-value"'})
+        assert response.status_code == 422 and response.json() == {"error": {"code": "question_rejected"}}
+        assert len(api.model.queries) == queries_before and not api.calls

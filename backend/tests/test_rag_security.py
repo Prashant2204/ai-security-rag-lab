@@ -2,7 +2,6 @@
 
 import asyncio
 from copy import deepcopy
-import hashlib
 import json
 import logging
 from unittest.mock import patch
@@ -11,23 +10,10 @@ import httpx
 import pytest
 
 from app.generation import prompts, provider, rag
-from test_rag import demo, deny_network, invoke, response_for, evidence_text, SETTINGS, QUESTION
+from support import replace_synthetic_page
+from support import invoke, response_for, evidence_text, SETTINGS, QUESTION
 
-
-def replace_synthetic_page(demo, index, text):
-    """Replace a synthetic test original and its independent store association."""
-    store, records, pages, _ = demo
-    old_id = list(store.store)[index]
-    entry = store.store.pop(old_id)
-    record = records.pop(old_id)
-    cid = hashlib.sha256(text.encode()).hexdigest()
-    number = record["pdf_pages"][0]
-    record.update(chunk_id=cid, text=text, body=text, source_spans=[{
-        "pdf_page_number": number, "start": 0, "end": len(text), "body_start": 0, "body_end": len(text)}])
-    records[cid] = record
-    pages[record["source"]["source_id"], number] = text
-    store.store[cid] = {**entry, "id": cid, "text": text,
-                        "metadata": {**deepcopy(record), "embedding": entry["metadata"]["embedding"]}}
+pytestmark = pytest.mark.usefixtures("deny_network")
 
 
 def test_five_full_chunks_survive_budgeting_with_original_citations_and_usage(demo):

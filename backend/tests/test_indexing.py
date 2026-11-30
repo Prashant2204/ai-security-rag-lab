@@ -12,8 +12,7 @@ from langchain_core.vectorstores import InMemoryVectorStore
 from app.embeddings import generation, indexing, local
 from app.embeddings.assets import EmbeddingError
 from app.embeddings.indexing import build_index
-from test_corpus_generation import FakeModel, corpus, run
-from test_embedding_preprocessing import toc_snapshot
+from support import FakeModel, run_corpus as run
 
 
 @pytest.fixture
@@ -155,3 +154,32 @@ def test_index_cli_summary_or_failure_only(monkeypatch, capsys, failure):
         assert output == {"status": "failed", "error": "invalid_index_association"}
     else:
         assert output["status"] == "complete" and output["document_count"] == 388
+
+
+def test_configuration_drift_after_validation_still_rejects_index(generated, monkeypatch):
+    model, _, _ = generated
+    original = indexing.validate_corpus
+
+    def validate_then_change(*args, **kwargs):
+        validated = original(*args, **kwargs)
+        model.configuration = {"changed_after_validation": True}
+        return validated
+
+    monkeypatch.setattr(indexing, "validate_corpus", validate_then_change)
+    with pytest.raises(EmbeddingError, match="^embedding_configuration_changed$"):
+        build(generated)
+
+
+def test_index_metrics_keep_verified_digest_after_store_readback(generated, monkeypatch):
+    _, corpus, _ = generated
+    digest = corpus.metrics["association_sha256"]
+    original = InMemoryVectorStore.get_by_ids
+
+    def read_then_change(store, ids):
+        documents = original(store, ids)
+        corpus.metrics["association_sha256"] = "0" * 64
+        return documents
+
+    monkeypatch.setattr(InMemoryVectorStore, "get_by_ids", read_then_change)
+    _, metrics = build(generated)
+    assert metrics["association_sha256"] == digest

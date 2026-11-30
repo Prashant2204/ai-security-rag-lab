@@ -11,7 +11,7 @@ import time
 
 from app.ingestion.pdf import load_sources, read_bounded
 from .assets import EmbeddingError, PROJECT_ROOT
-from .preflight import load_chunks
+from .preflight import load_references as references
 from .retrieval import retrieve
 
 DATASET = PROJECT_ROOT / "backend/evaluation/retrieval-v1.json"
@@ -19,16 +19,6 @@ CATEGORIES = ("llm", "aisvs", "agentic", "unsupported")
 SOURCE_IDS = dict(zip(CATEGORIES[:3], (
     "owasp-llm-top10", "owasp-aisvs", "owasp-agentic-top10")))
 SPLITS = ("development", "held_out")
-
-
-def references(sources, processed_root):
-    """Reuse validated snapshots as an independent provenance reference."""
-    records, pages = {}, {}
-    for source in sources:
-        chunks, _, source_pages = load_chunks(source, processed_root)
-        records.update({c.chunk_id: c.model_dump(mode="json") for c in chunks})
-        pages.update({(source.source_id, p.pdf_page_number): p.text for p in source_pages})
-    return records, pages
 
 
 def covers(record, spans):

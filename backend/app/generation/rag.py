@@ -5,25 +5,20 @@ from pathlib import Path
 import httpx
 
 from app.embeddings.assets import EmbeddingError
-from app.embeddings.preflight import load_chunks
+from app.embeddings.preflight import load_references as _load_references
 from app.ingestion.models import ChunkSpan, Source
 from . import prompts, provider
 from .provider import GenerationError, GenerationResponse, GroqSettings
 
 
 def load_references(sources: list[Source], processed_root: Path) -> tuple[dict, dict]:
-    """Load original chunk/page references through the existing snapshot validator."""
-    if not sources or len({source.source_id for source in sources}) != len(sources):
-        raise GenerationError("invalid_evidence_provenance")
-    records, pages = {}, {}
-    for source in sources:
-        chunks, _, source_pages = load_chunks(source, processed_root)
-        for chunk in chunks:
-            if chunk.chunk_id in records:
-                raise GenerationError("invalid_evidence_provenance")
-            records[chunk.chunk_id] = chunk.model_dump(mode="json")
-        pages.update({(source.source_id, page.pdf_page_number): page.text for page in source_pages})
-    return records, pages
+    """Keep the RAG error contract while sharing original snapshot loading."""
+    try:
+        return _load_references(sources, processed_root)
+    except EmbeddingError as error:
+        if str(error) == "invalid_evidence_provenance":
+            raise GenerationError("invalid_evidence_provenance") from None
+        raise
 
 
 def validate_evidence(evidence: dict, records: dict, pages: dict) -> None:
@@ -65,7 +60,7 @@ def validate_evidence(evidence: dict, records: dict, pages: dict) -> None:
 
 def resolve_citation(passage_id: str, evidence: dict, records: dict) -> dict:
     """Resolve only this request's source-span IDs; never accept model quotations."""
-    from .evaluation import _observe_citation_failure
+    from .diagnostics import _observe_citation_failure
 
     reason = "citation_validation_internal_error"
     try:
@@ -152,7 +147,6 @@ async def answer_question(
     store, question: str, settings: GroqSettings, records: dict, pages: dict, *,
     authorized_sources: frozenset[tuple[str, str, str]] = prompts.AUTHORIZED_GROQ_SOURCES,
     mock_transport: httpx.MockTransport | None = None,
-    case4_observation: dict | None = None,
     live_session=None,
 ) -> dict:
     """Retrieve from the supplied backend, call the gated provider once, verify output.
@@ -160,25 +154,18 @@ async def answer_question(
     records/pages are trusted local references from load_references (or synthetic
     test/demo data), never model output. Default real-source approval remains empty.
     """
-    from .evaluation import initialize_observation
-
-    initialize_observation(question, case4_observation)
-    phase = "blocked_before_generation"
+    from .diagnostics import _observe
     try:
         prepared = prompts.prepare_request(store, question, settings, authorized_sources=authorized_sources)
         validate_evidence(prepared["citations"], records, pages)
-        phase = "generation_failed"
-        if case4_observation is not None:
-            case4_observation["provider_called"] = True
+        _observe("stage", "generation_failed")
         response = await provider.generate_structured(prepared["messages"], settings,
                                                       mock_transport=mock_transport,
-                                                      case4_observation=case4_observation,
                                                       live_session=live_session)
-        phase = "verification_failed"
+        _observe("stage", "verification_failed")
         verified = verify_response(response, prepared["citations"], records, pages, settings)
         verified["generation"] = response.metrics
-        if case4_observation is not None:
-            case4_observation.update(answer_verified=True, outcome="verified")
+        _observe("stage", "verified")
         return verified
     except GenerationError:
         raise
@@ -186,6 +173,3 @@ async def answer_question(
         raise GenerationError(str(error)) from None
     except Exception:
         raise GenerationError("rag_failed") from None
-    finally:
-        if case4_observation is not None and not case4_observation["answer_verified"]:
-            case4_observation["outcome"] = phase

@@ -63,6 +63,21 @@ def load_chunks(source: Source, processed_root: Path) -> tuple[list[ChunkRecord]
         raise EmbeddingError("invalid_chunk_snapshot") from None
 
 
+def load_references(sources: list[Source], processed_root: Path) -> tuple[dict, dict]:
+    """Reload validated filesystem originals independently of any retrieval backend."""
+    if not sources or len({source.source_id for source in sources}) != len(sources):
+        raise EmbeddingError("invalid_evidence_provenance")
+    records, pages = {}, {}
+    for source in sources:
+        chunks, _, source_pages = load_chunks(source, processed_root)
+        for chunk in chunks:
+            if chunk.chunk_id in records:
+                raise EmbeddingError("invalid_evidence_provenance")
+            records[chunk.chunk_id] = chunk.model_dump(mode="json")
+        pages.update({(source.source_id, page.pdf_page_number): page.text for page in source_pages})
+    return records, pages
+
+
 def length_statistics(lengths: list[int]) -> dict:
     if not lengths:
         raise EmbeddingError("empty_preflight")

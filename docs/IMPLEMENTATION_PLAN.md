@@ -1,109 +1,87 @@
 # Implementation Plan — MVP v1.0
 
-Phases 0–5 are complete and accepted for the local MVP. Earlier milestone paragraphs
-retain their historical scope/approval language; Phase 5 and PROGRESS.md record the
-current state. Later phases remain plans. See [current setup and CLI reference](TECHNICAL_REFERENCE.md).
+Phases 0–5 are complete and the functional local MVP is published as source.
+Phase 5.5 is complete and independently approved, addressing all nine technical debt findings. Detailed implementation
+history, approvals and dated measurements remain in [PROGRESS.md](PROGRESS.md);
+[current architecture](SYSTEM_DESIGN.md) and [operator reference](TECHNICAL_REFERENCE.md)
+describe the application rather than intermediate milestone behavior.
 
-## Phase 0 — Project foundation
+## Completed milestones
 
-- Set up React, Vite, TypeScript and Tailwind CSS.
-- Set up Python, FastAPI and development dependencies.
-- Configure environment variables, Git exclusions and basic testing.
-- Verify that both frontend and backend run locally.
+| Phase | Delivered scope |
+| --- | --- |
+| 0 — Foundation | React/Vite/TypeScript/Tailwind, FastAPI, environment templates and basic checks |
+| 1 — Ingestion | Exact reviewed sources, bounded PDF workers, immutable snapshots, section/control-aware chunks and original provenance |
+| 2 — Embeddings/retrieval | Pinned local BGE, TOC-only input views, complete-batch vectors, validated memory index, semantic query CLI and frozen benchmark |
+| 3 — Basic RAG | One ChatGroq call, privacy/source gates, independent provenance, request-local passage citations, partial/insufficient answers and safe failures |
+| 4 — Persistence/API | Checksum migrations/import (4.1), exact PostgreSQL retrieval (4.2), shared-resource FastAPI lifecycle (4.3); completed in `388aafa` |
+| 5 — Frontend | Responsive display-only chat, three examples, citations, privacy/context notices and connection/error states |
 
-## Phase 1 — Document ingestion
+The controlled private interactive extension adds default-off backend opt-in,
+fixed exact-source authorization, 65-second provider-attempt spacing and 20 attempts
+per process/session. It does not introduce conversational context. See
+[LOCAL_INFERENCE.md](LOCAL_INFERENCE.md) for its scope and operator steps.
 
-- Select 3–5 initial knowledge sources and verify licensing.
-- Extract, normalize and chunk documents.
-- Preserve source metadata and references.
+Historical Phase 5 verification: 723 backend and 37 frontend tests passed, plus
+TypeScript/build checks; three live smoke tests were user-reported. The frozen
+retrieval baseline remains Hit@5 93.33%, MRR@5 0.6333 (below 0.75), provenance
+integrity 100%. Incomplete equivalent-evidence labels and limited semantic/security
+evaluation remain accepted limitations. Preserve original labels/reports; no adjusted
+held-out score or fresh-blind-test claim. See [methodology](../backend/evaluation/README.md).
 
-Phase 1.2 local extraction and Phase 1.3 local chunking are complete and approved following independent review: 1,600-character chunks, 200-character target overlap, conservative structural boundaries, exact source spans, deterministic IDs and separate atomic output snapshots. No embeddings or retrieval are included. Phases 2.1 and 2.2 are approved for local development. Phase 2.3 in-memory storage is also approved. Phase 2.4 semantic retrieval is independently reviewed and approved. Phase 2.5 passed independent review and is approved as a reproducible baseline for local development. All Phase 2 implementation steps are complete; the complete Phase 2 learning session is complete. Persistence and LLM generation require further approval.
+## Phase 5.5 — Technical debt fix and code simplification (completed)
 
-## Phase 2 — Embeddings and retrieval
+### Phase 5.5.1 — Approved findings 1–5
 
-- Select and test a local embedding model.
-- Generate document embeddings.
-- Implement in-memory vector storage and semantic retrieval.
-- Evaluate retrieval quality.
+- Move shared fixtures to pytest discovery and plain helpers out of test modules, preserving fixture scope and network denial.
+- Reuse one RSS reporter; remove the tests-only embedding convenience method while retaining source preprocessing and token/provenance regressions.
+- Replace the legacy live-gate constant with an explicit settings default; test authorization behavior rather than repeated constant identity.
+- Consolidate current architecture/security documentation; preserve historical decisions, measurements, limitations, setup commands and source notices through canonical links.
+- Simplify redundant agent wording and rename Repository standards.
 
-Phase 2.1 implements pinned dependencies, secure acquisition of BGE-small-en-v1.5, local CPU model configuration, exact token validation and preflight of the existing 388 chunks. It does not generate corpus embeddings, rechunk documents or implement vector storage/retrieval. The approved, source-bound TOC embedding-input preprocessing resolves all 17 AISVS overflows without modifying snapshots. All 388 inputs fit; independent review passed and Phase 2.1 is approved for local development. Implementation results and review status are tracked in PROGRESS.md.
+Implementation and regression results are recorded in PROGRESS.md. Phase 5.5.1
+passed independent review and is complete.
 
-Phase 2.2 generates and validates embeddings for all 388 chunks in memory with the approved model/policy and batch size 8. It returns only a complete result; malformed output or failed batches expose no partial records. It does not implement vector storage, semantic retrieval, persistent embedding caching or rechunking. Performance, vector statistics, tests and review status are recorded in PROGRESS.md.
+### Phase 5.5.2 — Approved findings 6–8
 
-Phase 2.3 populates LangChain's built-in InMemoryVectorStore with all 388 precomputed vectors and their original chunk IDs, text, metadata and citation provenance. It performs no duplicate embedding generation and checks the complete index before returning it. Indexing time, memory, regression results and approval status are recorded in PROGRESS.md. Semantic retrieval and persistent storage remain outside this step.
+- Isolate historical fixed-case evaluation behind explicit entry points, retaining bounded pre-rejection observations and scoped citation diagnostics.
+- Share plain corpus association validation between memory indexing and database import/startup; construct the search store only for memory retrieval.
+- Share original reference loading without replacing independent filesystem provenance with retrieved metadata.
+- Check dependencies and run targeted regressions after each change. Add permanent debt-prevention guidance to AGENTS.md and correct the in-memory retrieval section label.
 
-Phase 2.4 uses LangChain's built-in scored similarity search with the approved local query embedding path. It returns the top five original chunks by default (k configurable from 1 to 20), including raw cosine scores and full provenance. The interactive CLI builds one index per session and reuses it for all questions. Focused correctness/validation/provenance tests and representative security-query results are recorded in PROGRESS.md; no reranking, hybrid search, thresholds, LLM generation, additional dependencies or persistent storage are included.
+Phase 5.5.2 passed independent review and is complete.
 
-Phase 2.5 adds a frozen JSON dataset (40 questions split equally into development and held-out cases) and a lightweight Python runner over the unchanged retrieval pipeline. It measures grouped-evidence Hit@1/3/5, Recall@5, MRR@5, provenance integrity, unsupported-query behavior and latency. Held-out targets: Hit@5 ≥90%, MRR@5 ≥0.75 and 100% provenance integrity. Baseline results, missed labels and annotation limitations are documented in PROGRESS.md. No tuning, retrieval optimization, new dependency or LLM generation is included.
+### Phase 5.5.3 — Finding 9 and final regression verification
 
-Phase 2 final approval: all five steps passed independent review and are approved for local development. The frozen held-out baseline is Hit@5 93.33%, MRR@5 0.6333 and provenance integrity 100%. The missed MRR target is accepted as an MVP limitation; incomplete annotations omit equivalent appendix evidence, while two labeled misses are genuine. Preserve the dataset and original results without adjusted held-out scores. Defer retrieval optimization until end-to-end RAG evaluation demonstrates a need. The complete Phase 2 learning session is complete; this milestone does not authorize further implementation.
+- Allow offline startup with `GROQ_API_KEY` absent/empty; require valid backend credential configuration before enabling inference or constructing provider clients.
+- Preserve strict opt-in, exact source authorization, privacy, citation verification and provider controls; prevent SDK credential fallback.
+- Remove offline placeholder-key instructions and document the difference between local credential validation and provider authentication.
+- Run the complete backend/frontend suites once, TypeScript/build/dependency checks, both retrieval backends against frozen baselines, and real-resource offline startup/unauthorized-call checks.
 
-## Phase 3 — Basic RAG
+Results and consistent combined backend/frontend metrics are recorded in PROGRESS.md.
+Phase 5.5.3 and the complete Phase 5.5 passed final independent review with no
+outstanding findings. Finalization and normal push to main are authorized.
 
-- Integrate Groq.
-- Construct prompts using retrieved evidence.
-- Generate grounded answers with citations.
-- Handle insufficient evidence.
+## Phase 6 — Developer security advisor (planned)
 
-Phase 3 (3.1–3.5) is complete, independently reviewed and approved for local MVP development. The implementation uses one configurable GPT-OSS-120B/ChatGroq call, structured claims with application-defined passage IDs, local original-source verification, exact source authorization, heuristic privacy/injection checks, partial/insufficient responses and safe failures. Existing retrieval, source snapshots and the accepted frozen benchmark remain unchanged. The final review passed 659 backend tests without skips; all five authorized private live cases passed application verification, with 21 correct citations and one minor semantic wording qualification. Live inference remains disabled and default source policy empty. Broader semantic/security/evaluation limitations are preserved as Phase 7 tasks in PROGRESS.md. Subsequent phases, additional live requests, public redistribution and pushing need separate approval; the current task authorizes the Phase 3 Git commit only.
+- Add application context and follow-up handling without persistent conversation history.
+- Provide contextual controls, implementation guidance, checklists and suggested tests.
 
-## Phase 4 — Persistence and API
+## Phase 7 — Evaluation and security (planned)
 
-- Configure local PostgreSQL with pgvector using Docker.
-- Implement persistent knowledge storage.
-- Expose question-answering API endpoints.
+- Evaluate semantic support, completeness, false refusals and adversarial behavior against the [acceptance targets](SECURITY_AND_EVALUATION.md#target-acceptance-criteria).
+- Compare RAG with a standard LLM baseline, preserving independent final cases and the existing frozen benchmark.
+- Address the documented wording qualification, extraction/retention limitations and demonstrated weaknesses before making broader claims.
 
-Approved milestones:
+## Phase 8 — Public application deployment (planned)
 
-- **4.1:** Docker database setup, schema, checksum-checked migrations and transactional persistent corpus import — accepted. Implementation and verification are tracked in PROGRESS.md; setup is in DATABASE_SETUP.md.
-- **4.2:** Exact PostgreSQL/pgvector retrieval and existing RAG integration — accepted. The original in-memory path and frozen benchmark remain preserved.
-- **4.3:** FastAPI endpoints and end-to-end integration — accepted.
-
-Phase 4 (4.1–4.3) passed final independent review and was committed/pushed as
-`388aafa`. Live inference remains disabled and source authorization empty.
-
-## Phase 5 — Frontend
-
-- Build a simple React chat interface.
-- Integrate the backend API.
-- Display answers, citations, loading and error states.
-
-Final review passed for the authorized local MVP scope: responsive memory-only chat with three editable
-examples, privacy/context notices, local API proxy, connection checks, structured
-claim/citation display, partial/insufficient responses and sanitized errors. No new
-dependencies, conversation persistence, authentication or streaming. Verification
-and remaining limitations are recorded in PROGRESS.md. Live inference stays disabled;
-the user accepted the milestone and authorized the Phase 5 commit/push. Final verification passed 723 backend and 37 frontend tests, TypeScript checks and production build; the three user-reported live smoke tests are recorded in PROGRESS.md.
-
-The separately approved controlled interactive local scope adds a default-off
-backend opt-in, fixed exact-source policy, 65-second provider-attempt interval and
-20-attempt process/session cap. It reuses the existing RAG controls and does not
-start Phase 6. See LOCAL_INFERENCE.md for operator steps and authorization boundaries.
-
-## Phase 6 — Developer security advisor
-
-- Introduce application context management.
-- Implement contextual security recommendations.
-- Generate implementation guidance, checklists and suggested tests.
-
-## Phase 7 — Evaluation and security
-
-- Evaluate against the agreed acceptance criteria.
-- Compare RAG against a standard LLM baseline.
-- Perform adversarial testing and fix identified weaknesses.
-
-## Phase 8 — Release and deployment
-
-- Prepare reproducible setup instructions.
-- Prepare the GitHub release after publication review; repository visibility changes require separate authorization.
-- Verify free hosting options.
-- Deploy the public MVP.
+Source publication and private vulnerability reporting are complete. Public service
+hosting still requires security/abuse/resource controls and source-rights review.
+Verify hosting feasibility and reproducibility before deployment; the local MVP is
+not authorized or configured as a public service.
 
 ## Execution rules
 
-- Implement one phase at a time.
-- Include security, testing and evaluation throughout development.
-- Explain implementation decisions and report test results.
-- Update PROGRESS.md after each completed task.
-- Wait for human approval before starting the next phase.
-- Do not introduce additional technologies without justification.
+Implement one approved batch at a time. Keep security, testing and documentation
+current, record results/limitations in PROGRESS.md and obtain approval before the
+next phase or architectural changes. Avoid unnecessary technology and dependencies.

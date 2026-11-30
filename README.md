@@ -62,13 +62,13 @@ Question privacy checks run before retrieval. Evidence privacy, independent prov
 
 ## Verification
 
-Latest verified results: **2026-11-29**.
+Latest verified results: **2026-11-30** (final Phase 5.5 regression verification).
 
 | Evidence | Recorded result |
 | --- | --- |
-| Backend suite | 723 passed, no skips; local assets/disposable PostgreSQL enabled, provider responses mocked; `pip check` passed |
-| Frontend checks | 37 tests passed; TypeScript and production build passed |
-| Frozen 40-question retrieval benchmark | Held-out Hit@5 93.33%, MRR@5 0.6333; provenance integrity 100% |
+| Backend suite | 741 passed, no skips; local assets/disposable PostgreSQL enabled, provider responses mocked; `pip check` passed |
+| Frontend checks | 37 tests passed; TypeScript/production build and dependency-tree checks passed |
+| Frozen 40-question retrieval benchmark | Reproduced on memory and PostgreSQL: Hit@5 93.33%, MRR@5 0.6333; provenance integrity 100%; ranked IDs and scores unchanged against each backend’s baseline |
 | Manual live smoke tests | Three user-reported successful local tests; not an independent accuracy benchmark |
 
 MRR@5 is below the 0.75 target. Labels omit some equivalent evidence; the benchmark does not measure answer quality or security resistance. See [methodology](backend/evaluation/README.md), [technical results](docs/TECHNICAL_REFERENCE.md#current-limitations-and-historical-evaluation) and [review history](docs/PROGRESS.md).
@@ -99,7 +99,7 @@ npm ci
 [ -f .env ] || cp .env.example .env
 ```
 
-**2. Prepare the local corpus and database.** Follow the ordered [first-time preparation checklist](docs/TECHNICAL_REFERENCE.md#first-time-corpus-and-asset-preparation): obtain the exact source PDFs separately, extract/chunk, acquire pinned model/tokenizer assets, then configure, migrate and import the database. These artifacts are not included in Git. The backend currently requires a nonempty key setting even when inference is disabled; the checklist explains disabled local setup.
+**2. Prepare the local corpus and database.** Follow the ordered [first-time preparation checklist](docs/TECHNICAL_REFERENCE.md#first-time-corpus-and-asset-preparation): obtain the exact source PDFs separately, extract/chunk, acquire pinned model/tokenizer assets, then configure, migrate and import the database. These artifacts are not included in Git. Offline startup needs no Groq API key; leave it unset or empty while inference is disabled. A valid backend-only credential configuration is required before enabling inference.
 
 **3. Start the application.** From the repository root, start the configured database:
 
@@ -151,6 +151,8 @@ Selected source prose is governed by **CC BY-SA 4.0**, separately from the appli
 - PDF processing has no OCR/table reconstruction and is not an OS sandbox. [Detailed trust boundaries and release requirements](docs/SECURITY_AND_EVALUATION.md).
 
 ## Roadmap
+
+**Completed:** Phase 5.5 technical debt fixes and code simplification; all nine findings passed independent review.
 
 Planned work: conversational application context, broader answer/adversarial evaluation and baseline comparison, then reproducible public deployment after security and source-rights requirements are resolved. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md).
 

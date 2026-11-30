@@ -122,7 +122,8 @@ def validate_outbound_text(text: str, settings: GroqSettings, *, check_instructi
     if any(unicodedata.category(c) in {"Cc", "Cf"} and c not in "\n\r\t" for c in text):
         raise GenerationError("outbound_suspicious_content")
     scan = unicodedata.normalize("NFKC", text)
-    if settings.api_key.get_secret_value() in scan or SENSITIVE.search(scan) or CLASSIFICATION.search(scan):
+    if (settings.api_key is not None and settings.api_key.get_secret_value() in scan
+            or SENSITIVE.search(scan) or CLASSIFICATION.search(scan)):
         raise GenerationError("outbound_sensitive_data")
     if check_instructions and SUSPICIOUS.search(scan):
         raise GenerationError("outbound_suspicious_content")

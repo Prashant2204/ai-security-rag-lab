@@ -8,36 +8,9 @@ from langchain_core.vectorstores import InMemoryVectorStore
 
 from app.embeddings import generation, indexing, local
 from app.embeddings.assets import EmbeddingError
-from app.embeddings.local import prepare_input, QUERY_PREFIX
+from app.embeddings.local import QUERY_PREFIX
 from app.embeddings.retrieval import retrieve, query_session
-from test_embeddings import real_model
-
-
-class QueryModel:
-    configuration_fingerprint = "synthetic-fingerprint"
-
-    def __init__(self):
-        self.queries = []
-
-    def token_count(self, text, *, query=False):
-        assert query is True
-        return len(prepare_input(text, query=True).split()) + 2
-
-    def embed_query(self, text):
-        self.queries.append(text)
-        return [1.0, 0.0] + [0.0]*382
-
-
-def entry(name, text, vector, fingerprint):
-    return {"id": name, "text": text, "vector": vector,
-            "metadata": {"chunk_id": name, "body": text,
-                         "source": {"source_id": "synthetic-security", "version": "1",
-                                    "canonical_url": "https://example.org/security", "license": {"spdx_id": "MIT"}},
-                         "pdf_pages": [2], "page_labels": {"2": "1"},
-                         "source_spans": [{"pdf_page_number": 2, "start": 0, "end": len(text),
-                                           "body_start": 0, "body_end": len(text)}],
-                         "headings": [], "control_ids": ["1.2.3"],
-                         "embedding": {"configuration_fingerprint": fingerprint}}}
+from support import QueryModel, entry
 
 
 @pytest.fixture

@@ -10,9 +10,10 @@ Requests cannot enable transmission, set policy or install a mock transport.
 
 Complete the ordered [corpus/model/tokenizer preparation](TECHNICAL_REFERENCE.md#first-time-corpus-and-asset-preparation)
 and [database setup/import](DATABASE_SETUP.md) first. Preserve the ignored `backend/.env`, including
-the reader password and backend-only Groq settings. The existing settings validator
-requires a nonempty key even with inference disabled; startup does not authenticate
-against Groq or check provider availability, quota or account settings.
+the reader password and backend-only settings. With inference disabled, `GROQ_API_KEY`
+may be absent or empty. Enabling inference requires a nonempty, valid credential
+configuration; this is a local syntax/configuration check, not authentication
+against Groq or a check of provider availability, quota or account settings.
 
 From the repository root:
 

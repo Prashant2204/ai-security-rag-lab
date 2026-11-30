@@ -5,51 +5,18 @@ from copy import deepcopy
 import json
 import logging
 import os
-import socket
 
 import httpx
 from langchain_core.globals import get_debug, get_verbose, set_debug, set_verbose
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, HumanMessage
 from langsmith import get_tracing_context
-from pydantic import SecretStr
 import pytest
 
 from app.generation import provider
-from app.generation.provider import GenerationError, GroqSettings, generate_structured, load_settings
+from support import SYNTHETIC_KEY, MESSAGES, ANSWER, settings, completion, run_provider as run
+from app.generation.provider import GenerationError, generate_structured, load_settings
 
-SYNTHETIC_KEY = "synthetic-test-credential"
-MESSAGES = [SystemMessage(content="Synthetic schema test."), HumanMessage(content="Synthetic question.")]
-ANSWER = {"status": "answered", "claims": [
-    {"text": "Validate inputs.", "citations": [{"passage_id": "E1.P1"}]}],
-    "gaps": []}
-
-
-@pytest.fixture(autouse=True)
-def deny_network(monkeypatch):
-    def deny(*args, **kwargs):
-        pytest.fail("provider tests must not access a network")
-    monkeypatch.setattr(socket.socket, "connect", deny)
-    monkeypatch.setattr(socket.socket, "connect_ex", deny)
-    monkeypatch.setattr(socket, "getaddrinfo", deny)
-
-
-def settings(**kwargs):
-    return GroqSettings(api_key=SecretStr(SYNTHETIC_KEY), **kwargs)
-
-
-def completion(answer=ANSWER, *, finish="stop", content=None, **message_fields):
-    return httpx.Response(200, json={
-        "id": "synthetic-completion", "object": "chat.completion", "created": 0,
-        "model": "openai/gpt-oss-120b",
-        "choices": [{"index": 0, "finish_reason": finish, "message": {
-            "role": "assistant", "content": json.dumps(answer) if content is None else content,
-            **message_fields}}],
-        "usage": {"prompt_tokens": 100, "completion_tokens": 50, "total_tokens": 150}})
-
-
-def run(handler, *, config=None, messages=None):
-    return asyncio.run(generate_structured(MESSAGES if messages is None else messages,
-                                          config or settings(), mock_transport=httpx.MockTransport(handler)))
+pytestmark = pytest.mark.usefixtures("deny_network")
 
 
 def test_environment_overrides_file_without_mutation(tmp_path, monkeypatch):
@@ -66,13 +33,13 @@ def test_environment_overrides_file_without_mutation(tmp_path, monkeypatch):
     assert SYNTHETIC_KEY not in repr(config) and SYNTHETIC_KEY not in config.model_dump_json()
     assert os.environ == before
     monkeypatch.setenv("GROQ_API_KEY", "")
-    with pytest.raises(GenerationError, match="^missing_groq_api_key$"):
-        load_settings(env_file)
+    assert load_settings(env_file).api_key is None
 
 
 @pytest.mark.parametrize("value", ["", "key with space", "line\nsecret", "é", "x" * 513])
 def test_invalid_secret_is_sanitized(tmp_path, monkeypatch, value):
     monkeypatch.setenv("GROQ_API_KEY", value)
+    monkeypatch.setenv("LOCAL_LIVE_INFERENCE_ENABLED", "true")
     with pytest.raises(GenerationError) as error:
         load_settings(tmp_path / "missing.env")
     assert str(error.value) in {"missing_groq_api_key", "invalid_groq_configuration"}
@@ -100,7 +67,7 @@ def test_defaults_and_file_secret(tmp_path, monkeypatch):
     assert config.model == "openai/gpt-oss-120b" and config.max_completion_tokens == 2048
 
 
-def test_live_transport_unavailable_before_model_construction(monkeypatch):
+def test_default_settings_reject_before_model_construction(monkeypatch):
     monkeypatch.setattr(provider, "ChatGroq", lambda **kwargs: pytest.fail("model constructed"))
     with pytest.raises(GenerationError, match="^external_transmission_not_approved$"):
         asyncio.run(generate_structured(MESSAGES, settings()))
@@ -407,3 +374,55 @@ def test_quiet_invocation_never_prints_sensitive_data(
     assert captured.out == "" and captured.err == ""
     for sensitive in (question, reply, SYNTHETIC_KEY):
         assert sensitive not in caplog.text
+
+
+@pytest.mark.parametrize("contents", ["", 'GROQ_API_KEY=""\n'])
+def test_offline_settings_need_no_key_or_placeholder(tmp_path, monkeypatch, contents):
+    path = tmp_path / ".env"
+    path.write_text(contents)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("LOCAL_LIVE_INFERENCE_ENABLED", raising=False)
+    before = dict(os.environ)
+    config = load_settings(path)
+    assert config.api_key is None and config.local_live_inference_enabled is False
+    assert "api_key" not in config.model_dump() and os.environ == before
+
+
+def test_enabled_settings_reject_missing_key_before_clients(tmp_path, monkeypatch):
+    from pydantic import ValidationError
+
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setenv("LOCAL_LIVE_INFERENCE_ENABLED", "true")
+    with pytest.raises(GenerationError, match="^missing_groq_api_key$"):
+        load_settings(tmp_path / "missing.env")
+    with pytest.raises(ValidationError):
+        provider.GroqSettings(local_live_inference_enabled=True)
+
+
+@pytest.mark.parametrize("enabled,session,code", [
+    (False, False, "external_transmission_not_approved"),
+    (False, True, "external_transmission_not_approved"),
+    (True, False, "external_transmission_not_approved"),
+    (True, True, "missing_groq_api_key"),
+])
+def test_missing_key_never_reaches_clients_or_ambient_sdk_credentials(monkeypatch, enabled, session, code):
+    from app.generation.local_policy import LiveSession
+
+    monkeypatch.setenv("GROQ_API_KEY", SYNTHETIC_KEY)
+    def deny(*args, **kwargs):
+        pytest.fail("unapproved provider client/transport constructed")
+    monkeypatch.setattr(provider, "ChatGroq", deny)
+    monkeypatch.setattr(httpx, "HTTPTransport", deny)
+    monkeypatch.setattr(httpx, "AsyncHTTPTransport", deny)
+    # Trusted model_copy can bypass Pydantic; the transport guard must still reject.
+    config = provider.GroqSettings().model_copy(update={"local_live_inference_enabled": enabled})
+    with pytest.raises(GenerationError, match="^" + code + "$"):
+        asyncio.run(generate_structured(MESSAGES, config, live_session=LiveSession() if session else None))
+
+
+def test_mocked_provider_without_key_cannot_fall_back_to_environment(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", SYNTHETIC_KEY)
+    monkeypatch.setattr(provider, "ChatGroq", lambda **kwargs: pytest.fail("SDK constructed without explicit key"))
+    with pytest.raises(GenerationError, match="^missing_groq_api_key$"):
+        asyncio.run(generate_structured(MESSAGES, provider.GroqSettings(),
+            mock_transport=httpx.MockTransport(lambda request: pytest.fail("HTTP dispatched"))))

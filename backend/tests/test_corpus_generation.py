@@ -1,11 +1,9 @@
 """Corpus cardinality, vector association, all-or-nothing failures and offline inference."""
 
 from dataclasses import FrozenInstanceError
-import hashlib
 import json
 import logging
 import math
-import random
 from types import SimpleNamespace
 
 import pytest
@@ -13,52 +11,11 @@ import pytest
 from app.embeddings import generation, local
 from app.embeddings.assets import EmbeddingError
 from app.embeddings.generation import generate_corpus
+from support import unit_vector, FakeModel, run_corpus as run
 from app.embeddings.preflight import load_chunks
 from app.embeddings.preprocessing import prepare_chunk_input, text_hash
 from app.ingestion import chunking
-from test_chunking import fixture_snapshot
-from test_embeddings import real_model
-
-
-def unit_vector(text):
-    values = [random.Random(text_hash(text) + str(i)).uniform(-1, 1) for i in range(384)]
-    norm = math.sqrt(math.fsum(x*x for x in values))
-    return [x/norm for x in values]
-
-
-class FakeModel:
-    def __init__(self):
-        self.configuration = {"test_configuration": "stable"}
-        self.calls = []
-
-    @property
-    def configuration_fingerprint(self):
-        return hashlib.sha256(chunking.canonical(self.configuration)).hexdigest()
-
-    def token_count(self, text):
-        return 42
-
-    def embed_documents(self, texts):
-        self.calls.append(list(texts))
-        return [unit_vector(t) for t in texts]
-
-
-@pytest.fixture
-def corpus(tmp_path):
-    text = "LLM01:2025 Synthetic Risk\nDescription\n" + "\n\n".join(
-        f"Synthetic requirement {i}: " + "Validate a bounded security input. " * 30
-        for i in range(24))
-    source, _ = fixture_snapshot(tmp_path, [text])
-    chunking.chunk_document(source, tmp_path)
-    chunks, snapshot, pages = load_chunks(source, tmp_path)
-    assert len(chunks) > 8
-    return source, chunks, snapshot, pages, tmp_path
-
-
-def run(model, corpus, **kwargs):
-    source, chunks, _, _, root = corpus
-    return generate_corpus(model, [source], root,
-                           expected_chunks=kwargs.get("expected_chunks", len(chunks)))
+from support import fixture_snapshot
 
 
 def test_one_vector_per_chunk_association_and_no_persistence(corpus):

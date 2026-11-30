@@ -7,19 +7,13 @@ import json
 import logging
 import os
 from pathlib import Path
-import resource
-import sys
 import tempfile
 import time
 
 from app.ingestion.models import ExtractionError
 from app.ingestion.pdf import checked_path, load_sources
 from .assets import EmbeddingError, PROJECT_ROOT, acquire_model
-
-
-def peak_rss_bytes() -> int:
-    value = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    return int(value if sys.platform == "darwin" else value * 1024)
+from .generation import peak_rss_bytes
 
 
 def main() -> int:

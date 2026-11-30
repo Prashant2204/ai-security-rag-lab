@@ -15,8 +15,8 @@ from pydantic import SecretStr
 import pytest
 
 from app.generation import prompts, provider
-from test_retrieval import QueryModel, entry
-from test_rag import evidence_text
+from support import QueryModel, entry
+from support import evidence_text
 
 IDENTITY = ("synthetic-security", "1", "a" * 64)
 POLICY = frozenset({IDENTITY})

@@ -12,7 +12,7 @@ from langchain_core.vectorstores import InMemoryVectorStore
 
 from app.embeddings import evaluation
 from app.embeddings.assets import EmbeddingError
-from test_retrieval import QueryModel, entry
+from support import QueryModel, entry
 
 
 @pytest.fixture
@@ -209,3 +209,49 @@ def test_cli_rejects_bad_labels_before_model_load(labeled, monkeypatch, capsys):
     monkeypatch.setattr(local, "LocalEmbeddings", forbidden)
     assert evaluation.main() == 1
     assert json.loads(capsys.readouterr().out) == {"status": "failed", "error": "evaluation_failed"}
+
+
+@pytest.mark.parametrize("problem", ["empty", "duplicate_source", "duplicate_chunk", "corrupt_snapshot"])
+def test_shared_reference_loader_preserves_validation_and_error_contracts(tmp_path, monkeypatch, problem):
+    from app.embeddings import preflight
+    from app.generation import rag
+    from app.generation.provider import GenerationError
+    from app.ingestion.chunking import chunk_document
+    from support import fixture_snapshot
+
+    source, _ = fixture_snapshot(tmp_path, ["Synthetic independent evidence."])
+    chunk_document(source, tmp_path)
+    sources = [source]
+    if problem == "empty":
+        sources = []
+    elif problem == "duplicate_source":
+        sources *= 2
+    elif problem == "duplicate_chunk":
+        original = preflight.load_chunks(source, tmp_path)
+        sources.append(source.model_copy(update={"source_id": "another-source"}))
+        monkeypatch.setattr(preflight, "load_chunks", lambda *args: original)
+    else:
+        (tmp_path / source.source_id / source.version / "chunking/current.json").write_text("invalid")
+    code = "invalid_chunk_snapshot" if problem == "corrupt_snapshot" else "invalid_evidence_provenance"
+    with pytest.raises(EmbeddingError, match="^" + code + "$"):
+        evaluation.references(sources, tmp_path)
+    error_type = EmbeddingError if problem == "corrupt_snapshot" else GenerationError
+    with pytest.raises(error_type, match="^" + code + "$"):
+        rag.load_references(sources, tmp_path)
+
+
+def test_shared_reference_calls_return_independent_original_records(tmp_path):
+    from app.generation import rag
+    from app.ingestion.chunking import chunk_document
+    from support import fixture_snapshot
+
+    source, _ = fixture_snapshot(tmp_path, ["Synthetic independent evidence."])
+    chunk_document(source, tmp_path)
+    first, first_pages = evaluation.references([source], tmp_path)
+    second, second_pages = rag.load_references([source], tmp_path)
+    assert first == second and first_pages == second_pages
+    cid = next(iter(first))
+    first[cid]["source_spans"][0]["start"] = 999
+    first_pages[source.source_id, 1] = "Changed in caller memory."
+    assert second[cid]["source_spans"][0]["start"] == 0
+    assert second_pages[source.source_id, 1] == "Synthetic independent evidence."

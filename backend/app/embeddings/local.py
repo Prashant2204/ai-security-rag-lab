@@ -5,9 +5,8 @@ import hashlib
 from importlib.metadata import version
 
 from app.ingestion.chunking import canonical
-from app.ingestion.models import ChunkRecord, PageRecord
 from .assets import EmbeddingError, MODEL_DIR, MODEL_ID, REVISION, configure_environment, verify_model
-from .preprocessing import policy_configuration, prepare_chunk_input
+from .preprocessing import policy_configuration
 
 MAX_TOKENS = 512
 DIMENSIONS = 384
@@ -100,13 +99,6 @@ class LocalEmbeddings:
     @property
     def configuration_fingerprint(self) -> str:
         return hashlib.sha256(canonical(self.configuration)).hexdigest()
-
-    def embed_chunks(self, chunks: list[ChunkRecord], pages: list[PageRecord]) -> list[list[float]]:
-        """Use the same source-bound input views as preflight. Never mutate a chunk."""
-        if not isinstance(chunks, list) or len(chunks) > MAX_INPUTS:
-            raise EmbeddingError("invalid_embedding_batch")
-        views = [prepare_chunk_input(chunk, pages) for chunk in chunks]
-        return self.embed_documents([view.text for view in views])
 
     def _token_ids(self, prepared: str) -> list[int]:
         # Mirrors the pinned Sentence Transformers Transformer.tokenize preprocessing.

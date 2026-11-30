@@ -10,35 +10,9 @@ import sys
 import pytest
 
 from app.ingestion import chunking, pdf
-from app.ingestion.models import ChunkConfig, ExtractionError, Limits, PageRecord, Source
+from app.ingestion.models import ChunkConfig, ExtractionError
 from pydantic import ValidationError
-
-
-def fixture_snapshot(tmp_path, texts, source_id="owasp-llm-top10"):
-    source = Source(
-        source_id=source_id, version="1.0", title="Synthetic security document",
-        canonical_url="https://example.org/source", language="en", publication_date=None,
-        attribution_project="Synthetic test project", license={"spdx_id": "MIT"},
-        redistribution="not_approved_by_project", input_relative_path="synthetic.pdf",
-        sha256="a" * 64, page_count=len(texts),
-    )
-    version = tmp_path / source.source_id / source.version
-    run = version / "runs" / ("1" * 32)
-    run.mkdir(parents=True)
-    (version / "current.json").write_text(json.dumps({"run_id": run.name}))
-    pages = [PageRecord(source_id=source_id, version=source.version, document_sha256=source.sha256,
-                        pdf_page_number=i + 1, page_label=str(i), original_text=t,
-                        text=pdf.normalize_text(t), status="ok" if t.strip() else "no_text", warnings={})
-             for i, t in enumerate(texts)]
-    (run / "pages.jsonl").write_text("".join(p.model_dump_json() + "\n" for p in pages))
-    metadata = {"schema_version": "1.0", "source": source.model_dump(), "extraction": {
-        "status": "complete", "limits": Limits().model_dump(), "page_count": len(pages),
-        "empty_pages": [p.pdf_page_number for p in pages if not p.text], "warnings": {},
-        "quality_review_required": any(not p.text for p in pages),
-        "pages_sha256": hashlib.sha256((run / "pages.jsonl").read_bytes()).hexdigest(),
-    }}
-    (run / "document.json").write_text(json.dumps(metadata))
-    return source, run
+from support import fixture_snapshot
 
 
 def build(tmp_path, texts, source_id="owasp-llm-top10", config=None):

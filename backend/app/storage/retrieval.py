@@ -56,10 +56,10 @@ class PostgresRetriever:
                     raise EmbeddingError("retrieval_snapshot_mismatch")
                 self.corpus_id = expected_id
                 self._header = {k: v for k, v in active.items() if k not in {"active", "created_at"}}
-                store = _verify_saved(connection, expected_id, descriptor, model, sources,
+                entries = _verify_saved(connection, expected_id, descriptor, model, sources,
                                       processed_root, expected_chunks)
                 self._entries = {}
-                for ordinal, (cid, entry) in enumerate(store.store.items()):
+                for ordinal, (cid, entry) in enumerate(entries.items()):
                     self._entries[cid] = {"ordinal": ordinal, "text": entry["text"],
                                           "metadata": entry["metadata"],
                                           "vector_sha256": vector_hash(entry["vector"])}

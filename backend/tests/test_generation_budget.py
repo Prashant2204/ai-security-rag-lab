@@ -11,7 +11,9 @@ from langchain_core.messages import HumanMessage
 import pytest
 
 from app.generation import budget, provider
-from test_generation_provider import completion, deny_network, run, settings, SYNTHETIC_KEY
+from support import run_provider as run, settings, SYNTHETIC_KEY
+
+pytestmark = pytest.mark.usefixtures("deny_network")
 
 
 def request(text="Synthetic text.", **extra):
@@ -139,8 +141,7 @@ def test_acquisition_failure_never_publishes_a_tokenizer(tmp_path, monkeypatch, 
     assert not list(directory.glob(".pending-*"))
 
 
-def test_live_gate_ignores_environment_and_rejects_before_http_construction(monkeypatch):
-    assert provider.LIVE_INFERENCE_ENABLED is False
+def test_unrelated_environment_flags_cannot_enable_transport(monkeypatch):
     monkeypatch.setenv("GROQ_LIVE_ENABLED", "true")
     monkeypatch.setenv("LIVE_INFERENCE_ENABLED", "true")
     def fail(**kwargs): pytest.fail("live HTTP transport constructed")
@@ -150,20 +151,20 @@ def test_live_gate_ignores_environment_and_rejects_before_http_construction(monk
         asyncio.run(provider.generate_structured([HumanMessage(content="test")], settings()))
 
 
-def test_prepared_live_transport_branch_uses_zero_retries_without_network(monkeypatch):
+def test_opted_in_transport_uses_zero_retries_without_network(monkeypatch):
     calls = []
     def fake(**kwargs):
         calls.append(kwargs)
         return httpx.MockTransport(lambda request: pytest.fail("HTTP dispatched"))
     monkeypatch.setattr(httpx, "HTTPTransport", fake)
     monkeypatch.setattr(httpx, "AsyncHTTPTransport", fake)
-    # Test only the dormant factory; no invocation, source permission or real HTTP.
+    # Test only the opted-in factory; no invocation, source permission or real HTTP.
     from app.generation.local_policy import LiveSession
     assert all(type(t) is httpx.MockTransport for t in provider._transports(None, settings(local_live_inference_enabled=True), LiveSession()))
     assert calls == [{"retries": 0}, {"retries": 0}]
 
 
-def test_prepared_transport_setup_error_is_sanitized_without_network(monkeypatch, capfd, caplog):
+def test_opted_in_transport_setup_error_is_sanitized_without_network(monkeypatch, capfd, caplog):
     def fail(**kwargs): raise RuntimeError(SYNTHETIC_KEY)
     from app.generation.local_policy import LiveSession
     monkeypatch.setattr(httpx, "HTTPTransport", fail)

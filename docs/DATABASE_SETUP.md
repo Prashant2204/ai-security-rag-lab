@@ -112,8 +112,9 @@ are `knowledge.corpora`, `documents`, `chunks` and `embeddings`; the technical
 `public.schema_migrations` table records migration history.
 
 `import` reuses approved source loading, immutable snapshot validation, local
-embedding generation and the existing index association/provenance validator.
-The temporary in-memory store is a validation step only, not a serving fallback.
+embedding generation and the shared `embeddings.validation.validate_corpus`
+association/provenance validator. Import and readback use validated plain entries;
+they do not construct a LangChain memory store or provide a serving fallback.
 No extraction, chunk rewriting, external inference or model downloads occur.
 Original deterministic chunk IDs, complete source/license records, original
 text/body, page spans and embedding input/configuration hashes are retained.
@@ -169,8 +170,8 @@ with connect(read_only=True) as connection:
 Startup pins the active corpus, verifies its source/snapshot/configuration identity
 and all saved vector associations against independent local snapshots, and retains
 original metadata plus vector hashes. It does not retain corpus vectors or perform
-document inference. The existing temporary in-memory validator is released after
-initialization. Keep the caller-owned connection open for sequential local use;
+document inference. Temporary validated entries/vectors are released after
+initialization; no memory search store is constructed. Keep the caller-owned connection open for sequential local use;
 sharing one retriever concurrently is not supported in this milestone.
 
 Queries use the approved `embed_query` path (one query prefix, unchanged exact token

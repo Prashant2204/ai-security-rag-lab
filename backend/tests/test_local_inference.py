@@ -12,8 +12,10 @@ from app.api import boundary, runtime
 from app.generation import budget, prompts, provider, rag
 from app.generation.local_policy import LiveSession
 from app.main import create_app
-from test_generation_provider import MESSAGES, completion, deny_network, settings
-from test_rag import demo, response_for, QUESTION
+from support import MESSAGES, completion, settings
+from support import response_for, QUESTION
+
+pytestmark = pytest.mark.usefixtures("deny_network")
 
 
 def test_opt_in_is_strict_backend_only_and_never_mutates_environment(tmp_path, monkeypatch):

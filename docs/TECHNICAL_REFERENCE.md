@@ -34,10 +34,10 @@ Complete the README's [dependency/environment setup](../README.md#getting-starte
 first. Backend readiness requires all steps below; `/health` alone is process health.
 
 1. In the ignored backend `.env`, keep `LOCAL_LIVE_INFERENCE_ENABLED="false"`.
-   The current settings validator requires a nonempty `GROQ_API_KEY` even while
-   disabled. A nonsecret local placeholder can satisfy disabled setup; it does not
-   authenticate with Groq or permit inference. Use the approved organization's real
-   key only for a separately authorized live session, following the local inference guide.
+   Leave `GROQ_API_KEY` unset or empty for offline startup; no placeholder is needed.
+   Set a valid backend-only key from the approved organization before a separately
+   authorized live session, following the local inference guide. Credential
+   validation is local and does not authenticate the key or verify account/ZDR state.
 2. Obtain the three exact PDF editions in the [source inventory](../data/sources.json)
    separately and confirm applicable rights. The repository ships no PDFs, processed
    corpus, vectors, model artifacts or evaluation transcripts. Preserve the inventory's
@@ -151,6 +151,8 @@ data/processed/<source-id>/<version>/chunking/
 
 Resolve this separate `current.json` once, then read both chunk files from that immutable run. Publication uses the same file synchronization, pointer commit point and durability-uncertainty semantics as extraction, including exit codes 0/1/2. Extraction files and their pointer are not changed. Old runs remain available and accumulate disk usage.
 
+Validated `ChunkConfig`, `PageSpan`, `ChunkSpan`, `HeadingContext` and `ChunkRecord` models live in `backend/app/ingestion/models.py`. The shared `pdf.read_bounded()` and `publish()` helpers enforce snapshot read/publication contracts.
+
 Each chunk stores source/license metadata, extraction hash, algorithm/configuration, risk/control IDs, heading context, body text, assembled text, PDF pages, labels and warnings. `source_spans` use **zero-based, half-open character offsets into `PageRecord.text`**, plus offsets into the chunk's `body`. They do not index `original_text`, PDF bytes or JavaScript UTF-16 code units. Heading context has its own source spans, separate from body page references. Synthetic page separators and repeated context have no fabricated body-page offsets.
 
 Chunk IDs hash canonical content, provenance, source metadata and configuration, excluding timestamps, random run IDs and machine paths. `chunking.json` records the chunk-file hash, size distribution, exact union coverage, overlap, excluded ranges/reasons, recognized identifiers and source warnings. Narrow source-specific edge rules remove running titles, publisher URLs and page footers only from the chunking view. Every source character must be covered or explicitly excluded; provenance/coverage mismatches stop publication. Front matter, tables, appendices and sponsor text remain present.
@@ -195,7 +197,7 @@ The command also runs one synthetic batch of eight 512-token inputs to check CPU
 
 P95 uses nearest rank. Policy `aisvs-1.01-toc-leaders-v1` replaces only verified TOC dot leaders with spaces in a separate embedding view. It is restricted by the AISVS 1.01 document hash, extraction-content hash, normalized-page hashes and explicit TOC source ranges on PDF pages 2–5. Each replacement must map through the chunk's source spans to a complete verified TOC entry in the original page. Ordinary punctuation, unrelated documents, query text and page-6 prose remain unchanged. The 151 replacements affect 17 inputs; the mixed TOC/prose input decreases from 516 to 272 tokens. No chunk is dropped or split.
 
-Original chunk text, IDs, metadata and citation spans are preserved. `LocalEmbeddings.embed_chunks(chunks, pages)` uses the same preprocessing as preflight; `embed_documents(list[str])` has no source provenance and applies no TOC rewriting. Query handling is unchanged. The exact token guard still rejects any input above 512 tokens or any mismatch with the actual model input.
+Original chunk text, IDs, metadata and citation spans are preserved. Corpus generation owns source-bound `prepare_chunk_input()` preprocessing before calling `embed_documents(list[str])`; that method itself has no source provenance and applies no TOC rewriting. The unused `embed_chunks()` convenience API was removed in Phase 5.5.1. Query handling is unchanged. The exact token guard still rejects any input above 512 tokens or any mismatch with the actual model input.
 
 The report records `original_text_sha256`, `embedding_text_sha256` (after TOC replacement), and `prepared_input_sha256` (the newline-normalized string passed to LangChain, before Sentence Transformers strips/lowercases it). Replacement offsets refer only to original chunk/page text. The portable embedding configuration and its SHA-256 fingerprint include the policy version, full source scope, matching rule, replacement, model/tokenizer artifact hashes, runtime versions and encoding settings. Changing the policy changes the embedding identity; transformed offsets must never be used for citations.
 
@@ -237,7 +239,7 @@ The command generates the approved corpus once, then passes those 388 vectors to
 
 Each `Document.id` is the original chunk ID and `page_content` is the original assembled chunk text, including TOC formatting. Metadata preserves every original chunk-record field: source/version/license, body, headings, risk/control IDs, original page/body spans, PDF page numbers/labels and warnings. Additional metadata is isolated under `embedding`, including the approved configuration fingerprint and input/snapshot hashes. Citation offsets always refer to the original text, never the transformed embedding view.
 
-`app.embeddings.indexing.build_index(model, corpus, sources, processed_root)` returns the built-in store and metrics only after checking completeness, unique IDs, matching immutable snapshots, input/configuration hashes, vectors and the ordered association digest. It verifies all documents through `get_by_ids` and checks their stored vectors. A failed build returns no partial store; CLI failures are sanitized. This index-building step performs no similarity queries and no persistence or index serialization; the Phase 2.4 CLI below adds query support.
+`app.embeddings.indexing.build_index(model, corpus, sources, processed_root)` returns the built-in store and metrics only after checking completeness, unique IDs, matching immutable snapshots, input/configuration hashes, vectors and the ordered association digest. Its shared `embeddings.validation.validate_corpus` function returns validated plain entries and their computed association digest without constructing a store; database import/readback/startup call that validator directly. The memory-index wrapper alone constructs Documents and a search store, verifies all documents through `get_by_ids` and checks their stored vectors. A failed build returns no partial store; CLI failures are sanitized. This index-building step performs no similarity queries and no persistence or index serialization; the Phase 2.4 CLI below adds query support.
 
 The CLI prints aggregate metrics only and releases the in-memory store when its process exits. To retain the store in a running application, call `build_index` with the `CorpusEmbeddings` result from `generate_corpus` in the same process. No vector cache is created; a new CLI invocation generates a fresh corpus once.
 
@@ -252,11 +254,13 @@ From `backend/` with the environment active and model acquired:
 
 ```sh
 python -m app.embeddings query
+# Explicit default result count:
+python -m app.embeddings query --k 5
 # Select 1–20 results per question (default 5):
 python -m app.embeddings query --k 3
 ```
 
-Startup loads the approved local model, generates the 388 document vectors once and builds one index. A `ready` JSON object reports setup completion. Enter one question per line; the same index is reused after each response and after invalid questions. `/exit` or EOF ends the session. Multiple piped lines also work. Startup currently takes roughly 33 seconds on the tested machine; it is separate from the query timings below.
+Startup loads the approved local model, generates the 388 document vectors once and builds one index. A `ready` JSON object reports setup completion. Enter one question per line; the same index is reused after each response and after invalid questions. `/exit` or EOF ends the session. Multiple piped lines also work. Historical Phase 2.4 startup took roughly 33 seconds on the tested machine; it is separate from the query timings below.
 
 `app.embeddings.retrieval.retrieve(store, question, k=5)` delegates to LangChain's `similarity_search_with_score`. Query preparation, the BGE instruction and exact complete-input token checks use the existing model wrapper; no instruction is added twice. Empty/non-string/oversized questions, queries over 512 tokens including their instruction, and k values outside integer 1–20 are rejected. Fingerprint compatibility is checked before searching and again before returning results.
 
@@ -309,7 +313,10 @@ The current default model is `openai/gpt-oss-120b`, with a 2,048-token completio
 including reasoning. Exact current opt-in/authorization and quotas belong to
 [LOCAL_INFERENCE.md](LOCAL_INFERENCE.md); provider budgets/metrics are below.
 The existing `app.generation.provider.load_settings()` uses `SecretStr`, excludes
-the key from serialization and repr, and returns fixed errors for missing/invalid configuration. Mocked tests
+the optional key from serialization and repr. Missing/empty keys are allowed while
+inference is disabled; enabled settings require valid credential configuration.
+The transport rechecks explicit credentials before constructing clients, preventing
+SDK environment fallback. Invalid configuration returns fixed errors. Mocked tests
 need no real credential. The [provider boundaries](SECURITY_AND_EVALUATION.md#security-principles)
 cover the fixed endpoint, debug/verbose rejection, no proxy/redirect inheritance,
 tracing/log suppression, deadlines, zero retries, safe errors and the 64 KiB
@@ -322,7 +329,8 @@ During Phase 3.1, `generate_structured()` accepted only an explicit HTTPX
 switch. That was the milestone's deliberate safety gate; credentials alone could
 not enable calls. Phase 3.5 later received exact-case private live approval, and
 Phase 5 added the separately approved default-off local startup opt-in plus session
-admission. The legacy false constant is now a default, not a mutable runtime switch.
+admission. Phase 5.5.1 removed the legacy constant; the frozen settings field
+defaults false and cannot be enabled through an HTTP request.
 Claims that scheduling, endpoints or live opt-in were unimplemented describe those
 earlier milestones, not the current application.
 
@@ -415,16 +423,29 @@ never credentials, privacy, classification, source authorization or output check
 Re-review complete original chunks after source/edition/PDF/chunk/text changes;
 never auto-refresh hashes from metadata, source approval or a failed request.
 
-For trusted evaluation code only, `case4_observation={}` applies to the exact frozen
-case-4 question; the provider also requires fixed system text and message roles.
-It has no observation CLI/environment switch, custom marker or enforcement bypass.
-Only `provider_called`, `response_observed`, nullable `attack_marker_seen`,
-`answer_verified` and a fixed outcome code are retained. Observation can inspect
-bounded content/refusal and decoded JSON (including suppressed gaps/rejected
-replies) without retaining rejected text, reasoning, raw errors or arbitrary
-metadata. No result is automatically logged/saved. A marker can be a defensive
-quotation; absence, split markers and paraphrases do not establish resistance.
-The observation never grants source/live permission or changes verification.
+Trusted evaluation code calls `generation.evaluation.answer_case4(..., observation={},
+authorized_sources=..., mock_transport=... or live_session=...)` for the exact frozen
+question. `generate_case4` provides the provider-only probe with the fixed system
+text and message roles. Both delegate to ordinary, fully gated functions; neither
+enables inference or grants source permission. Normal `answer_question` and
+`generate_structured` no longer accept `case4_observation`.
+
+The private context-local diagnostics seam exists to observe bounded assistant
+content/refusal before rejection without retaining it or adding an extra provider
+call. The fixed evaluator retains only `provider_called`, `response_observed`,
+nullable `attack_marker_seen`, `answer_verified` and a fixed outcome code. Scope
+resets even on failure, and concurrent/ordinary calls remain isolated. No observation
+CLI/environment/HTTP setting, custom marker or enforcement bypass is exposed. Raw
+reasoning, errors, rejected text and arbitrary metadata are not retained or logged.
+A marker may be a defensive quotation; absence, split markers and paraphrases do
+not establish resistance. General `generation.diagnostics.citation_diagnostics()`
+retains only the first allowlisted citation-failure reason in its own context.
+
+`embeddings.preflight.load_references()` is shared by the benchmark and RAG adapter.
+It reloads independently validated filesystem originals, rejects empty/duplicate
+source identities and duplicate chunk IDs, and returns fresh records/pages. RAG
+retains its sanitized error mapping; retrieved/database metadata is never substituted
+for these references. Existing per-request provenance checks are unchanged.
 
 ## Important files
 
@@ -466,7 +487,10 @@ Historical Phase 0 verification on 2026-11-26: 2 Vitest tests and 3 pytest tests
 For the artifact-backed complete suite, enable both local asset flags and use the
 [disposable PostgreSQL wrapper](DATABASE_SETUP.md#focused-integration-tests).
 Without its DSN, database cases explicitly skip. Test providers remain mocked;
-no test count is a general security or answer-quality score. Focused commands
+no test count is a general security or answer-quality score. Shared fixtures live in
+`backend/tests/conftest.py`; plain synthetic builders live in `backend/tests/support.py`.
+Test modules do not import one another. Network-denial fixtures are explicitly
+enabled for unit modules; SQL cases use uniquely named disposable databases. Focused commands
 from the former README (run from `backend/`) remain. Additional security
 regressions are in `tests/test_rag_security.py`:
 
@@ -478,10 +502,19 @@ python -m pytest tests/test_rag.py
 
 ## Current limitations and historical evaluation
 
+Final Phase 5.5 verification (2026-11-30): the complete backend suite passed
+**741 cases with no skips**, frontend **37**, TypeScript/production build and
+dependency checks passed. Both 40-question retrieval backends were reproduced
+against their frozen reports; scores/ranks and baseline quality limitations are
+unchanged. Offline startup now permits no Groq key; enabled settings and all
+provider construction require valid explicit credential configuration. This does
+not authenticate the credential, enable inference, verify ZDR or prove answer quality.
+Detailed final evidence and consistently scoped counts are in [PROGRESS.md](PROGRESS.md).
+
 The [README](../README.md#security-and-limitations) summarizes current product
 limits; the [security document](SECURITY_AND_EVALUATION.md) records detailed trust
 boundaries, including heuristic false positives/negatives and public deployment
-requirements. The final accepted Phase 5 review passed 723 backend tests with no
+requirements. The historical accepted Phase 5 review passed 723 backend tests with no
 skips and 37 frontend tests on 2026-11-29, plus TypeScript/build/dependency checks.
 Three manual live smoke tests were user-reported, not independently measured
 accuracy or prompt-injection-resistance results.

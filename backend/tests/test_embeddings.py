@@ -3,8 +3,6 @@
 import hashlib
 import json
 import os
-from pathlib import Path
-import socket
 
 import pytest
 
@@ -15,7 +13,7 @@ from app.embeddings.local import (
 )
 from app.embeddings.preflight import length_statistics, load_chunks, preflight
 from app.ingestion import chunking
-from test_chunking import fixture_snapshot
+from support import fixture_snapshot
 
 
 @pytest.fixture
@@ -233,25 +231,6 @@ def test_snapshot_corruption_is_rejected(synthetic_chunks, corruption):
 def test_length_statistics_nearest_rank():
     assert length_statistics(list(range(1, 101))) == {
         "count": 100, "min": 1, "median": 50.5, "p95": 95, "max": 100}
-
-
-@pytest.fixture(scope="module")
-def real_model():
-    if os.environ.get("RUN_LOCAL_EMBEDDING_TESTS") != "1":
-        pytest.skip("set RUN_LOCAL_EMBEDDING_TESTS=1 after explicit model acquisition")
-    # Fail socket connection attempts during both model loading and inference.
-    original_connect = socket.socket.connect
-    original_connect_ex = socket.socket.connect_ex
-
-    def deny(*args, **kwargs):
-        raise AssertionError("network access during offline model test")
-
-    socket.socket.connect = socket.socket.connect_ex = deny
-    try:
-        yield LocalEmbeddings()
-    finally:
-        socket.socket.connect = original_connect
-        socket.socket.connect_ex = original_connect_ex
 
 
 def test_real_cpu_configuration(real_model):

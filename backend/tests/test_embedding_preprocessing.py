@@ -1,6 +1,5 @@
 """Synthetic source-bound TOC preprocessing and real forward-input regressions."""
 
-from copy import deepcopy
 import hashlib
 import json
 
@@ -12,33 +11,6 @@ from app.embeddings.local import LocalEmbeddings, prepare_input
 from app.embeddings.preflight import preflight
 from app.embeddings.preprocessing import prepare_chunk_input, text_hash
 from app.ingestion import chunking
-from test_chunking import fixture_snapshot
-from test_embeddings import real_model
-
-
-@pytest.fixture
-def toc_snapshot(tmp_path, monkeypatch):
-    first = "C2.1 Synthetic controls " + "." * 1000 + " 16"
-    second = "C2.2 Other controls " + "." * 16 + " 17"
-    toc = ("Table of Contents\n" + first + "\n"
-           "Keep ellipses ..., 1.2.3 and 192.0.2.1.\n"
-           "Technical literal ........suffix without a page target.\n" + second)
-    texts = ["Synthetic cover", toc + "\nOutside verified range ........ 7",
-             "About the synthetic standard.\nRetain ..., 1.2.3, 192.0.2.1 and https://example.org/a.b.\n"
-             "Prose example ........ 7\nCopyright and license information."]
-    source, _ = fixture_snapshot(tmp_path, texts, source_id="owasp-aisvs")
-    chunking.chunk_document(source, tmp_path)
-    metadata, pages = chunking.load_snapshot(source, tmp_path)
-    chunks, _ = chunking.make_chunks(source, metadata, pages, chunking.ChunkConfig())
-    policy = deepcopy(preprocessing.load_policy())
-    policy.update({"source_id": source.source_id, "source_version": source.version,
-                   "document_sha256": source.sha256,
-                   "extraction_sha256": metadata["extraction"]["pages_sha256"],
-                   "pages": {"2": {"start": toc.index(first), "end": len(toc),
-                                    "text_sha256": text_hash(pages[1].text)}}})
-    # Production policy stays pinned; synthetic fixtures explicitly substitute its scope.
-    monkeypatch.setattr(preprocessing, "load_policy", lambda: deepcopy(policy))
-    return source, pages, chunks, policy, tmp_path
 
 
 def test_production_policy_is_pinned_to_reviewed_edition_and_ranges():
@@ -177,7 +149,7 @@ def test_real_transformed_text_matches_langchain_and_transformer_input(toc_snaps
     monkeypatch.setattr(type(real_model._hf), "embed_documents", spy)
     handle = real_model._transformer.auto_model.register_forward_pre_hook(capture, with_kwargs=True)
     try:
-        vectors = real_model.embed_chunks(chunks, pages)
+        vectors = real_model.embed_documents([view.text for view in views])
     finally:
         handle.remove()
     assert len(vectors) == len(chunks)
@@ -191,6 +163,6 @@ def test_real_unrelated_input_and_query_still_reject_overflow(toc_snapshot, real
     c = next(c for c in chunks if real_model.token_count(c.text) > 512).model_copy(deep=True)
     c.source = c.source.model_copy(update={"source_id": "owasp-llm-top10"})
     with pytest.raises(EmbeddingError, match="^embedding_token_limit$"):
-        real_model.embed_chunks([c], pages)
+        real_model.embed_documents([prepare_chunk_input(c, pages).text])
     with pytest.raises(EmbeddingError, match="^embedding_token_limit$"):
         real_model.embed_query(c.text)

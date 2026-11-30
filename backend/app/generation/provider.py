@@ -14,7 +14,7 @@ from langchain_core.globals import get_debug, get_verbose
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_groq import ChatGroq
 from langsmith import tracing_context
-from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, SecretStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, SecretStr, field_validator, model_validator
 
 BACKEND_ENV = Path(__file__).resolve().parents[2] / ".env"
 GROQ_BASE_URL = "https://api.groq.com"
@@ -22,9 +22,6 @@ CHAT_COMPLETIONS_URL = GROQ_BASE_URL + "/openai/v1/chat/completions"
 CONNECT_TIMEOUT_SECONDS = 5.0
 REQUEST_DEADLINE_SECONDS = 45.0
 MAX_RESPONSE_BYTES = 65536
-# Default only, never a mutable runtime switch. Explicit settings + local session
-# are both required; HTTP requests cannot supply either.
-LIVE_INFERENCE_ENABLED = False
 
 
 class GenerationError(Exception):
@@ -34,19 +31,27 @@ class GenerationError(Exception):
 class GroqSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
-    api_key: SecretStr = Field(repr=False, exclude=True)
+    api_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
     model: str = Field(default="openai/gpt-oss-120b",
                        pattern=r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$")
-    local_live_inference_enabled: bool = Field(default=LIVE_INFERENCE_ENABLED, strict=True)
+    local_live_inference_enabled: bool = Field(default=False, strict=True)
     max_completion_tokens: int = Field(default=2048, strict=True, ge=1, le=2048)
 
     @field_validator("api_key")
     @classmethod
-    def validate_key(cls, value: SecretStr) -> SecretStr:
+    def validate_key(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None:
+            return None
         key = value.get_secret_value()
         if not key or len(key) > 512 or any(ord(c) < 33 or ord(c) > 126 for c in key):
             raise ValueError("invalid_api_key")
         return value
+
+    @model_validator(mode="after")
+    def require_live_key(self):
+        if self.local_live_inference_enabled and self.api_key is None:
+            raise ValueError("missing_groq_api_key")
+        return self
 
 
 def load_settings(env_file: Path = BACKEND_ENV) -> GroqSettings:
@@ -59,15 +64,15 @@ def load_settings(env_file: Path = BACKEND_ENV) -> GroqSettings:
             return os.environ.get(name, values.get(name, default))
 
         key = setting("GROQ_API_KEY")
-        if not key:
-            raise GenerationError("missing_groq_api_key")
         enabled = setting("LOCAL_LIVE_INFERENCE_ENABLED", "false")
         if enabled not in {"true", "false"}:
             raise GenerationError("invalid_groq_configuration")
+        if enabled == "true" and not key:
+            raise GenerationError("missing_groq_api_key")
         model = setting("GROQ_MODEL", "openai/gpt-oss-120b")
         if enabled == "true" and model != "openai/gpt-oss-120b":
             raise GenerationError("invalid_groq_configuration")
-        return GroqSettings(api_key=SecretStr(key), model=model,
+        return GroqSettings(api_key=SecretStr(key) if key else None, model=model,
                             local_live_inference_enabled=enabled == "true",
                             max_completion_tokens=int(setting("GROQ_MAX_COMPLETION_TOKENS", "2048")))
     except GenerationError:
@@ -111,13 +116,17 @@ class GenerationResponse(BaseModel):
 
 def _transports(mock_transport, settings: GroqSettings, live_session=None):
     """Only explicit backend settings plus a local session permit live wiring."""
-    if type(mock_transport) is httpx.MockTransport:
-        return mock_transport, mock_transport
     from .local_policy import LiveSession
 
-    if (mock_transport is not None or settings.local_live_inference_enabled is not True
+    mocked = type(mock_transport) is httpx.MockTransport
+    if not mocked and (mock_transport is not None or settings.local_live_inference_enabled is not True
             or settings.model != "openai/gpt-oss-120b" or type(live_session) is not LiveSession):
         raise GenerationError("external_transmission_not_approved")
+    if settings.api_key is None:
+        raise GenerationError("missing_groq_api_key")
+    GroqSettings.validate_key(settings.api_key)
+    if mocked:
+        return mock_transport, mock_transport
     return httpx.HTTPTransport(retries=0), httpx.AsyncHTTPTransport(retries=0)
 
 
@@ -155,7 +164,6 @@ def _safe_usage(value) -> dict:
 async def generate_structured(
     messages: list[SystemMessage | HumanMessage], settings: GroqSettings, *,
     mock_transport: httpx.MockTransport | None = None,
-    case4_observation: dict | None = None,
     live_session=None,
 ) -> GenerationResponse:
     """Use one structured SDK call, default-off or explicitly opted-in private local.
@@ -164,7 +172,7 @@ async def generate_structured(
     require the validated RAG path, exact source permission and startup opt-in.
     This function does not retrieve evidence, build prompts or verify citations.
     """
-    from .evaluation import initialize_provider_observation, observe_message
+    from .diagnostics import _observe
 
     # LangChain installs console callbacks independently of tracing/callbacks=[].
     # Reject unsafe global settings before constructing clients or the chain;
@@ -176,7 +184,7 @@ async def generate_structured(
                    or not isinstance(m.content, str) or not m.content.strip()
                    or len(m.content) > 65536 for m in messages)):
         raise GenerationError("invalid_generation_input")
-    initialize_provider_observation(messages, case4_observation)
+    _observe("request", messages)
 
     budget, usage = {}, {}
 
@@ -210,7 +218,7 @@ async def generate_structured(
             if (not isinstance(choice, dict) or not isinstance(choice.get("message"), dict)
                     or choice["message"].get("role") != "assistant"):
                 raise GenerationError("invalid_generation_response")
-            observe_message(choice["message"], case4_observation)
+            _observe("response", choice["message"])
             if choice["message"].get("refusal"):
                 raise GenerationError("generation_refused")
             usage.update(_safe_usage(payload.get("usage")))
@@ -259,8 +267,6 @@ async def generate_structured(
                         ):
                             raise GenerationError("invalid_generation_response")
                         result["parsed"]._metrics = {"usage": usage, "budget": budget, "provider_ms": elapsed_ms}
-                        if case4_observation is not None:
-                            case4_observation["outcome"] = "response_parsed"
                         return result["parsed"]
     except GenerationError:
         raise
@@ -283,6 +289,3 @@ async def generate_structured(
         raise GenerationError("generation_unavailable") from None
     except Exception:
         raise GenerationError("generation_failed") from None
-    finally:
-        if case4_observation is not None and case4_observation["outcome"] == "generation_started":
-            case4_observation["outcome"] = "generation_failed"

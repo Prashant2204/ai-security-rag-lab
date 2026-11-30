@@ -14,7 +14,7 @@ from app.embeddings.assets import EmbeddingError
 from app.embeddings.generation import (
     ChunkEmbedding, CorpusEmbeddings, EXPECTED_CHUNKS, generate_corpus,
 )
-from app.embeddings.indexing import build_index
+from app.embeddings.validation import validate_corpus
 from app.embeddings.local import DIMENSIONS, MAX_INPUTS
 from app.embeddings.preflight import load_chunks
 from app.ingestion.chunking import canonical
@@ -79,13 +79,13 @@ def _verify_saved(connection, corpus_id, descriptor, model, sources, processed_r
     saved = CorpusEmbeddings(tuple(records), header["configuration"], tuple(header["snapshots"]),
                              {"association_sha256": header["association_sha256"]})
     # Reuse the approved association/provenance validator without re-embedding.
-    store, _ = build_index(model, saved, sources, processed_root, expected_chunks=expected_chunks)
+    entries, _ = validate_corpus(model, saved, sources, processed_root, expected_chunks=expected_chunks)
     for row in rows:
-        entry = store.store[row["chunk_id"]]
+        entry = entries[row["chunk_id"]]
         original = {k: v for k, v in entry["metadata"].items() if k != "embedding"}
         if row["text"] != entry["text"] or row["body"] != original["body"] or row["record"] != original:
             raise StorageError("stored_corpus_mismatch")
-    return store
+    return entries
 
 
 def import_corpus(connection, model, sources: list[Source], processed_root: Path, *,
@@ -125,7 +125,7 @@ def import_corpus(connection, model, sources: list[Source], processed_root: Path
                 generated = generate_corpus(model, sources, processed_root, expected_chunks=expected_chunks)
                 if generated.configuration != configuration or generated.snapshots != tuple(snapshots):
                     raise StorageError("import_snapshot_changed")
-                store, _ = build_index(model, generated, sources, processed_root, expected_chunks=expected_chunks)
+                entries, _ = validate_corpus(model, generated, sources, processed_root, expected_chunks=expected_chunks)
                 connection.execute("""
                     INSERT INTO knowledge.corpora
                     (corpus_id, configuration, configuration_fingerprint, snapshots,
@@ -141,7 +141,7 @@ def import_corpus(connection, model, sources: list[Source], processed_root: Path
                     """, (corpus_id, source.source_id, source.version, source.sha256, snapshot["chunks_sha256"],
                           snapshot["extraction_sha256"], Jsonb(source.model_dump(mode="json"))))
                 for ordinal, record in enumerate(generated.records):
-                    entry = store.store[record.chunk_id]
+                    entry = entries[record.chunk_id]
                     original = {k: v for k, v in entry["metadata"].items() if k != "embedding"}
                     connection.execute("""
                         INSERT INTO knowledge.chunks (corpus_id, chunk_id, source_id, ordinal, text, body, record)
@@ -156,7 +156,7 @@ def import_corpus(connection, model, sources: list[Source], processed_root: Path
                     """, (corpus_id, record.chunk_id, fingerprint, Vector(list(record.vector)),
                           record.original_text_sha256, record.embedding_text_sha256,
                           record.prepared_input_sha256, record.tokens, vector_hash(record.vector)))
-                del store, generated
+                del entries, generated
             _verify_saved(connection, corpus_id, descriptor, model, sources, processed_root, expected_chunks)
             if model.configuration != configuration or model.configuration_fingerprint != fingerprint:
                 raise StorageError("embedding_configuration_changed")

@@ -5,21 +5,25 @@
 - Read relevant project documentation before implementing a task.
 - Work incrementally within the assigned scope.
 - Explain the implementation approach before making significant changes.
-- Do not introduce unnecessary dependencies or architectural complexity.
+- Check existing functionality before introducing new code.
+- Do not refactor unrelated functionality without approval.
 - Ask for approval before changing agreed architectural decisions.
 
 ## Code quality
 
-- Write simple, modular, readable and maintainable code.
+- Implement the simplest maintainable solution.
+- Avoid unnecessary abstractions, dependencies and duplicate functionality.
 - Follow TypeScript and Python best practices.
 - Add relevant automated tests for new functionality.
 - Run appropriate checks before marking a task complete.
+- Review modified code for technical debt before completing each task.
+- Preserve security boundaries, meaningful tests and evaluation capabilities.
 
 ## Security
 
 - Treat user input, retrieved documents and external responses as untrusted.
 - Enforce security boundaries through application code, not prompts alone.
-- Never expose secrets or commit credentials.
+- Never expose secrets.
 - Do not transmit sensitive information without authorization.
 - Follow least-privilege principles.
 
@@ -35,7 +39,7 @@
 - Explain important technical decisions in simple language.
 - Highlight trade-offs and alternatives when relevant.
 
-## Public repository standards
+## Repository standards
 
 - Use descriptive Conventional Commit messages.
 - Keep documentation concise, accurate and synchronized with implementation.

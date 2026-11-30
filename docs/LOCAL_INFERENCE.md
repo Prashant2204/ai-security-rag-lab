@@ -9,7 +9,9 @@ training/fine-tuning or permission to send sensitive information.
 
 ## Enable and restart for manual testing
 
-Preserve the existing ignored `backend/.env` and existing key. In a local editor,
+Preserve the existing ignored `backend/.env`. Offline startup allows `GROQ_API_KEY`
+to be unset or empty. Before enabling inference, configure a valid backend-only
+key in a local editor; then
 set exactly:
 
 ```dotenv
@@ -18,6 +20,8 @@ GROQ_MODEL="openai/gpt-oss-120b"
 GROQ_MAX_COMPLETION_TOKENS="2048"
 ```
 
+Missing/empty credentials reject enabled startup; malformed configured keys also
+reject safely. Validation checks local configuration, not provider authentication.
 `GROQ_API_KEY` must remain backend-only and belong to the previously confirmed
 Global ZDR organization. Never paste the key into chat, shell commands, source
 control or `VITE_` configuration. No credential-test/model-list/warm-up call is

@@ -17,24 +17,11 @@ from app.generation import provider, rag
 from app.ingestion.chunking import chunk_document
 from app.storage.corpus import import_corpus
 from app.storage.retrieval import PostgresRetriever
-from test_chunking import fixture_snapshot
-from test_corpus_generation import FakeModel, corpus, unit_vector
-from test_rag import QUESTION, invoke, response_for
-from test_storage import database_parameters, db, importer, load
-
-
-class RetrievalModel(FakeModel):
-    def __init__(self):
-        super().__init__()
-        self.queries = []
-
-    def token_count(self, text, *, query=False):
-        return len(prepare_input(text, query=True).split()) + 2 if query else super().token_count(text)
-
-    def embed_query(self, question):
-        prepared = prepare_input(question, query=True)
-        self.queries.append(prepared)
-        return unit_vector(prepared)
+from support import RetrievalModel
+from support import fixture_snapshot
+from support import unit_vector
+from support import QUESTION, invoke, response_for
+from support import importer, load_corpus as load
 
 
 @pytest.fixture
@@ -189,6 +176,26 @@ def test_database_rag_single_mock_call_and_unchanged_security_boundaries(db, tmp
             return response
         with pytest.raises(provider.GenerationError, match="^unsafe_generation_output$"):
             invoke(demo, private_output)
-        assert provider.LIVE_INFERENCE_ENABLED is False
+    finally:
+        db.execute("RESET ROLE")
+
+
+def test_database_import_and_retrieval_do_not_construct_a_memory_store(db, corpus, monkeypatch):
+    from langchain_core.vectorstores import InMemoryVectorStore
+
+    def deny(*args, **kwargs):
+        pytest.fail("database validation constructed a memory search store")
+
+    monkeypatch.setattr(InMemoryVectorStore, "__init__", deny)
+    model = RetrievalModel()
+    result = load(db, model, corpus)
+    document_calls = len(model.calls)
+    assert load(db, model, corpus) == {**result, "reused": True}
+    db.execute("SET ROLE rag_reader")
+    try:
+        source, chunks, _, _, root = corpus
+        retriever = PostgresRetriever(db, model, [source], root, expected_chunks=len(chunks))
+        assert len(retriever.retrieve("How can I restrict permissions?")["results"]) == 5
+        assert len(model.calls) == document_calls
     finally:
         db.execute("RESET ROLE")
