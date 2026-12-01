@@ -27,7 +27,7 @@ containers. Previous host embedding runs peaked around 0.8 GiB RSS; the cap is n
 a bound on the combined host/VM footprint. Imports retain the approved batch size
 of eight and CPU/FP32 model settings.
 
-The 388 raw vectors occupy about 0.57 MiB (388 × 384 × 4 bytes). PostgreSQL tables,
+The 912 current raw vectors occupy about 1.34 MiB (912 × 384 × 4 bytes). PostgreSQL tables,
 indexes, JSON provenance, WAL, volume initialization and the image need additional
 disk space. Keep roughly 1 GB free for the initial database/image, plus the
 existing model/snapshot storage. Old corpus versions are retained; cleanup and
@@ -151,8 +151,9 @@ records and their hashes or controls the local originals.
 `retrieve(question, k=5) -> dict`. The public `retrieve(backend, question, k=5)`
 accepts either the original LangChain in-memory store or `PostgresRetriever`.
 Both return the same rank, cosine score, original text, complete metadata,
-token count, fingerprint and timing fields. The in-memory algorithm remains
-unchanged for regression comparisons. Scores do not establish answerability.
+token count, fingerprint, retrieval-policy identifier and timing fields. Both backends
+use the Phase 7.2 dense/BM25 fusion policy. Scores remain cosine values and need not
+decrease with fused rank; neither ranks nor scores establish answerability.
 
 Trusted local application code can construct the database backend using the
 existing model, approved source list and processed directory:
@@ -169,7 +170,7 @@ with connect(read_only=True) as connection:
 
 Startup pins the active corpus, verifies its source/snapshot/configuration identity
 and all saved vector associations against independent local snapshots, and retains
-original metadata plus vector hashes. It does not retain corpus vectors or perform
+original metadata, lexical text statistics and vector hashes. It does not retain corpus vectors or perform
 document inference. Temporary validated entries/vectors are released after
 initialization; no memory search store is constructed. Keep the caller-owned connection open for sequential local use;
 sharing one retriever concurrently is not supported in this milestone.
@@ -177,9 +178,13 @@ sharing one retriever concurrently is not supported in this milestone.
 Queries use the approved `embed_query` path (one query prefix, unchanged exact token
 guards) and [pgvector cosine distance](https://github.com/pgvector/pgvector#querying),
 converted to similarity as `1 - distance`. SQL parameters carry vectors, corpus
-identity and k; question text is never interpolated into SQL. Exact scans have no
-HNSW/IVFFlat index, threshold, reranking or fallback. Exact distance ties use original
-corpus ordinal order; the memory backend retains its original tie behavior.
+identity and candidate IDs; question text is never interpolated into SQL. A CTE
+selects 20 exact cosine candidates and unions 20 BM25 candidates plus exact metadata
+ID matches. All fetched rows are verified before reciprocal-rank fusion (constant
+60), with exact IDs first, reference-only list bodies demoted within that priority,
+and cosine/ordinal breaking fusion ties. The final k remains
+bounded 1–20 (generation uses five). No HNSW/IVFFlat index, new database schema,
+threshold or fallback is introduced. One guarded query embedding supplies all distances.
 
 Each query uses a short repeatable-read/read-only transaction. Header/count checks
 and selected-row comparisons against startup-validated original records, embedding

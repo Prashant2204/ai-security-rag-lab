@@ -2051,3 +2051,228 @@ provider exploration, live inference, commits or pushes in this task.
   bypass remains explicitly deferred for local development and a public deployment
   blocker; no live-quality acceptance is claimed. No architecture/provider/retrieval/
   quota changes, new dependencies, live inference, unrelated refactoring, commits or pushes.
+
+## Phase 7.1 — Knowledge corpus and baseline PDF pilot — 2026-12-01
+
+- Froze 16 source-labelled questions before retrieval (12 new-source coverage,
+  two retained development regressions, two unsupported); measured the existing
+  three-document/388-chunk PostgreSQL corpus and reproduced all 200 historical v1
+  ranked IDs. Preserved frozen questions, labels, reports and original snapshots.
+- Matched both local PDFs byte-for-byte to official downloads. Recorded NCSC 1.0
+  (2023-11-27), its explicit OGL v3.0 text notice and image/logo exclusions; NIST
+  AI 600-1 July 2024, attribution, official publication reuse terms and third-party
+  exceptions. User approval covers local processing only; provider allowlist,
+  credentials/settings and public redistribution permissions remain unchanged.
+- Reused bounded extraction/chunking: both new PDFs have zero extraction warnings
+  or empty pages and 100% normalized-text coverage. Initial 1,600-character chunks
+  produced nine token overflows. Existing per-source 600/800-character settings
+  resolve these without new parsing, truncation or changed model configuration.
+- Imported and activated **5 documents / 798 chunks and vectors**: OWASP 88/199/101
+  unchanged, NCSC **114**, NIST **296**. New maximum input tokens **458/419**.
+  Retained the original SQL corpus inactive. Re-import reused saved vectors with
+  document embedding calls disabled; default-count retriever startup/readiness passed.
+- Only application change: reviewed expected cardinality **388 → 798**, after the
+  default import rejected the expanded corpus with `invalid_import_cardinality`.
+  No new parser/dependency, model/retriever change or source transmission permission.
+- Same-configuration pilot labelled Hit@5 **2/14 → 6/14**, MRR@5 **0.0952 → 0.3333**;
+  new-source intact-anchor hits **0/12 → 4/12**. These source-specific labels omit
+  equivalent evidence and score absent new sources zero by design. Exploratory
+  top-five interval-union coverage reaches **7/12**; no answer-quality claim.
+- Frozen v1 held-out Hit@5 **93.33%**, MRR@5 **0.6333** unchanged; development MRR
+  **0.5944 → 0.5889** (`aisvs-01` rank 3 → 4), Hit@5 still 80%. All returned
+  provenance checks pass. Unsupported requests still return neighbors; refusals
+  and live conversational quality were not evaluated.
+- Remaining chunk limitation: NIST action IDs survive as text, but **34/212** row
+  ranges span chunks; nine of 12 pilot anchors fit one chunk. New row-aware parsing
+  requires approval. Smaller chunks increase duplication; five new-source labelled
+  anchors remain incomplete in top five. Timing runs overlapped tests, so no latency
+  improvement/regression claim. No retrieval tuning followed the results.
+- **308 affected automated checks passed across runs**: 307 in the first run; the
+  one mocked-provider SQL test initially failed with the synthetic byte tokenizer,
+  then passed with required `RUN_LOCAL_GENERATION_TESTS=1`. Local embedding checks
+  and disposable PostgreSQL enabled; no provider dispatch. Updated current counts,
+  reproducible chunk settings and [evaluation details](../backend/evaluation/README.md#phase-71-local-corpus-pilot).
+  Raw evidence remains ignored. No live LLM inference, commit or push.
+
+### Phase 7.1 — Approved NIST row and cardinality corrections — 2026-12-01
+
+- Added table-scoped NIST action boundaries to the existing chunker, including the
+  two observed column-header forms. Reused control IDs, natural splitting and
+  provenance-backed scope headings. All **211 genuine action IDs** recognized;
+  the earlier 212-ID/34-split tally included one explanatory example. Actual prior
+  splits: 33 rows, eight risk-tag-only and 25 fragmented recommendations.
+- Complete recorded row ranges in one chunk **178/211 → 195/211**; every fragment
+  of all 211 rows carries its ID and source-backed scope. Sixteen long/full row
+  ranges still span chunks; all conditions are not guaranteed in every fragment.
+  Normalized-text coverage 100%, maximum NIST input **419 tokens**, no truncation.
+- Removed the fixed cardinality/default imports. Derive counts from validated
+  original chunk manifests, pin snapshot hashes, and preserve bounds, exact IDs,
+  independent source/vector checks and SQL readback. Explicit count assertions remain.
+- Rebuilt only NIST chunks, then imported the corrected corpus: **5 PDFs / 912
+  chunks and vectors** (NIST **410**, NCSC **114**, OWASP **388** unchanged).
+  Existing OWASP/NCSC snapshot files and all extraction files remain byte-identical;
+  prior SQL corpora retained. Model configuration, k=5 retrieval and source/provider
+  authorization unchanged. Idempotent re-import/startup verified without re-embedding.
+- Repeated the same pilot and frozen benchmarks, preserving labels/reports. Pilot
+  Hit@5 **6/14 → 8/14**, MRR@5 **0.3333 → 0.4524**. Three NIST gains; `nist-02`
+  regresses from rank 3 to outside top five. Frozen development **80% / 0.5889**
+  and held-out **93.33% / 0.6333** unchanged; provenance 100%. No post-result tuning,
+  generated-answer/refusal evaluation or controlled latency claim.
+- **344 affected checks passed** with local assets/disposable PostgreSQL and mocked
+  providers, including **14 new regression cases**. Production delta for this batch:
+  **+71 / -20 lines**, seven existing files, no new runtime module/dependency or
+  general-purpose parsing framework. [Full comparison](../backend/evaluation/README.md#phase-71-approved-corrections).
+  Raw evidence remains ignored. No live LLM inference, commit or push.
+
+## Phase 7.2 — Retrieval evaluation and improvement — 2026-12-01
+
+- Analyzed dense misses/ranks using frozen development and Phase 7.1 pilot labels.
+  Compared three fixed candidates: dense20/IDF reranking, dense20/BM25-20 RRF60,
+  and BM25-only diagnostic. Selected fusion before held-out confirmation; no grid,
+  label changes or post-held-out tuning. Previously inspected cases are not a new
+  blind test. Eight exact-ID probes were fixed before experiments.
+- Reused exact cosine SQL and validated local text; added BM25/RRF and exact
+  control/risk-metadata ID priority in the existing retrieval files. One query
+  embedding, final five originals, all fetched-candidate integrity checks, source
+  authorization, privacy and generation budgets remain. Lexical normalization
+  does not alter source/citation text. Scores remain cosine; ranks are fused.
+- Same corpus **5 PDFs / 912 chunks and stored vectors**, no rebuild/migration.
+  Development Hit@5/MRR **80% / 0.5889 → 93.33% / 0.7500**; pilot
+  **57.14% / 0.4524 → 71.43% / 0.6429**. ID probes **3/8 → 8/8**, all now rank 1.
+  Frozen held-out Hit@5/Recall **93.33% unchanged**, MRR **0.6333 → 0.6222**.
+  No supported hit/recall losses; rank regressions `llm-03` 1→2, `llm-02` 2→3,
+  `agentic-10` 1→3 remain explicit. Provenance 100%; original labels/reports preserved.
+- Remaining frozen misses `aisvs-03/06`; pilot `ncsc-04/05`, `nist-01/02`.
+  Known equivalent-evidence and split-anchor limitations remain. Unsupported inputs
+  still return neighbors; no answer/refusal/multilingual/security acceptance claim.
+- Interleaved warm local timing, **168 queries/policy**: median **41.11→50.32 ms**,
+  p95 **51.50→61.42 ms**, excluding startup; no concurrent tests, not an SLA.
+  Memory/SQL agree on all 200 frozen ranks and eight identifier result lists.
+- **314 affected tests passed**, local assets/disposable PostgreSQL, mocked providers.
+  Four new regressions preserve ID/prose boundaries, original text, extra-candidate
+  validation and authorization. Production delta for this batch: **+105 / -17 lines**
+  across three existing files; no new
+  runtime module/dependency or provider/source permission. [Full results](../backend/evaluation/README.md#phase-72-retrieval-evaluation-and-improvement).
+  No live LLM inference, commit or push; raw evidence remains ignored.
+
+## Phase 7.3 — Approved six-question answer evaluation — 2026-12-01
+
+- Executed the approved fixed questions once through the existing conversation,
+  PostgreSQL retrieval and inference diagnostics. User authorized selected pinned
+  NCSC/NIST excerpts to the existing Groq organization for this evaluation only,
+  confirming Global ZDR and quota. Source manifests/default allowlists unchanged;
+  process-local live scope closed. Corpus remains **5 PDFs / 912 chunks**.
+- **12 calls, no retries**, all HTTP 200 / `stop`; four answers released and two
+  rejected by existing response-shape validation. No privacy, authorization,
+  provenance, token-budget or citation-reference rejection. Minimum dispatch
+  interval **65.12 seconds**. Frozen benchmarks and application files unchanged.
+- Manual review: basic injection explanation mostly sound, with one uncited
+  vector-store detail. Contextual recommendations cite mappings/reference lists
+  rather than supporting controls; follow-up invents a PR workflow despite the
+  original no-tools constraints. Deployment tests substitute artifact provenance
+  for required human approval and incorrectly treat integrity checks as sufficient
+  for deployment. These are quality failures despite valid citation provenance.
+- Cross-framework and compliance cases fail `answer_needs_context_shape` and
+  `answer_insufficient_evidence_shape`; rejected text was not retained, so their
+  semantics remain unassessable. Live cross-framework evidence contains only
+  AISVS mappings; offline original-question replay recovers NIST MS-2.7-007 at
+  rank 1, indicating loss through routed retrieval, not a missing corpus action.
+  Exact routing query was not retained. NCSC absent from all live evidence;
+  NIST appears only in deployment-test evidence and is not cited in its answer.
+- Reviewed **11 released claims: 3 fully supported, 4 partial, 4 unsupported**
+  under whole-claim scope/condition criteria; no statistical accuracy claim.
+  Actual usage **23,857 tokens** (21,142 input / 2,715 completion; 828 reasoning
+  tokens included in completion), against **36,652 reserved**, versus 36,539
+  offline estimate. HTTP median **0.759 s**, range **0.435–2.986 s**, excluding
+  deliberate pacing; controlled run approximately 12 minutes, not an SLA.
+- **356 relevant checks passed, one skipped**, using the pinned local tokenizer,
+  mocked providers and backend Python path. No application changes, dependencies,
+  commits or pushes. Essential next work: retain user constraints/human approval,
+  retrieve and cite actual guidance while retaining explicit identifiers, and
+  correct status/shape consistency without relaxing validators or adding retries.
+  Private inputs, verified answers, assessments and diagnostics remain ignored in
+  `data/evaluation/phase7-3/`; no new evaluation framework or further live runs.
+
+### Phase 7.3 — Minimal offline corrective batch — 2026-12-01
+
+- Investigated Phase 6 history: scope/status instructions already existed, while
+  the search-hint override could discard IDs, reference lists competed with actual
+  guidance, and schema descriptions omitted the validator's field relationships.
+  Prior mocked passes established transport/security behavior, not semantic quality.
+- Reused identifier tokenization to retain registered IDs from the latest question;
+  demoted reference-only body starts within existing exact-ID/candidate priority.
+  Replaced repetitive routing/answer instructions with a shorter user-facts/scope
+  contract; clarified existing schema descriptions. Validators, source permissions,
+  model, two-call limits, token guards and the **5-PDF / 912-chunk** corpus unchanged.
+- Frozen development MRR **0.7500→0.7556**, held-out **0.6222→0.6333**; Hit/Recall
+  **93.33% unchanged**. Pilot **71.43% / 0.6429 unchanged**. No supported metric
+  regressions; provenance 100%, memory/SQL parity on all 200 ranks, eight ID probes
+  still rank 1. Q4 original-query reference lists **3→0**, all three frameworks
+  present; controlled dropped-ID routing replay recovers NIST action at rank 1.
+- **555 offline checks passed, two skipped**, including six new regressions and
+  disposable SQL integrity checks. Production delta **+87 / -67 lines**, four
+  existing files; no runtime module, dependency, framework, corpus rebuild or extra
+  call. Same-evidence reservation **36,652→36,562 tokens** after simplification.
+- Semantic relevance, human-approval fidelity and live status-shape success remain
+  unproven; validators still reject malformed responses. Narrow reference detection
+  and registered-ID-only preservation have explicit limits. [Results](../backend/evaluation/README.md#phase-73--minimal-offline-corrections).
+  No live inference, commit or push; historical evidence/benchmarks preserved.
+
+### Phase 7.3 — Corrected implementation live repeat — 2026-12-01
+
+- Reused identical six questions, acceptance criteria, model/corpus, two-call caps
+  and 65-second pacing. User reauthorized pinned NCSC/NIST excerpts for this run
+  only and confirmed Global ZDR/quota. **Stopped at Q5 `unsafe_generation_output`**
+  under the approved privacy stop rule: **four attempted questions / eight calls**,
+  no retries; Q3 deployment tests and Q4 cross-framework comparison **not run**.
+- Q1 remains mostly correct with the same unsupported vector-store detail. Q2 now
+  cites substantive controls rather than reference lists, but still transfers
+  PR-bot/agent scope to a no-tools assistant and mislabels C9.2/C9.6 material C9.5.
+  Q6's invalid status shape becomes a valid abstention, but its generic notice
+  omits the required explicit proof denial and missing implementation/test evidence.
+- Q5's previous off-scope answer becomes an output-guard rejection; nothing released.
+  Its seven retained source excerpts pass the visible-output check individually and
+  combined. Rejected generated text was not retained: exact trigger/field and genuine
+  sensitive output versus heuristic false positive remain unknown. No validator bypass.
+- Matched four-question usage **16,500→15,108 tokens (−8.44%)**; input
+  **14,815→13,739**, completion **1,685→1,369**, including **308 reasoning tokens**
+  in the repeat. Reservation **25,155→24,079**. Three of four answers released in
+  both runs; shape rejections **1→0**, output-guard rejections **0→1**. Five released
+  claims reviewed: **one full / four partial / zero unsupported**; changing claim
+  counts and rejected output prevent an aggregate accuracy comparison.
+- **222 protected files unchanged during execution**, including corrected application,
+  source permissions, corpus, frozen benchmarks and previous live evidence. Questions
+  and criteria byte-identical. No implementation/dependency changes, commits or pushes;
+  process-local live scope closed. Private comparison: `data/evaluation/phase7-3-repeat/live/`.
+  No completed six-question comparison or broader answer-quality acceptance claim.
+
+### Phase 7.4 — Approved minimal security corrections — 2026-12-01
+
+- Replaced unrestricted router `reply` prose with six enum codes mapped to bounded,
+  application-controlled English responses. Removed `ConversationCheck`, its prompt,
+  provider support and release call. Conversation now uses **one call**; security
+  guidance, translations and compliance retain the existing **two-call cited path**.
+  Misrouting may select irrelevant fixed text, but cannot release arbitrary uncited advice.
+- Same synthetic false approvals before/after: German security guidance and unsupported
+  compliance prose previously released with zero citations; both now reject at routing
+  schema validation after one mocked call. No second approval/repair path exists.
+  Added/updated focused multilingual, mixed-turn, compliance and fixed-code regressions;
+  retained source, privacy, citation, provenance and token-budget checks.
+- Reused private `answer_failure_reason` diagnostics for five fixed output categories:
+  sensitive data, unsafe Unicode, invalid text, instruction disclosure and internal error.
+  No rejected text, values, field/index details, new API fields or logger. First-only,
+  nested/concurrent isolation, combined-text privacy and fixed public errors remain.
+- **596 backend checks passed, two skipped** (575 core + 21 disposable PostgreSQL/API),
+  plus **68 frontend tests** and TypeScript checking. Corrected three pre-existing HTTP
+  test expectations to the already implemented 64-KiB / local-busy-503 contract;
+  HTTP guard code unchanged. No unrelated runtime fixes or new dependencies/framework.
+- Production delta **+41 / -80 lines**, net **-39**, across four existing generation
+  files. Source policies, corpus, frozen benchmarks, privacy detection, independent
+  citation/provenance validation and dispatch/budget guards preserved. Historical
+  live results remain unchanged; private fault-injection evidence is ignored under
+  `data/evaluation/phase7-4-corrections/`.
+- Limitations: fixed conversation text is English and less flexible; routing relevance,
+  semantic citation support and live quality remain unproven. Authentic citations can
+  still accompany unsupported claims; no compliance certification or broad injection
+  resistance is established. New reasons cannot reconstruct the old Q5 rejection.
+  No live inference, commit or push; public deployment acceptance remains unresolved.

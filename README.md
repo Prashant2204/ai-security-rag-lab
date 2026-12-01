@@ -74,6 +74,7 @@ Recorded verification: **2026-11-30** (automated checks and final live findings 
 | Frozen 40-question retrieval benchmark | Phase 5.5 reproduced memory/PostgreSQL: Hit@5 93.33%, MRR@5 0.6333; provenance 100%; original ranks/scores unchanged. Not repeated or altered in Phase 6.3 |
 | Phase 6.5 offline verification | Revised natural draft/review flow: 335 focused backend and 66 frontend checks; TypeScript/build passed. Mocked decisions verify gates, not semantic quality; manual acceptance remains unresolved |
 | Final Phase 6 live assessment | Four calls, three verified replies then reset rejection; S5 not run. Limited test-format improvement, unresolved contextual/clarification quality; 12,296 actual tokens |
+| Phase 7.2 local retrieval (2026-12-01) | Pilot Hit@5 57.14% → 71.43%; held-out Hit@5 93.33% unchanged, MRR 0.6333 → 0.6222. 314 affected checks passed; no live LLM inference. [Results and limits](backend/evaluation/README.md#phase-72-retrieval-evaluation-and-improvement) |
 | Manual live smoke tests | Three user-reported successful local tests; not an independent accuracy benchmark |
 
 MRR@5 is below the 0.75 target. Labels omit some equivalent evidence; the benchmark does not measure answer quality or security resistance. See [methodology](backend/evaluation/README.md), [technical results](docs/TECHNICAL_REFERENCE.md#current-limitations-and-historical-evaluation) and [review history](docs/PROGRESS.md).
@@ -145,9 +146,9 @@ Stop application servers with Ctrl+C. Stop the database with `docker compose --e
 
 ## Knowledge sources
 
-The reviewed corpus contains **388 chunks** from OWASP Top 10 for LLM Applications **2025**, OWASP AISVS **1.01**, and OWASP Top 10 for Agentic Applications **2026**. Exact source identities, credits and license evidence are in [data/sources.json](data/sources.json).
+The local Phase 7.1 pilot contains **5 PDFs / 912 chunks**: the original 388 OWASP chunks (LLM Top 10 **2025**, AISVS **1.01**, Agentic Top 10 **2026**), plus NCSC secure AI development **1.0** (114) and NIST AI **600-1, July 2024** (410). Exact identities, credits and license evidence are in [data/sources.json](data/sources.json); [pilot results and chunk-quality limits](backend/evaluation/README.md#phase-71-local-corpus-pilot) remain distinct from answer-quality acceptance.
 
-Selected source prose is governed by **CC BY-SA 4.0**, separately from the application license. No OWASP endorsement is implied. The two response screenshots use the approved screenshot-specific notices, including disclosure of the Agentic attribution ambiguity. This does not authorize publication of the corpus or additional source excerpts. See [source/license conditions](docs/LOCAL_INFERENCE.md#exact-source-and-license-scope) and the [verified source credits and screenshot licenses](docs/TECHNICAL_REFERENCE.md#verified-source-attribution-and-screenshot-licensing).
+OWASP source prose is governed by **CC BY-SA 4.0**, NCSC text by **OGL v3.0**, and NIST material by its recorded Technical Series reuse terms, separately from the application license. The two added sources are approved for local processing only; their external transmission and public redistribution remain unapproved. No OWASP endorsement is implied. The two response screenshots use the approved screenshot-specific notices, including disclosure of the Agentic attribution ambiguity. This does not authorize publication of the corpus or additional source excerpts. See [source/license conditions](docs/LOCAL_INFERENCE.md#exact-source-and-license-scope) and the [verified source credits and screenshot licenses](docs/TECHNICAL_REFERENCE.md#verified-source-attribution-and-screenshot-licensing).
 
 ## Security and limitations
 
@@ -163,6 +164,8 @@ Selected source prose is governed by **CC BY-SA 4.0**, separately from the appli
 **Completed:** Phase 5.5 technical debt fixes and code simplification; all nine findings passed independent review. Phase 6 implementation milestone: contextual generation contract, fixed-code clarification, bounded ephemeral conversation handling and private rejection diagnostics; independent implementation review approved.
 
 **Phase 6.5:** The maintainer reports natural conversation, longer sessions, basic multilingual interaction and provider rate handling work. Final corrections for citation-required security follow-ups/translations and context continuity after failures are offline verified; final manual acceptance remains pending.
+
+**Phase 7.4 security correction:** Uncited conversation now uses bounded application-controlled English text; the fallible approval call is removed. Security guidance, translations and compliance answers use the existing cited path. Semantic quality and live security acceptance remain unresolved.
 
 **Quality acceptance unresolved:** Phase 6 implementation completion does not establish overall advisor-quality acceptance. The final approved assessment closed after reset output failed verification on call four; S5 was not run. No further Phase 6 optimization is planned. Phase 7 must address demonstrated source-coverage, contextual guidance, test-oracle support and valid clarification limitations before broader quality claims, followed by reproducible public deployment after security and source-rights requirements are resolved. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md) and [Phase 6 evaluation record](docs/PHASE_6_EVALUATION_PLAN.md).
 

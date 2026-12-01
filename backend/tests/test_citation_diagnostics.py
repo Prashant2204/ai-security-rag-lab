@@ -275,3 +275,69 @@ def test_whitespace_source_spans_remain_context_with_dense_nonblank_ids(demo):
     assert citation["excerpt"] == "Beta." and citation["pdf_pages"] == [3]
     with pytest.raises(provider.GenerationError, match="^invalid_citation$"):
         rag.resolve_citation("E1.P3", evidence, demo[1])
+
+
+@pytest.mark.parametrize("visible,reason", [
+    (['password="synthetic-private-value"'], "output_sensitive_data"),
+    (["Classification: Confidential"], "output_sensitive_data"),
+    (["ｐｅｒｓｏｎ＠ｅｘａｍｐｌｅ．ｉｎｖａｌｉｄ"], "output_sensitive_data"),
+    (["text\u200bhidden"], "output_unsafe_unicode"),
+    ([""], "output_invalid_text"),
+    (["x" * 65537], "output_invalid_text"),
+    ([prompts.SYSTEM_PROMPT], "output_instruction_disclosure"),
+    (["password=", "synthetic-private-value"], "output_sensitive_data"),
+])
+def test_output_rejection_reasons_are_private_first_only_and_content_free(visible, reason, capsys, caplog):
+    with diagnostics.citation_diagnostics() as observation:
+        with pytest.raises(provider.GenerationError, match="^unsafe_generation_output$") as caught:
+            prompts.validate_visible_output(visible, SETTINGS)
+        assert observation["answer_failure_reason"] == reason
+        with pytest.raises(provider.GenerationError):
+            prompts.validate_visible_output(["text\u200bhidden"], SETTINGS)
+        assert observation["answer_failure_reason"] == reason
+        assert caught.value.args == ("unsafe_generation_output",) and vars(caught.value) == {}
+    with diagnostics.citation_diagnostics() as fresh:
+        assert fresh["answer_failure_reason"] is None
+    assert capsys.readouterr() == ("", "") and caplog.text == ""
+
+
+def test_unknown_output_failure_is_mapped_to_fixed_reason(monkeypatch):
+    def fail(*a, **k):
+        raise provider.GenerationError("PRIVATE_UNEXPECTED_REASON")
+    monkeypatch.setattr(prompts, "validate_outbound_text", fail)
+    with diagnostics.citation_diagnostics() as observation:
+        with pytest.raises(provider.GenerationError, match="^unsafe_generation_output$"):
+            prompts.validate_visible_output(["Synthetic text"], SETTINGS)
+    assert observation["answer_failure_reason"] == "output_validation_internal_error"
+
+
+def test_output_reasons_remain_isolated_across_concurrent_requests():
+    async def worker(text):
+        with diagnostics.citation_diagnostics() as observation:
+            await asyncio.sleep(0)
+            with pytest.raises(provider.GenerationError):
+                prompts.validate_visible_output([text], SETTINGS)
+            await asyncio.sleep(0)
+        return observation["answer_failure_reason"]
+    async def run():
+        return await asyncio.gather(worker('password="synthetic-private-value"'), worker("text\u200bhidden"))
+    assert asyncio.run(run()) == ["output_sensitive_data", "output_unsafe_unicode"]
+
+
+def test_development_output_reason_contains_no_rejected_text_or_public_fields(demo, caplog):
+    private = 'password="synthetic-private-value"'
+    def answer(data):
+        result = response_for(data)
+        result["claims"][0]["text"] = private
+        return result
+    with caplog.at_level(logging.INFO, logger="uvicorn.error"):
+        with pytest.raises(provider.GenerationError, match="^unsafe_generation_output$"):
+            with diagnostics.development_diagnostics():
+                invoke(demo, answer)
+    record, = [json.loads(r.getMessage().split(" ", 1)[1]) for r in caplog.records
+               if r.name == "uvicorn.error" and r.getMessage().startswith("development_inference ")]
+    assert record["answer_failure_reason"] == "output_sensitive_data"
+    assert record["failure_reason"] == "unsafe_generation_output"
+    assert private not in caplog.text and SETTINGS.api_key.get_secret_value() not in caplog.text
+    result, _ = invoke(demo)
+    assert "answer_failure_reason" not in json.dumps(result)

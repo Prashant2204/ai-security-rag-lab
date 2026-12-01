@@ -98,10 +98,13 @@ def test_actual_request_schema_configuration_and_single_call(monkeypatch):
         assert schema["json_schema"]["schema"]["additionalProperties"] is False
         assert set(schema["json_schema"]["schema"]["required"]) == {"status", "claims", "gaps", "clarifications"}
         properties = schema["json_schema"]["schema"]["properties"]
-        assert "First needs_context" in properties["status"]["description"]
+        assert "necessary USER fact" in properties["status"]["description"]
+        assert "empty for insufficient_evidence" in properties["claims"]["description"]
+        assert "[] for answered/needs_context" in properties["gaps"]["description"]
+        assert "[] for every other status" in properties["clarifications"]["description"]
         assert properties["clarifications"]["maxItems"] == 3
         assert properties["clarifications"]["items"]["enum"] == ["architecture", "capabilities", "data", "access", "reference"]
-        assert "supported observable outcome" in properties["claims"]["items"]["properties"]["text"]["description"]
+        assert "necessary checks do not prove sufficient authorization" in properties["claims"]["items"]["properties"]["text"]["description"]
         assert get_tracing_context()["enabled"] is False
         assert request.extensions["timeout"] == {"connect": 5.0, "read": 45.0, "write": 45.0, "pool": 45.0}
         return completion()
@@ -439,8 +442,7 @@ def diagnostic_records(caplog):
 
 
 @pytest.mark.parametrize('model,answer,purpose', [
-    (provider.RouteDecision, {'reply': 'PRIVATE_GENERATED_TEXT', 'query': ''}, 'routing'),
-    (provider.ConversationCheck, {'approved': True}, 'conversational_review'),
+    (provider.RouteDecision, {'reply': 'greeting', 'query': ''}, 'routing'),
     (provider.GenerationResponse, ANSWER, 'rag_generation'),
 ])
 def test_development_diagnostics_capture_only_allowlisted_metadata(caplog, model, answer, purpose):

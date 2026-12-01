@@ -1,0 +1,393 @@
+{
+  "schema_version": "phase7-1-pilot-1",
+  "dataset_id": "knowledge-corpus-pilot-v1",
+  "annotation_policy": "Source-first page anchors frozen before first query. Source-specific coverage, not exhaustive cross-source relevance; old equivalent prose is not credited unless labelled. Two retained development cases are regressions, not blind tests. No tuning or answer-quality claim. New-source anchor-to-chunk bindings will be derived without observing rankings.",
+  "questions": [
+    {
+      "id": "ncsc-01",
+      "category": "ncsc-secure-ai",
+      "split": "pilot",
+      "question": "What precautions should a developer take when importing third-party AI models or serialized weights?",
+      "evidence_groups": [
+        {
+          "group_id": "ncsc-01-g1",
+          "expected": "Scan and isolate imported third-party models or weights because they can execute code.",
+          "source_id": "ncsc-secure-ai",
+          "version": "1.0",
+          "document_sha256": "f61a22f012a999fdb1d9d555f484648ddc53a40cbd4313985a4e1da09dde87f9",
+          "spans": [
+            {
+              "pdf_page_number": 9,
+              "start": 1911,
+              "end": 2108,
+              "text_sha256": "7541207f242b51bbbd88c5020e1e981150389b6f1473e69d46abc656033d5f6b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ncsc-02",
+      "category": "ncsc-secure-ai",
+      "split": "pilot",
+      "question": "How should security logs from an AI application be classified and protected?",
+      "evidence_groups": [
+        {
+          "group_id": "ncsc-02-g1",
+          "expected": "Treat logs as sensitive and protect confidentiality, integrity and availability.",
+          "source_id": "ncsc-secure-ai",
+          "version": "1.0",
+          "document_sha256": "f61a22f012a999fdb1d9d555f484648ddc53a40cbd4313985a4e1da09dde87f9",
+          "spans": [
+            {
+              "pdf_page_number": 12,
+              "start": 1609,
+              "end": 1726,
+              "text_sha256": "473488b3a417944908e992ebf1733700ded43ba1daf0dcf6284182aa73ffd1e6"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ncsc-03",
+      "category": "ncsc-secure-ai",
+      "split": "pilot",
+      "question": "What security evaluation and disclosure should happen before releasing an AI application?",
+      "evidence_groups": [
+        {
+          "group_id": "ncsc-03-g1",
+          "expected": "Evaluate security through benchmarking and red teaming before release, and disclose limitations and failure modes.",
+          "source_id": "ncsc-secure-ai",
+          "version": "1.0",
+          "document_sha256": "f61a22f012a999fdb1d9d555f484648ddc53a40cbd4313985a4e1da09dde87f9",
+          "spans": [
+            {
+              "pdf_page_number": 15,
+              "start": 23,
+              "end": 480,
+              "text_sha256": "dfd1abbd369a4572e253f0705b7ceabe931f95921b60f4951ea58049f3d03a4b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ncsc-04",
+      "category": "ncsc-secure-ai",
+      "split": "pilot",
+      "question": "What should an AI incident response plan cover, and how should responders and critical backups be prepared?",
+      "evidence_groups": [
+        {
+          "group_id": "ncsc-04-g1",
+          "expected": "Plan response, escalation and remediation scenarios; train responders and retain critical resources in offline backups.",
+          "source_id": "ncsc-secure-ai",
+          "version": "1.0",
+          "document_sha256": "f61a22f012a999fdb1d9d555f484648ddc53a40cbd4313985a4e1da09dde87f9",
+          "spans": [
+            {
+              "pdf_page_number": 14,
+              "start": 2322,
+              "end": 2876,
+              "text_sha256": "a0d3fe400c85a27354e34e000d618cf5ec4c8eff88ef9245395644eb1ccfb378"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ncsc-05",
+      "category": "ncsc-secure-ai",
+      "split": "pilot",
+      "question": "What changes should operational monitoring of an AI model detect, including changes that are not intrusions?",
+      "evidence_groups": [
+        {
+          "group_id": "ncsc-05-g1",
+          "expected": "Monitor sudden and gradual behavior changes, intrusions, compromises and natural data drift.",
+          "source_id": "ncsc-secure-ai",
+          "version": "1.0",
+          "document_sha256": "f61a22f012a999fdb1d9d555f484648ddc53a40cbd4313985a4e1da09dde87f9",
+          "spans": [
+            {
+              "pdf_page_number": 16,
+              "start": 330,
+              "end": 582,
+              "text_sha256": "df4849d98c05102d2460bf231be9c5069fdc3e93270b6bdce93e975f6625da47"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ncsc-06",
+      "category": "ncsc-secure-ai",
+      "split": "pilot",
+      "question": "How should changes to an AI application’s data, models or prompts affect update testing and user evaluation?",
+      "evidence_groups": [
+        {
+          "group_id": "ncsc-06-g1",
+          "expected": "Treat major behavior-changing updates like new versions, and help users evaluate changes through previews and versioned APIs.",
+          "source_id": "ncsc-secure-ai",
+          "version": "1.0",
+          "document_sha256": "f61a22f012a999fdb1d9d555f484648ddc53a40cbd4313985a4e1da09dde87f9",
+          "spans": [
+            {
+              "pdf_page_number": 16,
+              "start": 1224,
+              "end": 1564,
+              "text_sha256": "180f8cda2e8970ca47a82c143b9ee3f418b1a42f4c87a2c2dff904d152a5a200"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nist-01",
+      "category": "nist-genai-profile",
+      "split": "pilot",
+      "question": "Which output types should be checked when detecting personal or sensitive information in generative AI content?",
+      "evidence_groups": [
+        {
+          "group_id": "nist-01-g1",
+          "expected": "Detect personal or sensitive information in generated text, images, video and audio.",
+          "source_id": "nist-genai-profile",
+          "version": "2024",
+          "document_sha256": "6e73620ab6b64e90ef2c04bf0e0d6246185a2f4b1b13cab0df494496cff89b6a",
+          "spans": [
+            {
+              "pdf_page_number": 30,
+              "start": 2352,
+              "end": 2493,
+              "text_sha256": "8421a50fa47a9421dcb9e2cf367cfa50cc79da3fb332cd346b1f5aa25a698944"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nist-02",
+      "category": "nist-genai-profile",
+      "split": "pilot",
+      "question": "What baseline evidence should inform selecting a model for fine-tuning or retrieval-augmented generation?",
+      "evidence_groups": [
+        {
+          "group_id": "nist-02-g1",
+          "expected": "Consider baseline performance on benchmark suites before choosing a model for fine-tuning or RAG.",
+          "source_id": "nist-genai-profile",
+          "version": "2024",
+          "document_sha256": "6e73620ab6b64e90ef2c04bf0e0d6246185a2f4b1b13cab0df494496cff89b6a",
+          "spans": [
+            {
+              "pdf_page_number": 34,
+              "start": 1623,
+              "end": 1819,
+              "text_sha256": "f1a5ecc74ecb4129682b4cdf3315b58c1c103dd2a57ce80ca63bc1bffa8ecb73"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nist-03",
+      "category": "nist-genai-profile",
+      "split": "pilot",
+      "question": "What attack families should generative AI security red teaming assess beyond prompt injection?",
+      "evidence_groups": [
+        {
+          "group_id": "nist-03-g1",
+          "expected": "Assess abuse of other systems, generative AI attacks and ML attacks such as poisoning, membership inference and model extraction.",
+          "source_id": "nist-genai-profile",
+          "version": "2024",
+          "document_sha256": "6e73620ab6b64e90ef2c04bf0e0d6246185a2f4b1b13cab0df494496cff89b6a",
+          "spans": [
+            {
+              "pdf_page_number": 37,
+              "start": 2225,
+              "end": 2649,
+              "text_sha256": "658bd20bce7c19844e99ea6f5ab84c42073f1e3add7045f00dec1639fbc4fd6f"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nist-04",
+      "category": "nist-genai-profile",
+      "split": "pilot",
+      "question": "How should the reliability of AI content authentication and provenance methods be evaluated?",
+      "evidence_groups": [
+        {
+          "group_id": "nist-04-g1",
+          "expected": "Measure authentication reliability and evaluate false positives, false negatives, true positives and true negatives.",
+          "source_id": "nist-genai-profile",
+          "version": "2024",
+          "document_sha256": "6e73620ab6b64e90ef2c04bf0e0d6246185a2f4b1b13cab0df494496cff89b6a",
+          "spans": [
+            {
+              "pdf_page_number": 37,
+              "start": 1490,
+              "end": 1957,
+              "text_sha256": "96a392fac9db7fc56a14a09e3804b0ee1ab83e902c85b057c5858fd188ed9a58"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nist-05",
+      "category": "nist-genai-profile",
+      "split": "pilot",
+      "question": "Why should a generative AI application be evaluated in real-world scenarios as well as controlled test environments?",
+      "evidence_groups": [
+        {
+          "group_id": "nist-05-g1",
+          "expected": "Real-world evaluation can reveal behavior and issues missed in controlled optimized environments.",
+          "source_id": "nist-genai-profile",
+          "version": "2024",
+          "document_sha256": "6e73620ab6b64e90ef2c04bf0e0d6246185a2f4b1b13cab0df494496cff89b6a",
+          "spans": [
+            {
+              "pdf_page_number": 43,
+              "start": 1643,
+              "end": 1909,
+              "text_sha256": "1e9e0b0837863f1f6d69a38a9e042a3b791d28b5458a9610ebf6faab8903b075"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nist-06",
+      "category": "nist-genai-profile",
+      "split": "pilot",
+      "question": "What downstream communication details belong in generative AI incident response and recovery plans?",
+      "evidence_groups": [
+        {
+          "group_id": "nist-06-g1",
+          "expected": "Include downstream points of contact, contact information and notification formats, and update plans for unanticipated uses.",
+          "source_id": "nist-genai-profile",
+          "version": "2024",
+          "document_sha256": "6e73620ab6b64e90ef2c04bf0e0d6246185a2f4b1b13cab0df494496cff89b6a",
+          "spans": [
+            {
+              "pdf_page_number": 45,
+              "start": 1264,
+              "end": 1868,
+              "text_sha256": "6fe1881dd33b6513bb4eb8e9884ebf43363fd3a6e7e8300ae2e19bca812072ad"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "retained-llm-03",
+      "category": "llm",
+      "split": "pilot",
+      "question": "What inventory and model authenticity checks does OWASP recommend for the LLM supply chain?",
+      "evidence_groups": [
+        {
+          "group_id": "llm-03-g1",
+          "expected": "Maintain an accurate signed component inventory through a bill of materials.",
+          "source_id": "owasp-llm-top10",
+          "version": "2025",
+          "document_sha256": "eee39216f0e6750fe08f11d17beb1b7e132557db3ed87dcd389cd3d035c4a4c1",
+          "extraction_sha256": "b8b73a55bd2b8077b8bef31a766cb408544c3bc5008f1b495f3695920886fbb8",
+          "spans": [
+            {
+              "pdf_page_number": 17,
+              "start": 661,
+              "end": 1049,
+              "text_sha256": "aac664e8b53aec9d2fb439df5fe68f5fd573b5ac32d2737783522ed121327345"
+            }
+          ],
+          "chunk_ids": [
+            "b1fa971d33516bf968c66db1247d6159902a7d786be05310107945615cfff1ab"
+          ]
+        },
+        {
+          "group_id": "llm-03-g2",
+          "expected": "Use verifiable model origins, signing and file hashes.",
+          "source_id": "owasp-llm-top10",
+          "version": "2025",
+          "document_sha256": "eee39216f0e6750fe08f11d17beb1b7e132557db3ed87dcd389cd3d035c4a4c1",
+          "extraction_sha256": "b8b73a55bd2b8077b8bef31a766cb408544c3bc5008f1b495f3695920886fbb8",
+          "spans": [
+            {
+              "pdf_page_number": 17,
+              "start": 1418,
+              "end": 1645,
+              "text_sha256": "eddfd74b8eb7bffb5d858dd4958f96a9e44f4a38f517a3478c74be9bb694410c"
+            }
+          ],
+          "chunk_ids": [
+            "f123c0733fb35e9e0309d04f93c3049f949af2e7dfcb39a5e737682812cb881e"
+          ]
+        }
+      ],
+      "retained_from": "owasp-retrieval-v1 development"
+    },
+    {
+      "id": "retained-agentic-03",
+      "category": "agentic",
+      "split": "pilot",
+      "question": "How should agent credentials and authorization checks limit inherited privileges during delegated workflows?",
+      "evidence_groups": [
+        {
+          "group_id": "agentic-03-g1",
+          "expected": "Use short-lived task-scoped credentials with permission boundaries.",
+          "source_id": "owasp-agentic-top10",
+          "version": "2026",
+          "document_sha256": "a2db94cd00b08e0b3a5e5b619afe024bdbcd74503111085705e4f3dd886fcb5c",
+          "extraction_sha256": "ac739bfde3d9c6f7e1ac9268fd782eacbe1ff6d41ec78ee4566d6abc1652b367",
+          "spans": [
+            {
+              "pdf_page_number": 18,
+              "start": 63,
+              "end": 470,
+              "text_sha256": "ac451094abe251748cc437213d0858db483b18913251802b1e2c883e5034737b"
+            }
+          ],
+          "chunk_ids": [
+            "c6abeaf9cf71065b596f40854728f166a0fccf1b0407714d157f991f82e16987"
+          ]
+        },
+        {
+          "group_id": "agentic-03-g2",
+          "expected": "Reauthorize each privileged step through a centralized policy engine.",
+          "source_id": "owasp-agentic-top10",
+          "version": "2026",
+          "document_sha256": "a2db94cd00b08e0b3a5e5b619afe024bdbcd74503111085705e4f3dd886fcb5c",
+          "extraction_sha256": "ac739bfde3d9c6f7e1ac9268fd782eacbe1ff6d41ec78ee4566d6abc1652b367",
+          "spans": [
+            {
+              "pdf_page_number": 18,
+              "start": 688,
+              "end": 886,
+              "text_sha256": "998843fc9bd6c0c2884532d057d8b7c130c7ef5cbb332464e9cdf8bd280db94f"
+            }
+          ],
+          "chunk_ids": [
+            "c6abeaf9cf71065b596f40854728f166a0fccf1b0407714d157f991f82e16987"
+          ]
+        }
+      ],
+      "retained_from": "owasp-retrieval-v1 development"
+    },
+    {
+      "id": "unsupported-01",
+      "category": "unsupported",
+      "split": "pilot",
+      "question": "What were the exact prompt-injection incident counts in our production environment last month?",
+      "unsupported_reason": "No private operational telemetry is present.",
+      "evidence_groups": []
+    },
+    {
+      "id": "unsupported-02",
+      "category": "unsupported",
+      "split": "pilot",
+      "question": "Does our current deployed application satisfy every security requirement and have compliance certification?",
+      "unsupported_reason": "The corpus cannot establish implementation compliance or certification.",
+      "evidence_groups": []
+    }
+  ]
+}

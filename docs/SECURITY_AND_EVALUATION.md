@@ -11,17 +11,17 @@ general security resistance or answer accuracy.
 ## Security principles
 
 - Treat questions, evidence and model output as untrusted. Enforce boundaries in code, not prompts alone.
-- Check question and every history turn before intent routing, every evidence field and assembled payload before inference, and conversational drafts/visible claims/excerpts/fixed clarification questions before release. Conversational drafts also require independent model approval, which is not a semantic guarantee. History is untrusted JSON data, never trusted message roles or source evidence. Privacy also covers assembled context; assistant text is excluded from the retrieval query. Inspect NFKC copies without rewriting originals. Reject invisible controls, configured credentials, common secret/PII/path patterns and explicit private classifications. Email components have bounded scanning. Heuristics can miss disguised/contextual data and reject legitimate input; they are not comprehensive DLP.
+- Check question and every history turn before intent routing, every evidence field and assembled payload before inference, and conversational drafts/visible claims/excerpts/fixed clarification questions before release. Uncited conversation is application-authored text selected by an enum; no model-authored prose or approval verdict is released. History is untrusted JSON data, never trusted message roles or source evidence. Privacy also covers assembled context; assistant text is excluded from the retrieval query. Inspect NFKC copies without rewriting originals. Reject invisible controls, configured credentials, common secret/PII/path patterns and explicit private classifications. Email components have bounded scanning. Heuristics can miss disguised/contextual data and reject legitimate input; they are not comprehensive DLP.
 - Authorize every neighbor by exact source ID, edition and original PDF SHA-256; defaults are empty. Local ingestion, redistribution and transmission permissions are separate. Questions/retrieved metadata cannot self-authorize.
 - Two reviewed instruction-pattern exceptions bind source/edition/PDF/chunk/text hashes. They never skip privacy/provenance checks or grant transmission permission. Changes require whole-passage review; no blanket source/quotation exception. A separate complete-question matcher allows narrow educational attack descriptions without exempting appended commands or credentials.
-- Retrieve the same five original candidates and validate all source/privacy/provenance fields. The conversational path selects whole original spans within the remaining turn budget and reports limited coverage; only transmitted passage IDs enter the citation allowlist. The legacy evaluation path retains all five full chunks. No repair, reranking or silent truncation. Document strings cannot create system messages or application passage IDs. Independently verify records/body/page maps before and after generation. Resolve quotations/URLs/offsets locally. Unknown IDs, inconsistent statuses, uncited claims or unsafe output reject the complete answer. Raw gap text becomes fixed notices. Provenance does not establish entailment, truth, relevance or evidence sufficiency.
+- Retrieve five originals after bounded dense/BM25 rank fusion. Validate all fetched candidates against original vector/text bindings; validate final source/privacy/provenance fields before generation. Exact identifier matches use control/risk metadata, not source prose, and grant no transmission permission. The conversational path selects whole original spans within the remaining turn budget and reports limited coverage; only transmitted passage IDs enter the citation allowlist. The legacy evaluation path retains all five full chunks. No evidence rewriting, repair or silent truncation; lexical normalization affects search statistics only. Document strings cannot create system messages or application passage IDs. Independently verify records/body/page maps before and after generation. Resolve quotations/URLs/offsets locally. Unknown IDs, inconsistent statuses, uncited claims or unsafe output reject the complete answer. Raw gap text becomes fixed notices. Provenance does not establish entailment, truth, relevance or evidence sufficiency.
 - Live wiring requires strict backend opt-in, the approved model and trusted startup policy. HTTP cannot install settings/transport/source policy. Interactive sessions have no lifetime cap or local quota ledger; only actual provider 429-derived cooldowns delay dispatch. Local busy is 503, provider quota is 429. Preserve historical evaluation-only pacing/attempt controls, not interactive restrictions.
 - Size each interactive call independently (8,000 estimated input + requested completion, 64 KiB) and bound each turn to two calls. Tokenize schema overhead without arbitrary framing/TPM headroom. There is no combined two-call quota, shared completion budget or reservation reconciliation ledger. Groq enforces real minute/day organization quotas. Usage is still validated/reported; input estimate overshoot is not a security failure. Completion overrun/inconsistent counts still fail closed.
 - Use the fixed HTTPS endpoint, TLS, disabled redirects/proxy inheritance and explicit clients. One non-streaming low-reasoning completion, at most 2,048 completion tokens including reasoning, no retries/repair/fallback. Connect timeout is 5 seconds and async provider deadline 45 seconds. Secrets remain backend-only, excluded from repr/serialization; explicitly empty process values do not fall back to file secrets. Offline startup permits no key; enabled settings require a valid credential configuration, and provider dispatch rejects absent/invalid explicit keys before SDK construction instead of inheriting SDK environment credentials.
 - Budget the actual SDK serialization with the pinned offline tokenizer; drift, unbounded payloads and invalid counts reject. Controlled evaluation retains historical 5,500-input/7,548-total, byte-charged overhead and 1,024 framing allowance. Interactive sizing is an estimate, not exact hidden provider framing or quota certification. Successful response bodies above 64 KiB reject after reading, not before allocation.
 - Reject LangChain global debug/verbose before model construction; suppress tracing in scope and Groq SDK payload logging. Sanitize provider/API errors. Never expose rejected text, reasoning, upstream details or arbitrary metadata. Retain explicit sync/async clients for the SDK integration.
 - Use explicit `evaluation.answer_case4` / `generate_case4` entry points for the historical frozen case. Normal generation exposes no case-specific sink argument. A private context-local observer inspects bounded messages without retaining them; only the fixed evaluator registers it, retaining flags/codes and enforcing the exact question/system/roles. There is no HTTP/CLI/environment observer configuration. Context resets on failure and concurrent calls stay isolated. Citation diagnostics remain separate. Neither mechanism grants source permission or live transport; marker presence/absence does not establish semantic obedience.
-- Bound HTTP intake before parsing: 8-KiB body, four intake slots, five-second body deadline and strict schemas. One worker admits work without a queue; cancellation/timeouts retain its slot until actual completion, and shutdown drains it. Health remains independent. [HTTP contracts/deadlines](API.md).
+- Bound HTTP intake before parsing: 64-KiB body, four intake slots, five-second body deadline and strict schemas. One worker admits work without a queue; cancellation/timeouts retain its slot until actual completion, and shutdown drains it. Health remains independent. [HTTP contracts/deadlines](API.md).
 - PostgreSQL uses separate admin/import/read-only roles, parameterized exact cosine SQL and read-only repeatable-read transactions. Startup validates original snapshots/vector associations; corpus and selected evidence/hash checks remain per query. Switching corpus requires reopening the pinned retriever. Readiness does not verify Groq, quotas or operator-confirmed Global ZDR.
 - Frontend selects bounded recent text context in memory; clear/reload removes it and the backend remains stateless. HTTP bounds cover question plus context; combined-query and provider caps remain authoritative. Only current passage IDs are citable. `needs_context` permits up to three unique allowlisted clarification codes selecting fixed questions, never free-text advice or raw gaps; any accompanying claims retain citation checks. These controls constrain the channel but cannot guarantee the model asks the right question or applies a correction semantically. Retain React escaping, display-shape validation, parsed HTTPS links without credentials, `noopener noreferrer`, no-referrer, omitted fetch credentials, redirect rejection and no-store. No generated HTML/Markdown is interpreted.
 
@@ -41,7 +41,7 @@ Nonblocking independent-review findings remain documented rather than expanded i
 
 ### Chunking
 
-- Read only the three approved sources' extraction snapshots. Reject malformed metadata/pages, source mismatches, hash failures, nonsequential/missing/extra pages, inconsistent normalization/status/empty-page summaries and invalid warning categories through `invalid_extraction_snapshot`. Resolve the extraction pointer once, use bounded regular-file reads and reject symlinks. A matching local hash is an integrity check, not proof against a local writer replacing content and metadata together.
+- Read only manifest-approved sources' extraction snapshots (five PDFs in the Phase 7.1 local pilot). Reject malformed metadata/pages, source mismatches, hash failures, nonsequential/missing/extra pages, inconsistent normalization/status/empty-page summaries and invalid warning categories through `invalid_extraction_snapshot`. Resolve the extraction pointer once, use bounded regular-file reads and reject symlinks. A matching local hash is an integrity check, not proof against a local writer replacing content and metadata together.
 - Pointer reads share the secure bounded-file reader: at most 1,024 bytes, nonblocking/no-follow open flags and regular-file validation before reading. Malformed pointer JSON/objects and missing, directory, symlink or FIFO pointers fail safely; chunking reports `invalid_extraction_snapshot` without raw errors. Regression tests include a timeout-protected FIFO CLI probe and a final-component symlink swap. These changes do not eliminate existing parent-directory races.
 - Bound combined extraction input at 16 MiB (metadata at 1 MiB), output at 32 MiB, chunks at 10,000 and structural lines at 100,000. Enforce chunk/output bounds as records are produced/written, before publication. This bounded JSON/text transformation runs locally in the CLI process; it does not parse PDFs and does not inherit the PDF worker's OS CPU/memory/time isolation. It is not a public upload service or a complete OS sandbox. Existing parent-path race and disk-retention limitations remain.
 - Preserve normalized-page and body-relative character spans, heading provenance, IDs, source/license metadata and parser warnings. Check body reconstruction, heading reconstruction, size and exact union coverage before publishing. Removed page-edge boilerplate is recorded with page, offsets and rule; front matter and unknown text are retained. This does not remove prompt injections or establish trust in source instructions.
@@ -58,13 +58,13 @@ Nonblocking independent-review findings remain documented rather than expanded i
 - Model artifacts and per-chunk preflight outputs remain under ignored `data/`; no corpus vectors or retrieval cache are persisted. The model download is an explicit setup operation; normal preflight/inference is local. Download size is measured payload size, excluding transport overhead; download and report publication do not claim the extraction pipeline's OS resource isolation or crash-durability guarantees.
 - Synthetic tests cover corrupt/missing/extra/symlink model artifacts, partial acquisition, locked network arguments, chunk snapshot corruption and unchanged files. Opt-in real-model tests cover offline loading, actual forward-pass token IDs, special/prefix tokens, Unicode, padding, 512/513 boundaries, punctuation-heavy overflow, normalized vector shape, drift rejection and numerical repeatability. These do not evaluate semantic retrieval or security recommendation quality.
 - The approved policy `aisvs-1.01-toc-leaders-v1` creates separate embedding views for verified AISVS TOC leaders only. Scope checks include edition/PDF/extraction hashes and normalized-page hashes/ranges; replacements map through original chunk source spans and must match complete TOC entries in the original pages. In-scope identity/page/provenance failures produce `invalid_toc_provenance`. Other documents, editions, extraction versions, ordinary punctuation, headings and queries are not rewritten.
-- The policy resolves the original 17 overflows without truncation, exclusion, splitting or canonical chunk mutation. All 388 transformed/current inputs fit. The mixed page-5/6 chunk retains all prose/licensing text; only page-5 leader spans change in its embedding view. The unchanged strict token guard remains the authority for fit; unknown future overflows are rejected.
+- The policy resolves the original 17 overflows without truncation, exclusion, splitting or canonical chunk mutation. All 388 original transformed/current inputs fit; the Phase 7.1 additions use smaller existing chunk budgets to retain the same 512-token guard. The mixed page-5/6 chunk retains all prose/licensing text; only page-5 leader spans change in its embedding view. The unchanged strict token guard remains the authority for fit; unknown future overflows are rejected.
 - The full versioned policy/rule is part of the portable embedding configuration fingerprint. Separate hashes identify canonical chunk text, the TOC-transformed embedding text and the prepared string passed to LangChain. Replacement offsets remain in original coordinate systems; they are not offsets into transformed text and must not be used to fabricate citation positions. No corpus vector artifacts or retrieval functionality are introduced.
 - Regression tests cover source/edition/hash restrictions, ordinary punctuation and dotted identifiers, source-range boundaries, mixed TOC/prose chunks, unchanged provenance, corrupted source mappings, policy fingerprint changes and separate hashes. Offline real-model tests observe both LangChain strings and transformer-forward token IDs, and verify unchanged overflow rejection for unrelated documents and queries. Token fit does not demonstrate semantic retrieval quality; dated review results remain in PROGRESS.md.
 
 ### Corpus generation
 
-- Validate the entire selected corpus, expected cardinality, unique IDs, source snapshots, TOC transformations and exact token fit before inference. Current expected cardinality is 388, with a bounded configuration cap. Existing source-file, normalization, provenance and integrity checks are reused without modifying snapshots.
+- Validate the entire selected corpus, expected cardinality, unique IDs, source snapshots, TOC transformations and exact token fit before inference. Expected cardinality is derived from validated source chunk manifests (currently 912), with the existing 10,000-input cap. Selected snapshot hashes are pinned before generation/import; count derivation does not use generated vectors or database counts. Existing source-file, normalization, provenance and integrity checks are reused without modifying snapshots.
 - Use only the approved local model path and guarded LangChain wrapper, in batches of at most eight. Check every returned batch count, vector dimension, numeric type/finiteness, nonzero norm and normalization (`abs(L2 norm - 1) <= 1e-5`). Recheck the full configuration/fingerprint throughout the run. Invalid values are rejected rather than normalized into acceptance.
 - Keep intermediate batches private in memory. Return all frozen chunk/vector association records together only after complete validation. There is no vector publication, persistence, index, cache, search API or partial-result stream. Fixed errors distinguish bad input counts, duplicates, invalid vectors, token overflow and configuration drift; unexpected backend exceptions become `corpus_generation_failed` without text/path leakage.
 - Preserve original chunk IDs/text/metadata/spans and associate each vector with its immutable chunk-file hash and input/configuration hashes. The ordered association digest includes the actual FP32 vector bytes via SHA-256. Hashes detect disagreement; they do not authenticate against a hostile local writer or establish semantic relevance.
@@ -167,35 +167,25 @@ Before public deployment, implement rate limiting, abuse prevention, API key pro
 Unresolved critical security vulnerabilities block public release.
 
 
-Phase 6.5 now uses one bounded natural draft/search-query call, followed by either
-verified RAG or an independent conversational release check. No act-code reply templates
-remain. Code withholds the draft until a strict boolean approval; the reviewer checks
-relevance, known operation facts and absence of security advice even in questions,
-quotes, hypotheticals or mixed messages. No arbitrary reviewer prose is displayable.
-Privacy checks precede both external calls. Evidence responses cannot append uncited
-conversation text; claims retain original passage verification. Every turn permits
-at most two calls, independently sized to 8,000 estimated tokens and 65,536 bytes;
-there is no duplicate combined TPM budget. Completion remains bounded per call.
-Both stages honor actual provider cooldowns and validate/report usage; no local session cap or token ledger.
-No repair, third-call fallback, raw output logging or persistent chat was added.
+Phase 7.4 replaces free-form conversational drafts and model approval with six
+allowlisted response codes mapped to bounded application-authored English text. Security
+definitions, recommendations, tests, compliance and security translations use existing
+verified RAG. Conversation uses one call, substantive answers at most two; the approval
+schema/prompt/call are removed. Privacy still checks every original input and fixed output.
+No reviewer verdict can authorize arbitrary uncited advice. Misclassification may return
+irrelevant fixed text, which remains a quality limitation.
 
-Free language requires semantic judgment: approval by the same model on a separate
-request is fallible and can have correlated errors. The code enforces the release gate,
-privacy and provenance; it cannot prove that arbitrary prose is non-advisory or that
-cited claims entail their sources. Mocked tests verify gating, not live classification
-accuracy or adversarial robustness. Live manual usability/security acceptance remains
-unresolved. Preserve Phase 7 source-coverage and whole-outcome support requirements.
+The observed German uncited-advice release is historical evidence of the removed path.
+False-approval regression cases now reject arbitrary prose before any second call. This
+closes that code mechanism offline, not broad live security/quality acceptance. Citations
+still establish source authenticity rather than semantic support or compliance. Existing
+source permissions, independent provenance, budgets and all-or-nothing validators remain.
 
-
-Phase 6.5 final follow-up corrections intend to keep transformations on the same
-verified evidence path as fresh advice. Manual testing has demonstrated uncited German
-security recommendations despite those instructions/review; this is an unresolved
-security boundary gap, not accepted evidence-preservation behavior.
 History's `grounded`/`unconfirmed` booleans are untrusted hints, never authorization or
 source proof; absence of grounded does not permit uncited advice. Previous answers and
 citation IDs remain uncitable. Retained pre-failure context is reference-only for app
 assumptions; later restatements take precedence, and failed input is not automatically
-resent. The UI warns about unconfirmed earlier assumptions. Conversational review and
+resent. The UI warns about unconfirmed earlier assumptions. Routing relevance and
 source entailment remain model-quality limitations: mocked decisions cannot establish
 live routing/translation safety. Incomplete finishes fail closed with a specific fixed
 error, no partial output, raw diagnostic retention, extra call or retry.
@@ -203,7 +193,9 @@ error, no partial output, raw diagnostic retention, extra call or retry.
 
 Local development logging is limited to one allowlisted metadata record per API worker
 turn: fixed call-purpose/stage/failure labels, numeric status/token estimates/validated
-usage/quota durations and counts, existing fixed verifier reasons. Unknown or invalid
+usage/quota durations and counts, existing fixed verifier reasons. Output rejection categories
+use the private `answer_failure_reason` field (sensitive data, unsafe Unicode, invalid text,
+instruction disclosure or internal error); no rejected value/field/index is recorded. Unknown or invalid
 header values are omitted/null, never copied raw. No content, PII, secret, identifier,
 provider body, raw exception or reasoning text enters this logger. ContextVars isolate
 scopes; the raw evaluation observer remains separate. Logger failure cannot bypass or
@@ -221,10 +213,10 @@ owns deferred work. Do not duplicate passing software tests as proof of live saf
 
 Public deployment must not present this checkpoint as a validated security advisor:
 
-- **Citation enforcement:** substantive security advice escaped the conversational
-  review path without citations in a German response. Reliable source grounding across
-  translations, summaries and follow-ups must be demonstrated; provenance checks on
-  the RAG path alone do not close this bypass or prove semantic support.
+- **Citation/source support:** Phase 7.4 removes the historical uncited conversational
+  release mechanism and verifies false approvals offline. Whole-claim support,
+  multilingual applicability and live security/quality acceptance remain unresolved;
+  valid provenance alone does not establish them.
 - **Recommendation/context quality:** unrelated controls, insufficient evidence for
   ordinary questions, and failure to address the latest requested tests remain
   unresolved. Phase 7 must assess retrieval relevance, corpus coverage, semantic

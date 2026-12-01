@@ -65,6 +65,33 @@ def test_later_invalid_snapshot_prevents_all_inference(corpus):
     assert not model.calls
 
 
+def test_default_count_comes_from_validated_source_manifest(corpus):
+    source, chunks, _, _, root = corpus
+    result = generate_corpus(FakeModel(), [source], root)
+    assert len(result.records) == len(chunks)
+
+
+def test_default_count_pins_snapshot_before_generation(corpus, monkeypatch):
+    source, chunks, snapshot, pages, root = corpus
+    changed = {**snapshot, "chunks_sha256": "0" * 64}
+    monkeypatch.setattr(generation, "load_chunks", lambda *args: (chunks, changed, pages))
+    model = FakeModel()
+    with pytest.raises(EmbeddingError, match="^corpus_snapshot_changed$"):
+        generate_corpus(model, [source], root)
+    assert not model.calls
+
+
+def test_derived_manifest_count_rejects_duplicate_sources_and_global_overflow(corpus, monkeypatch):
+    from app.embeddings import preflight
+
+    source, _, _, _, root = corpus
+    with pytest.raises(EmbeddingError, match="^invalid_corpus_manifest$"):
+        preflight.load_corpus_manifest([source, source], root)
+    monkeypatch.setattr(preflight, "MAX_INPUTS", 1)
+    with pytest.raises(EmbeddingError, match="^invalid_corpus_manifest$"):
+        preflight.load_corpus_manifest([source], root)
+
+
 def test_duplicate_chunk_ids_rejected_before_inference(corpus, monkeypatch):
     source, chunks, snapshot, pages, root = corpus
     monkeypatch.setattr(generation, "load_chunks", lambda *args: (chunks+[chunks[0]], snapshot, pages))

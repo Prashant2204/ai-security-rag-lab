@@ -88,7 +88,7 @@ Successful responses contain `status`, `claims`, `clarifications`, `notice`, `ge
 
 - `status`: `conversation`, `answered`, `partial`, `insufficient_evidence` or `needs_context`.
   Conversation responses have no claims, evidence notice or fixed-code clarifications;
-  natural replies (including focused questions) require a separate semantic release check.
+  text is selected from bounded application-authored responses by a private enum code.
 - `claims`: verified text and locally resolved passage citations; empty on
   insufficient evidence. Citations include original excerpts, source/edition/URL/PDF
   identity, PDF pages/labels and half-open normalized-page character spans.
@@ -97,12 +97,13 @@ Successful responses contain `status`, `claims`, `clarifications`, `notice`, `ge
   maps these to fixed application-authored questions; arbitrary model questions/advice
   cannot bypass claim citations. `needs_context` may include cited conditional claims,
   has no model gaps and means missing application context, not missing source evidence.
-- `conversation`: null/absent for evidence responses, otherwise nonblank generated text
-  up to 4,096 code points. A separate bounded model check must approve relevance,
-  consistency with known app capabilities and absence of security advice/explanations.
-  The UI renders plain text and retains bounded replies as untrusted follow-up context.
-  The gate is fallible; the schema alone cannot establish semantic safety. Security
-  turns (including mixed requests) release only the verified RAG response, no draft.
+- `conversation`: null/absent for evidence responses, otherwise application-authored
+  text up to 4,096 code points, selected by an allowlisted routing code. No model-authored
+  prose or approval verdict is displayable in this field. Current fixed responses are
+  English; security translations use cited claims. The UI renders plain text and retains
+  bounded responses as untrusted follow-up context. Routing misclassification may return
+  irrelevant fixed text; it cannot release arbitrary uncited guidance. Conversation uses
+  one provider call; substantive answers use at most two.
 - `evidence_limited`: true when original passages were omitted to fit the turn budget;
   the UI displays a fixed coverage notice. This is not an accuracy/confidence score.
 - `notice`: null for conversation/answered/needs-context, otherwise the existing fixed evidence notice.

@@ -20,7 +20,7 @@ async def unused(*args):
 @pytest.mark.parametrize("length", [None, b"1"])
 def test_chunked_actual_byte_limit_ignores_absent_or_misleading_content_length(length):
     async def exercise():
-        chunks = iter([b"x" * 4096, b"x" * 4096, b"x"])
+        chunks = iter([b"x" * 32768, b"x" * 32768, b"x"])
         async def receive():
             return {"type": "http.request", "body": next(chunks), "more_body": True}
         output = []
@@ -46,7 +46,7 @@ def test_body_timeout_and_intake_capacity_are_bounded(monkeypatch):
         await asyncio.sleep(0)  # All four wait on the body; none reaches parsing.
         await request(4)
         await asyncio.gather(*pending)
-        assert [r[0]["status"] for r in responses] == [408, 408, 408, 408, 429]
+        assert [r[0]["status"] for r in responses] == [408, 408, 408, 408, 503]
         assert middleware.questions == 0
     asyncio.run(exercise())
 

@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "reviewed_on": "2026-11-26",
+  "reviewed_on": "2026-12-01",
   "status": "approved_pdf_corpus_for_local_development_only",
   "local_input_policy": "Input paths are relative to the user-provided external knowledge directory. Its absolute path is intentionally not committed. Original documents remain external and unchanged; extraction outputs are written only to ignored data/processed directories.",
   "hash_algorithm": "SHA-256",
@@ -15,8 +15,13 @@
       "Distribute adapted material under the same or a permitted compatible license where ShareAlike applies.",
       "Do not impose additional restrictions or imply OWASP endorsement."
     ],
-    "scope_note": "These source licenses are separate from the application MIT License. Third-party references, figures, mappings and trademarks require their own review; no blanket approval is recorded for them.",
-    "public_rag_usage_review": "Pending: decide attribution display, treatment of excerpts and adapted outputs, and ShareAlike compliance before public use."
+    "scope_note": "These source licenses are separate from the application MIT License. Third-party references, figures, mappings and trademarks require their own review; no blanket approval is recorded for them. These CC BY-SA conditions apply to the three listed OWASP sources only; NCSC and NIST retain their separate artifact-level reuse terms.",
+    "public_rag_usage_review": "Pending: decide attribution display, treatment of excerpts and adapted outputs, and ShareAlike compliance before public use.",
+    "scope_source_ids": [
+      "owasp-llm-top10",
+      "owasp-aisvs",
+      "owasp-agentic-top10"
+    ]
   },
   "sources": [
     {
@@ -493,6 +498,162 @@
         "Clarify the inconsistent asset name in the PDF attribution guidelines; retain the project name and actual document title in any proposed attribution.",
         "The original download URL, acquisition date and upstream byte-for-byte match are not known."
       ]
+    },
+    {
+      "source_id": "ncsc-secure-ai",
+      "title": "Guidelines for secure AI system development",
+      "publisher": "UK National Cyber Security Centre (NCSC), CISA and international partners",
+      "attribution_project": "NCSC, CISA and the authoring international agencies",
+      "copyright_notice": "© Crown copyright 2023.",
+      "artifacts": [
+        {
+          "kind": "document",
+          "version": "1.0",
+          "publication_date": "2023-11-27",
+          "language": "en",
+          "format": "application/pdf",
+          "page_count": 20,
+          "files": [
+            {
+              "input_relative_path": "ncsc/Guidelines-for-secure-AI-system-development.pdf",
+              "sha256": "f61a22f012a999fdb1d9d555f484648ddc53a40cbd4313985a4e1da09dde87f9",
+              "size_bytes": 2334019
+            }
+          ],
+          "canonical_url": "https://www.ncsc.gov.uk/collection/guidelines-secure-ai-system-development",
+          "original_download_url": null,
+          "original_download_date": null,
+          "verification_download_url": "https://www.ncsc.gov.uk/files/Guidelines-for-secure-AI-system-development.pdf",
+          "upstream_byte_match_verified": true,
+          "upstream_byte_match_verified_on": "2026-12-01",
+          "raw_copy_present": false,
+          "license": {
+            "spdx_id": "OGL-UK-3.0",
+            "verification_status": "verified_in_document_and_official_policy",
+            "license_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+            "evidence": {
+              "input_relative_path": "ncsc/Guidelines-for-secure-AI-system-development.pdf",
+              "pdf_page_1_based": 20,
+              "section": "Copyright and text reuse notice"
+            },
+            "reviewed_on": "2026-12-01",
+            "conditions_to_preserve": [
+              "Credit Crown copyright 2023 and NCSC/CISA authoring agencies; link OGL v3.0 and public source.",
+              "Preserve disclaimers; do not imply endorsement."
+            ],
+            "excluded_from_reuse": [
+              "Photographs and infographics identified as third-party material.",
+              "Logos and trademarks are not granted blanket reuse permission."
+            ]
+          },
+          "citation_locators_to_preserve": [
+            "source_id",
+            "version",
+            "original_document_sha256",
+            "public_source_url",
+            "section_heading",
+            "risk_or_control_identifier",
+            "pdf_page_1_based",
+            "printed_page_when_present"
+          ],
+          "planned_processed_relative_directory": "processed/ncsc-secure-ai/1.0/",
+          "approval": {
+            "local_development": true,
+            "public_redistribution": false,
+            "external_transmission": false,
+            "recorded_on": "2026-12-01",
+            "authority": "User-approved Phase 7.1 local PDF pilot; no live LLM inference or external document transmission."
+          },
+          "notes": [
+            "Exact local PDF bytes matched the official public download; original acquisition date remains unknown.",
+            "Approval covers local text extraction, chunking, local embeddings and local PostgreSQL only.",
+            "Pilot uses existing hybrid-v1 chunking with max_characters=600, overlap_characters=200: 114 chunks. Smaller character budget is required by full-input BGE token preflight; no text is dropped or truncated."
+          ]
+        }
+      ],
+      "approval": {
+        "ingestion": "approved_pdf_only_local_development",
+        "redistribution": "not_approved_by_project",
+        "external_transmission": "not_approved_by_project"
+      },
+      "selected_local_pdf_version": "1.0"
+    },
+    {
+      "source_id": "nist-genai-profile",
+      "title": "Artificial Intelligence Risk Management Framework: Generative Artificial Intelligence Profile",
+      "publisher": "National Institute of Standards and Technology",
+      "attribution_project": "NIST; Chloe Autio, Jesse Dunietz, Patrick Hall, Shomik Jain, Kamie Roberts, Reva Schwartz, Martin Stanley and Elham Tabassi",
+      "copyright_notice": null,
+      "artifacts": [
+        {
+          "kind": "document",
+          "version": "2024",
+          "publication_date": "2024-07",
+          "language": "en",
+          "format": "application/pdf",
+          "page_count": 64,
+          "files": [
+            {
+              "input_relative_path": "nist-generative-ai-profile/NIST.AI.600-1.pdf",
+              "sha256": "6e73620ab6b64e90ef2c04bf0e0d6246185a2f4b1b13cab0df494496cff89b6a",
+              "size_bytes": 1174643
+            }
+          ],
+          "canonical_url": "https://doi.org/10.6028/NIST.AI.600-1",
+          "original_download_url": null,
+          "original_download_date": null,
+          "verification_download_url": "https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.600-1.pdf",
+          "upstream_byte_match_verified": true,
+          "upstream_byte_match_verified_on": "2026-12-01",
+          "raw_copy_present": false,
+          "license": {
+            "spdx_id": "LicenseRef-NIST-Technical-Series-Publications",
+            "verification_status": "verified_in_document_and_official_policy",
+            "license_url": "https://www.nist.gov/open/license",
+            "evidence": {
+              "input_relative_path": "nist-generative-ai-profile/NIST.AI.600-1.pdf",
+              "pdf_page_1_based": 3,
+              "section": "NIST Technical Series Policies: Copyright, Use, and Licensing Statements"
+            },
+            "reviewed_on": "2026-12-01",
+            "conditions_to_preserve": [
+              "Retain title, publication identifier NIST AI 600-1, July 2024 edition, DOI, author attribution and supplied disclaimers.",
+              "Use recommended NIST citation and Republished courtesy of the National Institute of Standards and Technology.",
+              "Identify modifications; review separately copyrighted third-party material."
+            ],
+            "rights_note": "NIST employee works are not copyright protected in the United States; official Technical Series policy grants worldwide reprinting and derivative-work rights to the extent NIST holds rights. Third-party works are excepted; not a blanket worldwide public-domain claim."
+          },
+          "citation_locators_to_preserve": [
+            "source_id",
+            "version",
+            "original_document_sha256",
+            "public_source_url",
+            "section_heading",
+            "risk_or_control_identifier",
+            "pdf_page_1_based",
+            "printed_page_when_present"
+          ],
+          "planned_processed_relative_directory": "processed/nist-genai-profile/2024/",
+          "approval": {
+            "local_development": true,
+            "public_redistribution": false,
+            "external_transmission": false,
+            "recorded_on": "2026-12-01",
+            "authority": "User-approved Phase 7.1 local PDF pilot; no live LLM inference or external document transmission."
+          },
+          "notes": [
+            "Exact local PDF bytes matched the official public download; original acquisition date remains unknown.",
+            "Approval covers local text extraction, chunking, local embeddings and local PostgreSQL only.",
+            "Current approved pilot uses hybrid-v1 NIST action-table boundaries with max_characters=800, overlap_characters=200: 410 chunks. Identifiers and original table scope accompany split actions; full-input token checks remain mandatory, with no text dropped or truncated."
+          ]
+        }
+      ],
+      "approval": {
+        "ingestion": "approved_pdf_only_local_development",
+        "redistribution": "not_approved_by_project",
+        "external_transmission": "not_approved_by_project"
+      },
+      "selected_local_pdf_version": "2024"
     }
   ]
 }

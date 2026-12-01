@@ -12,7 +12,7 @@ from app.ingestion.chunking import (
 from app.ingestion.models import ChunkConfig, ChunkRecord, PageRecord, Source
 from app.ingestion.pdf import checked_path, read_bounded
 from .assets import EmbeddingError
-from .local import MAX_TOKENS, prepare_input
+from .local import MAX_INPUTS, MAX_TOKENS, prepare_input
 from .preprocessing import prepare_chunk_input, text_hash
 
 
@@ -61,6 +61,21 @@ def load_chunks(source: Source, processed_root: Path) -> tuple[list[ChunkRecord]
                         "extraction_sha256": report["extraction_sha256"]}, pages
     except Exception:
         raise EmbeddingError("invalid_chunk_snapshot") from None
+
+
+def load_corpus_manifest(sources: list[Source], processed_root: Path) -> tuple[int, list[dict]]:
+    """Pin validated source manifests; derive cardinality from originals, never vectors/SQL."""
+    if not sources or len({s.source_id for s in sources}) != len(sources):
+        raise EmbeddingError("invalid_corpus_manifest")
+    count, ids, snapshots = 0, set(), []
+    for source in sources:
+        chunks, snapshot, _ = load_chunks(source, processed_root)
+        count += len(chunks)  # load_chunks checked the manifest's count, hash and coverage.
+        ids.update(c.chunk_id for c in chunks)
+        if count > MAX_INPUTS or len(ids) != count:
+            raise EmbeddingError("invalid_corpus_manifest")
+        snapshots.append(snapshot)
+    return count, snapshots
 
 
 def load_references(sources: list[Source], processed_root: Path) -> tuple[dict, dict]:

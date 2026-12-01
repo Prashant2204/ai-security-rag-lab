@@ -205,6 +205,12 @@ def structural_units(source: Source, text: str, pieces: list[Piece]) -> list[Uni
         chapter = re.match(r"^C(\d+) [A-Za-z]", label)
         sub = re.match(r"^(?:C(\d+\.\d+)|((?:AC|AD)\.\d+)) [A-Za-z]", label)
         control = re.match(r"^((?:\d+\.\d+\.\d+|AC\.\d+\.\d+))\s+", label)
+        nist = source.source_id == "nist-genai-profile"
+        table = re.match(r"^(GOVERN|MAP|MEASURE|MANAGE) (\d+\.\d+): ", label) if nist else None
+        table_columns = next((a for a, _, c in lines[i + 1:i + 8]
+                              if c in {"Action ID Suggested Action GAI Risks",
+                                       "Action ID Suggested Action Risks"}), None) if table else None
+        action = re.match(r"^((?:GV|MP|MS|MG)-\d+\.\d+-\d{3})(?:\s|$)", label) if nist else None
         changed = False
         new_root, new_section, new_subsection = root, section, subsection
         new_risk, new_control, new_section_id = risk_id, control_id, section_id
@@ -235,6 +241,20 @@ def structural_units(source: Source, text: str, pieces: list[Piece]) -> list[Uni
               and control.group(1).rsplit(".", 1)[0] == section_id):
             new_control = control.group(1)
             new_subsection = None
+            changed = True
+        elif table and table_columns is not None:
+            new_root = heading(text, pieces, start, table_columns)
+            new_section = new_subsection = None
+            new_risk = new_control = None
+            new_section_id = {"GOVERN": "GV", "MAP": "MP", "MEASURE": "MS",
+                              "MANAGE": "MG"}[table.group(1)] + "-" + table.group(2)
+            changed = True
+        elif nist and action and section_id == action.group(1).rsplit("-", 1)[0]:
+            new_control = action.group(1)
+            changed = True
+        elif nist and label.startswith(("AI Actor Tasks:", "AI Actors:")):
+            new_root = new_section = new_subsection = None
+            new_risk = new_control = new_section_id = None
             changed = True
         elif root and label in SUBHEADINGS:
             new_subsection = heading(text, pieces, start, end)

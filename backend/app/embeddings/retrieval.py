@@ -1,16 +1,74 @@
-"""Common evidence contract, retaining the approved in-memory cosine retriever."""
+"""Original-evidence retrieval with bounded dense/BM25 rank fusion."""
 
+from collections import Counter
 from copy import deepcopy
 import json
 import math
+import re
 import sys
 import time
+import unicodedata
 from typing import Protocol
 
 from langchain_core.vectorstores import InMemoryVectorStore
 
 from .assets import EmbeddingError
 from .local import MAX_TOKENS
+
+CANDIDATES = 20
+RETRIEVAL_POLICY = "dense20-bm25-20-rrf60-exact-metadata-id-guidance-v2"
+STOP_WORDS = set("a an and are as at be by can do does for from how in into is it of on or our should that the their this to what when where which who with would".split())
+
+
+class LexicalIndex:
+    """Local text statistics over validated originals; never evidence or authorization."""
+
+    def __init__(self, entries: dict):
+        self.ordinal = {cid: i for i, cid in enumerate(entries)}
+        self.counts, self.identifiers = {}, {}
+        self.references = {cid for cid, entry in entries.items()
+                           if entry["metadata"]["body"].lstrip().startswith(
+                               ("Mappings & References:", "References\n"))}
+        for cid, entry in entries.items():
+            self.counts[cid] = Counter(self.terms(entry["text"]))
+            metadata = entry["metadata"]
+            for identifier in metadata.get("control_ids", []) + [metadata.get("risk_id")]:
+                if identifier:
+                    self.identifiers.setdefault(identifier.casefold(), set()).add(cid)
+        frequency = Counter(t for counts in self.counts.values() for t in counts)
+        self.idf = {t: math.log(1 + (len(entries) - n + .5) / (n + .5)) for t, n in frequency.items()}
+        sizes = {cid: sum(counts.values()) for cid, counts in self.counts.items()}
+        average = sum(sizes.values()) / (len(entries) or 1) or 1
+        self.normalizer = {cid: 1.2 * (.25 + .75 * size / average) for cid, size in sizes.items()}
+
+    @staticmethod
+    def terms(text: str) -> list[str]:
+        return [t for t in re.findall(r"[a-z0-9]+", unicodedata.normalize("NFKC", text).casefold())
+                if t not in STOP_WORDS]
+
+    @staticmethod
+    def identifier_tokens(text: str) -> list[str]:
+        return re.findall(r"[a-z0-9]+(?:[.-][a-z0-9]+)*", unicodedata.normalize("NFKC", text).casefold())
+
+    def candidates(self, question: str) -> tuple[list[str], set[str]]:
+        tokens = sorted(set(self.terms(question)) & self.idf.keys())
+        scores = {cid: sum(self.idf[t] * counts[t] * 2.2 / (counts[t] + self.normalizer[cid])
+                           for t in tokens if counts[t]) for cid, counts in self.counts.items()}
+        lexical = sorted((cid for cid, score in scores.items() if score > 0),
+                         key=lambda cid: (-scores[cid], self.ordinal[cid]))[:CANDIDATES]
+        exact = set()
+        for token in self.identifier_tokens(question):
+            exact.update(self.identifiers.get(token, ()))
+        return lexical, exact
+
+    def select(self, dense: list[str], lexical: list[str], exact: set[str], scores: dict, k: int) -> list[str]:
+        if not lexical and not exact:
+            return dense[:k]
+        fused = Counter({cid: 1 / (60 + rank) for rank, cid in enumerate(dense, 1)})
+        fused.update({cid: 1 / (60 + rank) for rank, cid in enumerate(lexical, 1)})
+        return sorted(set(fused) | exact,
+                      key=lambda cid: (cid not in exact, cid in self.references,
+                                       -fused[cid], -scores[cid], self.ordinal[cid]))[:k]
 
 
 class Retriever(Protocol):
@@ -20,7 +78,7 @@ class Retriever(Protocol):
 
 
 def retrieve(store: InMemoryVectorStore | Retriever, question: str, k: int = 5) -> dict:
-    """Select a trusted local backend; no fallback, ranking changes or inference policy."""
+    """Select a trusted local backend; no fallback or inference/source policy changes."""
     try:
         if isinstance(store, InMemoryVectorStore):
             return _retrieve_in_memory(store, question, k)
@@ -32,7 +90,7 @@ def retrieve(store: InMemoryVectorStore | Retriever, question: str, k: int = 5) 
 
 
 def _retrieve_in_memory(store: InMemoryVectorStore, question: str, k: int = 5) -> dict:
-    """Return original evidence in built-in rank order; scores are not confidence."""
+    """Fuse bounded original candidates; returned scores remain cosine, not confidence."""
     started = time.perf_counter()
     try:
         if type(k) is not int or not 1 <= k <= 20:
@@ -46,9 +104,23 @@ def _retrieve_in_memory(store: InMemoryVectorStore, question: str, k: int = 5) -
         if any(entry["metadata"]["embedding"]["configuration_fingerprint"] != fingerprint
                for entry in store.store.values()):
             raise EmbeddingError("embedding_configuration_changed")
-        # The approved embed_query method prepares the instruction exactly once,
-        # validates complete tokens and guards actual model inputs. Do not prefix here.
-        matches = store.similarity_search_with_score(question, k=k)
+        index = getattr(store, "_lexical", None)
+        if index is None or index.ordinal.keys() != store.store.keys():
+            index = store._lexical = LexicalIndex(store.store)
+        lexical, exact = index.candidates(question)
+        # One guarded query embedding; the second local search reuses its vector.
+        query = store.embedding.embed_query(question)
+        pool = min(max(k, CANDIDATES), len(store.store))
+        matches = store.similarity_search_with_score_by_vector(query, k=pool)
+        dense = [document.id for document, _ in matches]
+        if len(dense) != pool:
+            raise EmbeddingError("invalid_retrieval_result")
+        extra = (set(lexical) | exact) - set(dense)
+        if extra:
+            matches += store.similarity_search_with_score_by_vector(
+                query, k=len(extra), filter=lambda document: document.id in extra)
+        if {document.id for document, _ in matches} != set(dense) | extra:
+            raise EmbeddingError("invalid_retrieval_result")
         results, seen = [], set()
         for rank, (document, score) in enumerate(matches, 1):
             if (document.id in seen or document.id not in store.store or not math.isfinite(score)
@@ -60,12 +132,16 @@ def _retrieve_in_memory(store: InMemoryVectorStore, question: str, k: int = 5) -
             seen.add(document.id)
             results.append({"rank": rank, "score": float(score), "chunk_id": document.id,
                             "text": document.page_content, "metadata": deepcopy(document.metadata)})
+        by_id = {result["chunk_id"]: result for result in results}
+        selected = index.select(dense, lexical, exact, {cid: r["score"] for cid, r in by_id.items()}, k)
+        results = [dict(by_id[cid], rank=rank) for rank, cid in enumerate(selected, 1)]
         if len(results) != min(k, len(store.store)):
             raise EmbeddingError("invalid_retrieval_result")
         if store.embedding.configuration_fingerprint != fingerprint:
             raise EmbeddingError("embedding_configuration_changed")
         return {"k": k, "query_tokens": tokens, "configuration_fingerprint": fingerprint,
-                "query_seconds": time.perf_counter() - started, "results": results}
+                "query_seconds": time.perf_counter() - started, "retrieval_policy": RETRIEVAL_POLICY,
+                "results": results}
     except EmbeddingError:
         raise
     except Exception:

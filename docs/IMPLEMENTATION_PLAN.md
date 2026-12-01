@@ -129,7 +129,7 @@ not successful live acceptance or production readiness. See the
   Preserve evaluation-only historical pacing and scoped attempts. Local busy is 503.
 - Individually size each request to 8,000 estimated input-plus-completion tokens and
   64 KiB; tokenize overhead, remove arbitrary framing/headroom. Keep two calls maximum,
-  completion at most configured 2,048 per call (draft 512/review 128), SDK drift checks,
+  completion at most configured 2,048 per call (routing 512; approval removed in Phase 7.4), SDK drift checks,
   privacy/source/citation controls, one active operation and zero retries.
 - Support 8,192-character questions and up to ten recent exchanges / 20 messages,
   8,192 per message and 12,000 total history characters, with explicit omission feedback.
@@ -162,9 +162,32 @@ Keep the current model, retriever, corpus, security/privacy controls and quota p
 Any later optimization/provider experiment requires a separately agreed scope; do not
 start another open-ended cycle. Phase 7 evaluates the retained implementation first.
 
-## Phase 7 — Evaluation and security (planned)
+## Phase 7 — Evaluation and security (in progress)
 
-**Next development phase:** evaluate the retained implementation with the unresolved
+**Phase 7.1 pilot and approved corrections executed (2026-12-01):** registered
+NCSC/NIST PDFs for local processing, then improved NIST action-row boundaries and
+replaced the fixed cardinality with validated source-manifest counts. Current corpus:
+5 documents / 912 chunks; original OWASP/NCSC chunks preserved. Repeated the same
+16 pilot and frozen 40 benchmark questions; gains and one pilot regression remain
+explicit in [pilot evidence](../backend/evaluation/README.md#phase-71-approved-corrections).
+Broader answer/security acceptance remains unresolved.
+
+**Phase 7.2 executed (2026-12-01):** selected bounded dense/BM25 fusion and exact
+metadata identifier priority using development/pilot evidence, then confirmed the
+frozen benchmark. Pilot and development improve; held-out Hit@5/recall are unchanged
+with a small MRR decrease. No corpus/provider/budget changes. See [results](../backend/evaluation/README.md#phase-72-retrieval-evaluation-and-improvement).
+
+**Phase 7.3 closed with limitations:** six baseline questions completed; corrected repeat
+stopped after four under the privacy rule. Scope/source-support failures and incomplete
+compliance explanation remain; no overall answer-quality acceptance.
+
+**Phase 7.4 minimal security corrections:** replace uncited generated conversation and
+fallible approval with bounded application-controlled response codes; retain the cited
+path and all guards for substantive answers. Add false-approval/multilingual/compliance
+regressions and private content-free output rejection reasons. No additional calls,
+dependencies or architectural layers; broader live acceptance remains outstanding.
+
+Evaluate the retained implementation with the unresolved
 Phase 6.5 limitations visible. Prioritize retrieval relevance/corpus coverage, semantic
 citation support, latest-request/context fidelity and answer/security quality. Include
 multilingual transformations and legitimate simple questions; passing software tests

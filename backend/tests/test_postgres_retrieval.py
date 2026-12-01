@@ -36,6 +36,15 @@ def pg(db, corpus):
         db.execute("RESET ROLE")
 
 
+def test_default_manifest_count_retriever_checks_independent_source_count(pg, corpus):
+    source, chunks, _, _, root = corpus
+    retriever = PostgresRetriever(pg.connection, pg.embedding, [source], root)
+    retriever.check_ready()
+    assert len(retriever._entries) == len(chunks)
+    with pytest.raises(EmbeddingError, match="^invalid_retrieval_corpus$"):
+        PostgresRetriever(pg.connection, pg.embedding, [source], root, expected_chunks=len(chunks) + 1)
+
+
 def test_exact_cosine_matches_memory_and_preserves_original_evidence(pg, corpus):
     source, chunks, _, _, root = corpus
     before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
@@ -96,6 +105,19 @@ def test_database_changes_after_initial_validation_fail_without_partial_results(
     # The replacement vector is identical to the query, so it must enter the top five.
     expected = "invalid_retrieval_result" if kind in {"provenance", "vector"} else "retrieval_corpus_changed"
     with pytest.raises(EmbeddingError, match="^" + expected + "$"):
+        retrieve(pg, QUESTION)
+
+
+def test_added_lexical_candidate_is_verified_before_release(pg, db, monkeypatch):
+    response = retrieve(pg, QUESTION, k=20)
+    dense = {r["chunk_id"] for r in response["results"]}
+    extra = next(cid for cid in pg._entries if cid not in dense)
+    monkeypatch.setattr(pg._lexical, "candidates", lambda question: ([extra], set()))
+    db.execute("RESET ROLE")
+    db.execute("UPDATE knowledge.chunks SET record = jsonb_set(record, '{source,canonical_url}', "
+               "'\"https://example.invalid/tampered\"') WHERE chunk_id = %s", (extra,))
+    db.execute("SET ROLE rag_reader")
+    with pytest.raises(EmbeddingError, match="^invalid_retrieval_result$"):
         retrieve(pg, QUESTION)
 
 

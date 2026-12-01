@@ -72,39 +72,36 @@ local writer. It remains the original benchmark and retrieval CLI implementation
 
 The API uses `PostgresRetriever`, through the same evidence contract. Startup
 validates the active corpus against independent local snapshots and pins it until
-reopening. Queries use exact parameterized cosine distance, with corpus ordinal
-breaking ties; no approximate index, threshold, reranking or fallback is used.
-Read-only repeatable-read transactions check the corpus and returned vector/text
-bindings. Original metadata and vector hashes remain in memory; document embeddings
+reopening. Queries fuse 20 exact cosine and 20 local BM25 candidates using reciprocal
+ranks (constant 60); exact control/risk IDs from validated metadata take priority.
+Lexical views use NFKC/case folding without changing source text. There is one query
+embedding, no new model/service/index migration or relevance threshold. All fetched
+candidates pass original vector/text binding checks in read-only transactions; only
+five originals reach generation. Rank is fused; scores remain raw cosine. Original
+metadata, text statistics and vector hashes remain in memory; document embeddings
 are not regenerated during serving. [Database setup and constraints](DATABASE_SETUP.md).
 
 ## Question-answering pipeline
 
-Question/context → privacy and dependency checks → bounded model draft/search query
-→ natural conversational draft → independent model release check, or local retrieval
+Question/context → privacy and dependency checks → bounded response-code/search query
+→ application-authored conversation text, or local retrieval
 → source authorization/privacy/independent provenance → budgeted original passages
 → cited answer → citation and visible-output verification.
 
-`generation.conversation.answer_turn` uses the existing model/provider for two bounded
-calls. The first returns either a natural `reply` or a retrieval `query`, never both.
-There are no conversational act categories or reply templates. Known application facts
-support identity/operation answers; unknown account/runtime details must be acknowledged.
-Natural clarification can ask about the actual missing referent rather than fixed choices.
-Security definitions, explanations, controls, tests and compliance (including mixed turns)
-and transformations/follow-ups about that guidance use the evidence path. Resolve the topic
-from history and search the original source language; regenerate claims in the requested
-language using current evidence/citations, not previous answers as proof. It never publishes an uncited draft/prefix alongside cited claims.
+`generation.conversation.answer_turn` uses one routing call, followed by verified RAG
+only for substantive answers. `reply` is an enum code selecting six fixed English
+responses (greeting, acknowledgement, capabilities, scope, unknown, reference); `query`
+selects evidence retrieval. Exactly one is nonempty. No router-authored prose is displayed,
+no arbitrary reviewer verdict can authorize it, and the obsolete approval call is removed.
+Misclassification can produce an irrelevant fixed response, but cannot create uncited advice.
 
-A conversational draft is privacy-checked before a separate `ConversationCheck` request.
-That check receives the original context and draft, uses the same factual constraints and
-returns only a strict approval boolean. Code requires approval before releasing any draft;
-missing/rejected/malformed checks fail closed, without repair or a third call. This is a
-semantic model gate, not a proof: both calls can make correlated classification errors.
-No keyword blacklist or question list can provide a general semantic boundary for free
-prose. Prompt injection, false approval and false rejection remain live-evaluation risks.
+Security definitions, recommendations, tests, compliance and security transformations
+use the existing evidence path, including translations and mixed requests. Current source
+passages support generated claims in the requested language; earlier assistant text and IDs
+remain reference context, never evidence. Privacy covers the fixed responses as well.
 The existing RAG entry point/schema/verifier remain for controlled historical evaluators.
 
-The unchanged retriever returns five original candidates. All are authorized, privacy
+The Phase 7.2 retriever returns five ranked original candidates. All are authorized, privacy
 checked and independently validated before the evidence call. The interactive path
 selects whole existing source spans in rank order within the remaining turn allowance,
 retaining heading/context and original text. No paragraph rewrite, mid-span truncation,
@@ -184,8 +181,8 @@ from verified claims only as a routing cue, never source evidence. Both optional
 boolean hints are untrusted; no source/citation checks can be bypassed through them.
 The UI discloses uncertainty; reset/reload clears it with all tab state. Privacy/instruction
 checks cover every included turn and assembled context before
-routing; generated search hints receive the same checks. Bounded generated conversational
-replies now join the original user text as untrusted history for referential follow-ups.
+routing; generated search hints receive the same checks. Fixed application-controlled conversational
+responses join the original user text as untrusted history for referential follow-ups.
 User facts survive omitted long replies; classification cannot restore obsolete facts. Query/provider/turn
 budgets reject overflow without clipping. No history is stored by the backend. Native fetch applies bounds, deadlines, no-store, omitted
 credentials and redirect rejection. Vite proxies the three existing API routes to
@@ -213,7 +210,7 @@ charge or TPM safety deduction, with at most 8,000 estimated input + requested c
 and 64 KiB serialized bytes. No combined two-call quota or shared completion ceiling:
 TurnBudget enforces at most two independently bounded calls and aggregates metrics.
 Completion defaults/configuration remain at most 2,048 per call; evidence uses the
-configured allowance, drafting at most 512 and review 128. Actual usage can exceed
+configured allowance, routing at most 512; there is no conversational approval call. Actual usage can exceed
 input estimates because provider framing differs; complete usage consistency and the
 requested completion cap remain enforced. Missing usage is unknown, not zero.
 No reservation ledger or refunds remain. Groq enforces actual organization quotas;

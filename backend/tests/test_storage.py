@@ -53,6 +53,22 @@ def test_persistence_readback_idempotency_and_least_privilege(db, database_param
     assert db.execute("SELECT count(*) AS n FROM knowledge.corpora").fetchone()["n"] == 1
 
 
+def test_default_manifest_count_import_reuses_vectors_and_checks_database_count(db, corpus):
+    from app.storage.corpus import import_corpus
+
+    source, chunks, _, _, root = corpus
+    model = FakeModel()
+    with importer(db):
+        first = import_corpus(db, model, [source], root)
+        calls = len(model.calls)
+        second = import_corpus(db, model, [source], root)
+    assert first["chunk_count"] == second["chunk_count"] == len(chunks)
+    assert second["reused"] and len(model.calls) == calls
+    db.execute("UPDATE knowledge.corpora SET chunk_count = chunk_count + 1")
+    with importer(db), pytest.raises(StorageError, match="^stored_corpus_mismatch$"):
+        import_corpus(db, model, [source], root)
+
+
 def test_mid_import_failure_rolls_back_all_rows_and_preserves_active_corpus(db, corpus, capsys):
     previous = load(db, FakeModel(), corpus)
     db.execute("""

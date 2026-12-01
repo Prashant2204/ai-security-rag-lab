@@ -127,6 +127,20 @@ def test_incomplete_builtin_readback_is_rejected(generated, monkeypatch):
         build(generated)
 
 
+def test_default_count_still_rejects_missing_vectors(generated):
+    model, result, data = generated
+    source, _, _, _, root = data
+    with pytest.raises(EmbeddingError, match="^invalid_index_cardinality$"):
+        build_index(model, replace(result, records=result.records[:-1]), [source], root)
+
+
+def test_default_count_builds_complete_validated_index(generated):
+    model, result, data = generated
+    source, chunks, _, _, root = data
+    _, metrics = build_index(model, result, [source], root)
+    assert metrics["vector_count"] == len(chunks)
+
+
 @pytest.mark.parametrize("failure", [False, True])
 def test_index_cli_summary_or_failure_only(monkeypatch, capsys, failure):
     from app.embeddings import __main__ as cli

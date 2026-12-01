@@ -12,7 +12,7 @@ from psycopg.types.json import Jsonb
 
 from app.embeddings.assets import EmbeddingError
 from app.embeddings.generation import (
-    ChunkEmbedding, CorpusEmbeddings, EXPECTED_CHUNKS, generate_corpus,
+    ChunkEmbedding, CorpusEmbeddings, generate_corpus,
 )
 from app.embeddings.validation import validate_corpus
 from app.embeddings.local import DIMENSIONS, MAX_INPUTS
@@ -89,7 +89,7 @@ def _verify_saved(connection, corpus_id, descriptor, model, sources, processed_r
 
 
 def import_corpus(connection, model, sources: list[Source], processed_root: Path, *,
-                  expected_chunks: int = EXPECTED_CHUNKS) -> dict:
+                  expected_chunks: int | None = None) -> dict:
     """Reuse valid saved vectors or publish a complete new corpus in one transaction.
 
     The caller supplies a fresh autocommit connection. Concurrent application imports
@@ -98,7 +98,8 @@ def import_corpus(connection, model, sources: list[Source], processed_root: Path
     try:
         if not connection.autocommit or connection.info.transaction_status != TransactionStatus.IDLE:
             raise StorageError("invalid_import_connection")
-        if (type(expected_chunks) is not int or not 0 < expected_chunks <= MAX_INPUTS
+        if ((expected_chunks is not None and
+             (type(expected_chunks) is not int or not 0 < expected_chunks <= MAX_INPUTS))
                 or not sources or len({s.source_id for s in sources}) != len(sources)):
             raise StorageError("invalid_import_configuration")
         configuration = deepcopy(model.configuration)
@@ -111,7 +112,9 @@ def import_corpus(connection, model, sources: list[Source], processed_root: Path
             snapshots.append(snapshot)
             count += len(chunks)
             ids.update(c.chunk_id for c in chunks)
-        if count != expected_chunks or len(ids) != expected_chunks:
+        if expected_chunks is None:
+            expected_chunks = count
+        if count > MAX_INPUTS or count != expected_chunks or len(ids) != expected_chunks:
             raise StorageError("invalid_import_cardinality")
         descriptor = {"configuration": configuration, "snapshots": snapshots,
                       "sources": [s.model_dump(mode="json") for s in sources]}

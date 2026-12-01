@@ -7,6 +7,11 @@ manual live smoke tests; the final review made no additional provider requests. 
 default**. This authorization is not public deployment, corpus redistribution,
 training/fine-tuning or permission to send sensitive information.
 
+The Phase 7.1 NCSC/NIST corpus expansion authorizes local processing only. Neither
+new source is in the private provider allowlist; retrieving either for transmission
+continues to fail closed. Importing or restarting does not authorize new source
+transmission. No live inference was performed for this pilot.
+
 ## Enable and restart for manual testing
 
 Preserve the existing ignored `backend/.env`. Offline startup allows `GROQ_API_KEY`
@@ -102,7 +107,7 @@ Restart the backend after code changes. In its normal Uvicorn INFO terminal outp
 look for **`development_inference`** after each question finishes or fails. No extra
 flag, endpoint, provider call or log file is added. Each record contains:
 
-- Call index/purpose (`routing`, `conversational_review`, `rag_generation`), whether
+- Call index/purpose (`routing`, `rag_generation`), whether
   HTTP dispatch occurred, provider status/allowlisted finish reason and stage duration in milliseconds.
 - Validated provider prompt/completion/total counts, optional reasoning/cache counts,
   and per-turn totals. Missing/invalid/unreported counts remain null, never zero.
@@ -111,7 +116,9 @@ flag, endpoint, provider call or log file is added. Each record contains:
   and tokens plus Retry-After. Reset/retry durations are seconds; absent fields are
   omitted and malformed values are null. No raw header strings or request IDs.
 - Failed call index, last call index, fixed failure code and existing private citation/
-  answer rejection codes. A provider 200 followed by application rejection is distinct
+  answer rejection codes. Output failures use `output_sensitive_data`,
+  `output_unsafe_unicode`, `output_invalid_text`, `output_instruction_disclosure` or
+  `output_validation_internal_error` in `answer_failure_reason`; no field/value is retained. A provider 200 followed by application rejection is distinct
   from a failed model call. A cached cooldown block has no provider status and dispatch
   false. Timing includes preflight/SDK parsing; it is not server compute time.
 
@@ -130,7 +137,7 @@ A confirmed numeric Retry-After now displays a live countdown and disables send/
 until expiry, including after clearing chat. Expiry sends nothing automatically. No
 usable timing means no invented delay. Backend monotonic cooldown remains authoritative
 across tabs/reloads. Retry is still a new full turn: after second-stage failure it
-reruns routing before review/RAG, spending additional quota. No resume/cache was added.
+reruns routing before RAG, spending additional quota. No resume/cache was added.
 
 ### Usage restriction audit — current interactive policy
 
@@ -143,11 +150,11 @@ reruns routing before review/RAG, spending additional quota. No resume/cache was
 | Schema/framing accounting | One token/overhead byte plus 1,024 framing per call | Tokenize messages and overhead; no fabricated framing charge | Sizing estimate, not guaranteed provider count or rate ledger |
 | Per-call input/total sizing | 5,500 input / 7,548 total reserved | At most 8,000 estimated input + requested completion | Avoid predictably oversized single requests under confirmed TPM; not a model context-window claim |
 | Combined two-call quota | 7,548 tokens, 64 KiB, configured shared completion | Removed | Each call fits independently; estimates/usage still aggregate; no local minute/day admission |
-| Model calls per turn | At most two | Retained | Bounded flow and separate conversation verification, no repair/agent loop |
-| Completion | Configured 1–2,048, evidence capped at 1,024; draft 256/review 128 | Configured 1–2,048 **per call**, evidence uses full configured allowance; draft up to 512/review 128 | Resource/output bounds, not Groq maximum output; small structured-stage caps limit cost |
+| Model calls per turn | At most two | Retained | One routing call for fixed conversation; routing plus RAG for security, no repair/agent loop |
+| Completion | Configured 1–2,048, evidence capped at 1,024; draft 256/review 128 | Configured 1–2,048 **per call**, evidence uses full configured allowance; routing up to 512; approval call removed | Resource/output bounds, not Groq maximum output; small structured-stage caps limit cost |
 | Question | 4,096 code points | 8,192 code points | Bounded input/privacy processing, twofold increase |
 | History | Two exchanges / four turns, 1,500 each / 3,000 total code points | Ten exchanges / 20 turns, 8,192 each / 12,000 total | Bounded recent memory and repeated transmission cost, no conversation-lifetime limit |
-| Conversational draft | 1,500 code points | 4,096 code points | Bounded untrusted output and review size |
+| Conversation | Historical generated draft | Six application-controlled response codes | No arbitrary uncited model prose; fixed English text |
 | HTTP question body | 8 KiB | 64 KiB | Pre-parse allocation/UTF-8 bound, including malicious lengths/streaming |
 | Provider request/response | 64 KiB each | Retained per call | Bounded serialization/output/privacy work; schema drift independently checked |
 | Concurrent operations / intake | One active operation, four body handlers; Uvicorn eight connections | Retained; local busy is 503 | Protect local embedding/DB/memory and avoid duplicate dispatch; not rate quota |
@@ -237,21 +244,19 @@ Frontend checks remain `npm test`, `npm run typecheck` and `npm run build` from
 Do not run it in an enabled session. Live smoke testing remains an operator action.
 
 
-Phase 6.5 uses one bounded natural draft/search-query request, followed by either
-verified RAG or an independent boolean-only conversational review. No conversational
-act categories or reply templates remain. Natural questions, operation explanations
-and uncertainty must fit known application facts. Privacy checks precede external
-review and display; draft rejection releases no partial text. Security requests use
-verified claims and cannot append a conversational draft. Semantic review is fallible;
-false approval/rejection and live quality remain unverified. Each included original
-user/history field is checked; hints cannot install source permissions. Generated
-replies join bounded untrusted history. Healthy local resources are still required.
-Restart backend/frontend after code changes. No live acceptance is claimed.
+Phase 7.4 replaces the former natural draft/approval path with an enum selecting
+bounded application-controlled conversation text. The approval model/schema is removed.
+Conversation uses one routing call; substantive guidance, tests, compliance, summaries
+and security translations use routing plus the existing verified RAG call. No additional
+calls, repair or fallback is introduced. Privacy and source gates remain unchanged.
+Fixed conversational responses are currently English; a misroute can produce irrelevant
+fixed text but cannot authorize arbitrary uncited advice. Healthy local resources are
+still required. Restart the backend after changes; no new live acceptance is claimed.
 
-Security follow-ups, summaries and translations are intended to use fresh evidence and
-verified current citations; manual testing has shown this is not reliable in every
-conversational/multilingual response. Generated claims may use the requested language;
-citation excerpts remain original text. Successful context survives temporary failures with earlier
+Security follow-ups and translations require fresh evidence/current citations. This removes
+the known free-prose conversational bypass mechanism; it does not establish semantic scope,
+source entailment or prompt-injection resistance. Generated claims may use the requested
+language; citation excerpts remain original text. Successful context survives temporary failures with earlier
 application facts explicitly marked unconfirmed. Failed input is never automatically replayed;
 current/later restatements take precedence, successful explicit retry resolves its failed
 chain, and reset/reload clears context. These hints never grant source permission or relax

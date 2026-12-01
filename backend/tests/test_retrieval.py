@@ -39,6 +39,23 @@ def test_builtin_cosine_ranking_default_and_original_provenance(store):
     assert store.store["first"]["metadata"]["source"]["canonical_url"] == "https://example.org/security"
 
 
+@pytest.mark.parametrize("prefix", ["Mappings & References:\n", "References\n"])
+def test_actual_guidance_precedes_reference_lists_without_discarding_originals(store, prefix):
+    for cid, text, vector in [
+        ("references", prefix + "MS-2.7-007 security testing", [1., 0.]),
+        ("guidance", "MS-2.7-007 Verify security testing before deployment. References may inform tests.", [.6, .8]),
+    ]:
+        item = entry(cid, text, vector + [0.]*382, store.embedding.configuration_fingerprint)
+        item["metadata"]["control_ids"] = ["MS-2.7-007"]
+        store.store[cid] = item
+    result = retrieve(store, "Explain MS-2.7-007 security testing", k=2)
+    assert [r["chunk_id"] for r in result["results"]] == ["guidance", "references"]
+    for r in result["results"]:
+        assert r["text"] == store.store[r["chunk_id"]]["text"]
+        assert r["metadata"] == store.store[r["chunk_id"]]["metadata"]
+    assert len(store.embedding.queries) == 1
+
+
 @pytest.mark.parametrize("k", [1, 5, 20])
 def test_supported_k_values(store, k):
     for i in range(20):
@@ -84,7 +101,7 @@ def test_empty_or_incompatible_index_rejected_without_embedding(store):
 def test_backend_failure_is_sanitized_without_partial_results(store, monkeypatch):
     def fail(*args, **kwargs):
         raise RuntimeError("private query and document text")
-    monkeypatch.setattr(store, "similarity_search_with_score", fail)
+    monkeypatch.setattr(store, "similarity_search_with_score_by_vector", fail)
     with pytest.raises(EmbeddingError, match="^retrieval_failed$"):
         retrieve(store, "A question")
 
@@ -105,9 +122,42 @@ def test_malformed_results_rejected(store, monkeypatch, kind):
     document = store.get_by_ids(["first"])[0]
     if kind == "wrong_id": document.id = "missing"
     matches = [] if kind == "missing" else [(document, float('nan') if kind == "nan" else 1.0)]
-    monkeypatch.setattr(store, "similarity_search_with_score", lambda *args, **kwargs: matches)
+    monkeypatch.setattr(store, "similarity_search_with_score_by_vector", lambda *args, **kwargs: matches)
     with pytest.raises(EmbeddingError, match="^invalid_retrieval_result$"):
         retrieve(store, "A question", k=1)
+
+
+def test_exact_identifier_uses_metadata_not_prose_and_can_reach_beyond_dense_pool(store):
+    for i in range(25):
+        cid = f"distractor-{i}"
+        store.store[cid] = entry(cid, "A general security overview. MS-2.7-005 appears in prose.",
+                                 [1., 0.] + [0.]*382, store.embedding.configuration_fingerprint)
+        store.store[cid]["metadata"]["control_ids"] = []
+    target = entry("target", "The original action and its conditions.", [-1., 0.] + [0.]*382,
+                   store.embedding.configuration_fingerprint)
+    target["metadata"]["control_ids"] = ["MS-2.7-005"]
+    store.store["target"] = target
+    result = retrieve(store, "Explain MS-2.7-005.")
+    assert result["results"][0]["chunk_id"] == "target"
+    assert result["results"][0]["score"] == -1  # Original cosine, not the fusion score.
+    assert result["results"][0]["text"] == target["text"]
+    assert result["results"][0]["metadata"] == target["metadata"]
+    assert len(result["results"]) == 5 and len(store.embedding.queries) == 1
+    _, exact = store._lexical.candidates("Explain MS-2.7-999 and xMS-2.7-005.")
+    assert not exact
+
+
+def test_lexical_evidence_outside_dense_pool_is_fused_without_another_embedding(store):
+    for i in range(25):
+        cid = f"general-{i}"
+        store.store[cid] = entry(cid, "General security overview.", [1., 0.] + [0.]*382,
+                                 store.embedding.configuration_fingerprint)
+    text = "Use certiﬁcate pinning when authenticating remote services."
+    store.store["rare"] = entry("rare", text, [-1., 0.] + [0.]*382, store.embedding.configuration_fingerprint)
+    result = retrieve(store, "Explain certificate pinning.")
+    assert any(r["chunk_id"] == "rare" and r["text"] == text for r in result["results"])
+    assert [r["rank"] for r in result["results"]] == [1, 2, 3, 4, 5]
+    assert len(store.embedding.queries) == 1
 
 
 def test_cli_builds_once_and_reuses_index_after_invalid_query(store, monkeypatch, capsys):

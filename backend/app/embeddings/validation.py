@@ -7,16 +7,19 @@ import struct
 from app.ingestion.chunking import canonical
 from app.ingestion.models import Source
 from .assets import EmbeddingError
-from .generation import CorpusEmbeddings, DIMENSIONS, EXPECTED_CHUNKS, _vector
+from .generation import CorpusEmbeddings, DIMENSIONS, _vector
 from .local import prepare_input
-from .preflight import load_chunks
+from .preflight import load_chunks, load_corpus_manifest
 from .preprocessing import prepare_chunk_input, text_hash
 
 
 def validate_corpus(model, corpus: CorpusEmbeddings, sources: list[Source], processed_root: Path,
-                    *, expected_chunks: int = EXPECTED_CHUNKS) -> tuple[dict, str]:
+                    *, expected_chunks: int | None = None) -> tuple[dict, str]:
     """Return canonical entries and their verified digest after all bindings agree."""
     try:
+        pinned_snapshots = None
+        if expected_chunks is None:
+            expected_chunks, pinned_snapshots = load_corpus_manifest(sources, processed_root)
         fingerprint = hashlib.sha256(canonical(corpus.configuration)).hexdigest()
         if (model.configuration != corpus.configuration
                 or model.configuration_fingerprint != fingerprint):
@@ -59,7 +62,8 @@ def validate_corpus(model, corpus: CorpusEmbeddings, sources: list[Source], proc
                                            "text": chunk.text, "metadata": metadata}
         if len(entries) != expected_chunks or set(entries) != set(records):
             raise EmbeddingError("invalid_index_cardinality")
-        if tuple(snapshots) != corpus.snapshots:
+        if (tuple(snapshots) != corpus.snapshots
+                or (pinned_snapshots is not None and snapshots != pinned_snapshots)):
             raise EmbeddingError("index_snapshot_mismatch")
         # Validate the original ordered vector-to-input binding, independently of
         # dictionary/document traversal order. This also catches swapped vectors.

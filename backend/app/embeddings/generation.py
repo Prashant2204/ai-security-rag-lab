@@ -15,10 +15,9 @@ from app.ingestion.chunking import canonical
 from app.ingestion.models import Source
 from .assets import EmbeddingError
 from .local import BATCH_SIZE, DIMENSIONS, MAX_INPUTS, MAX_TOKENS, prepare_input
-from .preflight import load_chunks
+from .preflight import load_chunks, load_corpus_manifest
 from .preprocessing import ChunkInput, prepare_chunk_input, text_hash
 
-EXPECTED_CHUNKS = 388
 NORM_TOLERANCE = 1e-5
 
 
@@ -82,10 +81,13 @@ def _vector(values) -> tuple[tuple[float, ...], float]:
 
 
 def generate_corpus(model, sources: list[Source], processed_root: Path,
-                    *, expected_chunks: int = EXPECTED_CHUNKS) -> CorpusEmbeddings:
+                    *, expected_chunks: int | None = None) -> CorpusEmbeddings:
     """Validate all snapshots/inputs first; keep partial batches private until complete."""
     started = time.perf_counter()
     try:
+        pinned_snapshots = None
+        if expected_chunks is None:
+            expected_chunks, pinned_snapshots = load_corpus_manifest(sources, processed_root)
         if (type(expected_chunks) is not int or not 0 < expected_chunks <= MAX_INPUTS
                 or not sources or len({s.source_id for s in sources}) != len(sources)):
             raise EmbeddingError("invalid_corpus_configuration")
@@ -117,6 +119,8 @@ def generate_corpus(model, sources: list[Source], processed_root: Path,
                                      text_hash(prepare_input(view.text)), tokens))
         if len(inputs) != expected_chunks:
             raise EmbeddingError("corpus_count_mismatch")
+        if pinned_snapshots is not None and snapshots != pinned_snapshots:
+            raise EmbeddingError("corpus_snapshot_changed")
         check_configuration()
         generation_started = time.perf_counter()
         records, norms = [], []

@@ -17,6 +17,8 @@ ANSWER_FAILURE_REASONS = frozenset({
     "answer_needs_context_shape", "answer_clarifications_unexpected",
     "answer_answered_shape", "answer_partial_shape", "answer_insufficient_evidence_shape",
     "answer_claim_blank", "answer_claim_uncited", "answer_validation_internal_error",
+    "output_sensitive_data", "output_unsafe_unicode", "output_invalid_text",
+    "output_instruction_disclosure", "output_validation_internal_error",
 })
 _citation_observation: ContextVar[dict | None] = ContextVar("citation_observation", default=None)
 
@@ -25,7 +27,7 @@ _citation_observation: ContextVar[dict | None] = ContextVar("citation_observatio
 def citation_diagnostics():
     """Python-only controlled evaluation scope; no CLI/env switch or logging.
 
-    Retain only the first fixed citation reason and first invalid-answer reason,
+    Retain only the first fixed citation reason and first answer/output rejection reason,
     never rejected content or indices. Other existing public error codes remain
     unchanged; this does not capture provider parsing failures or raw replies.
     Context-local state isolates concurrent calls and is reset even on failure.
@@ -149,8 +151,7 @@ def diagnose_model_call(function):
         turn = _development_turn.get()
         if turn is None:
             return await function(*args, **kwargs)
-        purpose = {'RouteDecision': 'routing', 'ConversationCheck': 'conversational_review',
-                   'GenerationResponse': 'rag_generation'}.get(
+        purpose = {'RouteDecision': 'routing', 'GenerationResponse': 'rag_generation'}.get(
                        getattr(kwargs.get('response_model'), '__name__', 'GenerationResponse'), 'unknown')
         call = {'index': len(turn['calls']) + 1, 'purpose': purpose, 'dispatched': False,
                 'provider_status': None, 'finish_reason': None, 'rate_limits': {}, 'usage': dict.fromkeys(_TOKEN_FIELDS),

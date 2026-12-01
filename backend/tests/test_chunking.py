@@ -71,6 +71,48 @@ def test_oversized_control_repeats_id_and_stays_within_budget(tmp_path):
     assert report["coverage"]["overlap_characters"] > 0
 
 
+@pytest.mark.parametrize("columns", ["GAI Risks", "Risks"])
+def test_nist_rows_require_matching_table_and_keep_recommendations_intact(tmp_path, columns):
+    text = ("GV-1.1-002 corresponds to an illustrative action, not a table row.\n"
+            "GOVERN 1.1: Apply controls only to approved deployments.\n"
+            f"Action ID Suggested Action {columns}\n"
+            "GV-1.1-001 Verify approval before release.\nInformation Security\n"
+            "GV-1.1-003 Retain the exception when the system is offline.\nData Privacy\n"
+            "AI Actor Tasks: Governance\nGV-1.1-004 is a later reference.\n")
+    *_, chunks, report = build(tmp_path, [text], "nist-genai-profile", ChunkConfig(max_characters=400))
+    assert {control for c in chunks for control in c.control_ids} == {"GV-1.1-001", "GV-1.1-003"}
+    for identifier, recommendation in [("GV-1.1-001", "Verify approval before release."),
+                                       ("GV-1.1-003", "Retain the exception when the system is offline.")]:
+        assert any(identifier in c.control_ids and recommendation in c.body for c in chunks)
+    assert all(not c.control_ids for c in chunks if "later reference" in c.body)
+    assert report["coverage"]["uncovered_characters"] == 0
+
+
+def test_nist_long_row_repeats_identifier_and_provenanced_scope_across_pages(tmp_path):
+    *_, pages, chunks, report = build(tmp_path, [
+        "MEASURE 2.7: Evaluate controls before deployment\nunder the approved threat model.\n"
+        "Action ID Suggested Action GAI Risks\nMS-2.7-001\n"
+        + "Verify a synthetic control. " * 24,
+        "Keep the exception for offline systems.\nInformation Security\n"
+        "AI Actor Tasks: TEVV\nFinal notes.",
+    ], "nist-genai-profile", ChunkConfig(max_characters=400))
+    fragments = [c for c in chunks if c.control_ids == ["MS-2.7-001"]]
+    assert len(fragments) > 2
+    assert all("Controls: MS-2.7-001" in c.text and "approved threat model" in c.text for c in fragments)
+    assert any("Keep the exception for offline systems." in c.body for c in fragments)
+    assert all(len(c.text) <= 400 for c in chunks)
+    assert all(not c.control_ids for c in chunks if "Final notes." in c.body)
+    assert chunking.check_coverage(pages, chunks, report["excluded_spans"])["uncovered_characters"] == 0
+
+
+@pytest.mark.parametrize("source_id", ["owasp-llm-top10", "owasp-aisvs", "owasp-agentic-top10", "ncsc-secure-ai"])
+def test_nist_table_recognition_does_not_change_other_sources(tmp_path, source_id):
+    *_, chunks, _ = build(tmp_path, [
+        "MEASURE 2.7: A synthetic table.\nAction ID Suggested Action GAI Risks\n"
+        "MS-2.7-001 A synthetic action.\nAI Actor Tasks: TEVV"], source_id)
+    assert all(not c.control_ids and not c.headings for c in chunks)
+
+
 def test_only_source_specific_edge_boilerplate_is_removed(tmp_path):
     lines = ["OWASP Top 10 for LLM Applications v2.0", "7genai.owasp.org", "Keep this line.",
              "Another line.", "genai.owasp.org", "A middle line.", "More body.",

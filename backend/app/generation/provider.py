@@ -95,7 +95,8 @@ class Claim(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     text: str = Field(description=(
-        "Scoped advice; tests need action and supported observable outcome."
+        "Evidence-supported claim applicable to confirmed user constraints. "
+        "Tests need setup, action and observable outcome; necessary checks do not prove sufficient authorization."
     ))
     citations: list[Citation]
 
@@ -114,11 +115,19 @@ class GenerationResponse(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     status: Literal["answered", "partial", "insufficient_evidence", "needs_context"] = Field(description=(
-        "First needs_context for missing app facts, then missing evidence, else answered."
+        "answered: fully supported deliverable. partial: supported claims but missing evidence. "
+        "insufficient_evidence: no supported claims. needs_context: a necessary USER fact is missing, "
+        "not missing framework evidence or proof of compliance."
     ))
-    claims: list[Claim]
-    gaps: list[str]
-    clarifications: list[ClarificationCode] = Field(default_factory=list, max_length=3)
+    claims: list[Claim] = Field(description=(
+        "Nonempty for answered/partial; empty for insufficient_evidence; optional for needs_context."
+    ))
+    gaps: list[str] = Field(description=(
+        "Nonempty missing-evidence descriptions for partial/insufficient_evidence; [] for answered/needs_context."
+    ))
+    clarifications: list[ClarificationCode] = Field(default_factory=list, max_length=3, description=(
+        "1-3 unique codes for needs_context; [] for every other status."
+    ))
     _metrics: dict = PrivateAttr(default_factory=dict)
 
     @property
@@ -126,25 +135,24 @@ class GenerationResponse(BaseModel):
         from copy import deepcopy
 
         return deepcopy(self._metrics)
+
+
+# Application-authored text only. Router output selects a code, never display prose.
+CONVERSATION_REPLIES = {
+    "greeting": "Hello. What would you like to discuss?",
+    "acknowledgement": "Understood. What would you like to examine next?",
+    "capabilities": "I can discuss AI application security using authorized documents and suggest supported tests. I cannot inspect your code, execute tests or change settings.",
+    "scope": "I can help with AI application security questions.",
+    "unknown": "I do not have access to that information.",
+    "reference": CLARIFICATION_QUESTIONS["reference"],
+}
 
 
 class RouteDecision(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
-    reply: str = Field(max_length=4096, description="Conversational draft only; empty for a security request.")
+    reply: Literal["", "greeting", "acknowledgement", "capabilities", "scope", "unknown", "reference"] = Field(
+        description="Application response code only; empty for any substantive security request.")
     query: str = Field(max_length=512)
-    _metrics: dict = PrivateAttr(default_factory=dict)
-
-    @property
-    def metrics(self) -> dict:
-        from copy import deepcopy
-        return deepcopy(self._metrics)
-
-
-class ConversationCheck(BaseModel):
-    """Independent release decision, never replacement prose or security advice."""
-
-    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
-    approved: bool
     _metrics: dict = PrivateAttr(default_factory=dict)
 
     @property
@@ -159,7 +167,7 @@ def request_content(messages, settings: GroqSettings, response_model=GenerationR
     No client, credentials, transport, tokenizer acquisition or provider call.
     Tests compare this plan against actual SDK bytes/parameters. Drift fails closed.
     """
-    if response_model not in (GenerationResponse, RouteDecision, ConversationCheck):
+    if response_model not in (GenerationResponse, RouteDecision):
         raise GenerationError("invalid_generation_input")
     schema = convert_to_json_schema(response_model, strict=True)
     payload = {"messages": [{"role": "system" if type(m) is SystemMessage else "user", "content": m.content}
@@ -247,7 +255,7 @@ async def generate_structured(
         raise GenerationError("invalid_generation_input")
     _observe("request", messages)
 
-    if response_model not in (GenerationResponse, RouteDecision, ConversationCheck):
+    if response_model not in (GenerationResponse, RouteDecision):
         raise GenerationError("invalid_generation_input")
     planned = None
     if turn is not None:

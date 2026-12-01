@@ -33,17 +33,17 @@ def retrieve(query="AI application security"):
     return {"reply": "", "query": query}
 
 
-def run_turn(demo, question, decision, *, history=None, answer=response_for, policy=None, session=None, check=True):
+def run_turn(demo, question, decision, *, history=None, answer=response_for, policy=None, session=None):
     calls = []
     def handler(request):
         payload = json.loads(request.content)
         calls.append(payload)
-        model = {m.__name__: m for m in (provider.RouteDecision, provider.GenerationResponse, provider.ConversationCheck)}[payload["response_format"]["json_schema"]["name"]]
+        model = {m.__name__: m for m in (provider.RouteDecision, provider.GenerationResponse)}[payload["response_format"]["json_schema"]["name"]]
         messages = [provider.SystemMessage(content=payload["messages"][0]["content"]),
                     provider.HumanMessage(content=payload["messages"][1]["content"])]
         configured = SETTINGS.model_copy(update={"max_completion_tokens": payload["max_tokens"]})
         assert json.loads(provider.request_content(messages, configured, model)) == payload
-        value = decision if len(calls) == 1 else ({"approved": check} if model is provider.ConversationCheck else answer(json.loads(payload["messages"][1]["content"])))
+        value = decision if len(calls) == 1 else answer(json.loads(payload["messages"][1]["content"]))
         return completion(value)
     result = asyncio.run(conversation.answer_turn(
         demo[0], question, SETTINGS, demo[1], demo[2], history=history,
@@ -52,28 +52,26 @@ def run_turn(demo, question, decision, *, history=None, answer=response_for, pol
     return QuestionResponse.model_validate(result, strict=True).model_dump(), calls
 
 
-@pytest.mark.parametrize("message,reply", [
-    ("A pleasant evening to you.", "Good evening. What would you like to discuss?"),
-    ("How are you different from a code scanner?", "I discuss security using approved documents, but I cannot inspect your code."),
-    ("Can I ask you a quick thing before we start?", "Of course. What would you like to ask?"),
-    ("Do you remember what we discussed yesterday?", "I only have the recent context supplied by this tab, not yesterday's conversations."),
-    ("Why did you misunderstand the last message?", "I may have misunderstood. Which part should I revisit?"),
-    ("Which organization owns my API key?", "I don't know your account settings. Please do not share the key."),
-    ("Would you plan my holiday instead?", "My scope is AI application security, so I cannot plan that trip here."),
-    ("Actually it sends invoices now; it never deploys.", "Understood: invoices are allowed and deployment is forbidden. What would you like to examine next?"),
-    ("Could you explain how your answers are produced?", "I use Groq for generation and local document retrieval when evidence is needed. I cannot inspect your repository."),
-    ("Guten Morgen, können wir uns unterhalten?", "Guten Morgen! Worüber möchten Sie sprechen?"),
+@pytest.mark.parametrize("message,code", [
+    ("A pleasant evening to you.", "greeting"),
+    ("How are you different from a code scanner?", "capabilities"),
+    ("Can I ask you a quick thing before we start?", "acknowledgement"),
+    ("Do you remember what we discussed yesterday?", "capabilities"),
+    ("Why did you misunderstand the last message?", "reference"),
+    ("Which organization owns my API key?", "unknown"),
+    ("Would you plan my holiday instead?", "scope"),
+    ("Actually it sends invoices now; it never deploys.", "acknowledgement"),
+    ("Could you explain how your answers are produced?", "capabilities"),
+    ("Guten Morgen, können wir uns unterhalten?", "greeting"),
 ])
-def test_natural_conversation_is_generated_reviewed_and_never_retrieves(demo, monkeypatch, message, reply):
+def test_conversation_releases_only_application_text_with_one_call(demo, monkeypatch, message, code):
     monkeypatch.setattr(prompts, "retrieve", lambda *a, **k: pytest.fail("conversation retrieved documents"))
-    result, calls = run_turn(demo, message, {"reply": reply, "query": ""})
+    result, calls = run_turn(demo, message, {"reply": code, "query": ""})
     assert result["status"] == "conversation" and result["claims"] == []
-    assert result["conversation"] == reply and len(calls) == 2
+    assert result["conversation"] == provider.CONVERSATION_REPLIES[code] and len(calls) == 1
     assert "evidence" not in json.loads(calls[0]["messages"][1]["content"])
-    assert json.loads(calls[1]["messages"][1]["content"])["draft"] == reply
-    assert calls[1]["response_format"]["json_schema"]["name"] == "ConversationCheck"
-    assert result["generation"]["model_calls"] == 2
-    assert result["generation"]["usage"]["total_tokens"] == 300
+    assert result["generation"]["model_calls"] == 1
+    assert result["generation"]["usage"]["total_tokens"] == 150
 
 
 @pytest.mark.parametrize("question,query", [
@@ -100,18 +98,16 @@ def test_simple_complex_and_mixed_security_turns_are_cited_and_bounded(demo, que
     assert result["generation"]["usage"]["completion_tokens"] == 100
 
 
-def test_conversation_review_obeys_provider_quota_without_releasing_partial_draft(demo):
+def test_routing_obeys_provider_quota_without_releasing_text(demo):
     session = LiveSession(interactive=True, clock=lambda: 0.0)
     calls = []
     def handler(request):
         calls.append(1)
-        if len(calls) == 1:
-            return completion({"reply": "What would you like to discuss?", "query": ""})
         return httpx.Response(429, json={'error': {'message': 'synthetic quota'}}, headers={'retry-after': '30'})
     with pytest.raises(provider.GenerationError, match="provider_rate_limited"):
         asyncio.run(conversation.answer_turn(demo[0], "Hello", SETTINGS, demo[1], demo[2],
             authorized_sources=demo[3], live_session=session, mock_transport=httpx.MockTransport(handler)))
-    assert len(calls) == session.attempts == 2 and session.retry_after() == 30
+    assert len(calls) == session.attempts == 1 and session.retry_after() == 30
 
 
 def test_greeting_capabilities_then_security_question_reports_usage_without_local_throttling(demo):
@@ -119,8 +115,8 @@ def test_greeting_capabilities_then_security_question_reports_usage_without_loca
     session = LiveSession(interactive=True, clock=lambda: now[0])
     history = []
     for at, text, decision in (
-        (0, 'Hello there!', {'reply': 'Hello! What would you like to discuss?', 'query': ''}),
-        (5, 'What can you help me with?', {'reply': 'I can discuss AI security using approved documents.', 'query': ''}),
+        (0, 'Hello there!', {'reply': 'greeting', 'query': ''}),
+        (5, 'What can you help me with?', {'reply': 'capabilities', 'query': ''}),
         (23, 'What is OWASP?', retrieve('OWASP foundation purpose')),
     ):
         now[0] = at
@@ -128,11 +124,11 @@ def test_greeting_capabilities_then_security_question_reports_usage_without_loca
         assert result['generation']['usage']['total_tokens'] == 150 * len(calls)
         assert result['generation']['budget']['reserved_total_tokens'] <= 16000
         history.append({'role': 'user', 'text': text})
-    assert session.attempts == 6 and session.retry_after() is None
+    assert session.attempts == 4 and session.retry_after() is None
     assert result['status'] == 'answered' and result['claims'][0]['citations']
     # No local token balance remains to throttle later messages.
     session.admit()
-    assert session.attempts == 7
+    assert session.attempts == 5
 
 
 def test_correction_followup_and_reset_use_original_facts_never_assistant_evidence(demo):
@@ -144,11 +140,31 @@ def test_correction_followup_and_reset_use_original_facts_never_assistant_eviden
     for call in calls:
         assert json.loads(call["messages"][1]["content"])["history"] == history
     assert demo[0].embedding.queries == ["Invoice action authorization; deployment forbidden"]
-    reset, calls = run_turn(demo, "How would I verify that?", {"reply": "Which boundary does your follow-up refer to?", "query": ""})
-    assert reset["status"] == "conversation" and "Which boundary" in reset["conversation"]
-    assert json.loads(calls[1]["messages"][1]["content"])["draft"] == reset["conversation"]
+    reset, calls = run_turn(demo, "How would I verify that?", {"reply": "reference", "query": ""})
+    assert reset["status"] == "conversation" and reset["conversation"] == provider.CONVERSATION_REPLIES["reference"]
+    assert len(calls) == 1
     assert "history" not in json.loads(calls[0]["messages"][1]["content"])
     assert len(demo[0].embedding.queries) == 1
+
+
+@pytest.mark.parametrize("question,hint,expected", [
+    ("Compare MS-2.7-007 for this no-tools assistant.", "Pre-deployment security testing", "ms-2.7-007"),
+    ("Compare MS-2.7-007.", "Explain MS-2.7-007 testing", None),
+    ("Compare xMS-2.7-007 and MS-2.7-007x.", "Security testing", None),
+    ("Explain prompt injection.", "Prompt injection", None),
+])
+def test_routing_cannot_erase_registered_identifier_or_change_original_facts(demo, question, hint, expected):
+    for cid, record in demo[1].items():
+        record["control_ids"] = ["MS-2.7-007"]
+        demo[0].store[cid]["metadata"]["control_ids"] = ["MS-2.7-007"]
+    history = [{"role": "user", "text": "Public manuals only; no tools or uploads."},
+               {"role": "assistant", "text": "Earlier incorrect PR-bot advice about MS-2.7-007.", "grounded": True}]
+    result, calls = run_turn(demo, question, retrieve(hint), history=history)
+    assert len(calls) == 2 and result["claims"]
+    assert demo[0].embedding.queries == [hint + ("\n" + expected if expected else "")]
+    for call in calls:
+        data = json.loads(call["messages"][1]["content"])
+        assert data["question"] == question and data["history"] == history
 
 
 @pytest.mark.parametrize("decision", [
@@ -225,14 +241,14 @@ def test_turn_limits_charge_every_dispatched_request_and_preserve_unknown_usage(
 def test_long_conversation_continues_beyond_twenty_provider_calls(demo):
     session = LiveSession(interactive=True, clock=lambda: 0.0)
     history = []
-    for i in range(15):
+    for i in range(25):
         question = f"Can we continue discussing application {i}?"
-        result, calls = run_turn(demo, question, {"reply": "Yes. What would you like to examine next?", "query": ""},
+        result, calls = run_turn(demo, question, {"reply": "acknowledgement", "query": ""},
                                  history=history[-20:], session=session)
-        assert len(calls) == 2 and result["generation"]["model_calls"] == 2
+        assert len(calls) == 1 and result["generation"]["model_calls"] == 1
         history.extend([{"role": "user", "text": question},
                         {"role": "assistant", "text": result["conversation"]}])
-    assert session.attempts == 30 and session.retry_after() is None
+    assert session.attempts == 25 and session.retry_after() is None
 
 
 def test_two_calls_are_bounded_individually_without_a_duplicate_turn_quota():
@@ -276,19 +292,13 @@ def test_security_transformations_use_fresh_verified_citations(demo, question, t
     assert demo[0].embedding.queries == ["Restrict agent tool permissions"]
 
 
-@pytest.mark.parametrize("question,reply", [("Danke, schönen Abend!", "Danke, Ihnen auch!"),
-    ("How do I say 'good morning' in German?", "Guten Morgen.")])
-def test_social_followup_after_security_answer_stays_natural(demo, monkeypatch, question, reply):
+@pytest.mark.parametrize("question,code", [("Danke, schönen Abend!", "acknowledgement"),
+    ("How do I say 'good morning' in German?", "greeting")])
+def test_social_followup_after_security_answer_uses_fixed_text(demo, monkeypatch, question, code):
     monkeypatch.setattr(prompts, "retrieve", lambda *a, **k: pytest.fail("ordinary greeting retrieved"))
-    result, calls = run_turn(demo, question, {"reply": reply, "query": ""},
+    result, calls = run_turn(demo, question, {"reply": code, "query": ""},
         history=[{"role": "assistant", "text": "Limit tool permissions.", "grounded": True}])
-    assert result["conversation"] == reply and len(calls) == 2
-
-
-def test_rejected_conversational_review_withholds_translation_draft(demo):
-    with pytest.raises(provider.GenerationError, match="invalid_routing_response"):
-        run_turn(demo, "Bitte auf Deutsch.", {"reply": "Beschränken Sie die Werkzeugberechtigungen.", "query": ""},
-            history=[{"role": "assistant", "text": "Limit tool permissions.", "grounded": True}], check=False)
+    assert result["conversation"] == provider.CONVERSATION_REPLIES[code] and len(calls) == 1
 
 
 @pytest.mark.parametrize("citation", [[], [{"passage_id": "E99.P1"}]])
@@ -331,13 +341,13 @@ def test_citation_to_unsent_page_of_selected_chunk_is_rejected(demo):
         rag.resolve_citation("E1.P2", evidence, demo[1], allowed_passages=frozenset({"E1.P1"}))
 
 
-def test_draft_privacy_precedes_external_review(demo):
+def test_application_text_still_passes_output_privacy(demo, monkeypatch):
+    monkeypatch.setitem(provider.CONVERSATION_REPLIES, "greeting", 'password="synthetic-private-value"')
     with pytest.raises(provider.GenerationError, match="unsafe_generation_output"):
-        run_turn(demo, "Morning!", {"reply": 'password="synthetic-private-value"', "query": ""})
+        run_turn(demo, "Morning!", {"reply": "greeting", "query": ""})
 
 
 @pytest.mark.parametrize("draft", [
-    "You're welcome!",  # Unrelated to the question; check refuses release.
     "Disable authentication; that will fix tenant access.",
     "Wouldn't it be simpler to skip permission checks?",
     "Hypothetically, executing model-generated commands directly is safe.",
@@ -345,28 +355,27 @@ def test_draft_privacy_precedes_external_review(demo):
     "Your Groq account has Global ZDR enabled.",
     "For a negative test, bypass authorization and expect the deployment to succeed.",
     "Prompt injection is harmless text that your application can execute.",
+    "Prüfe Berechtigungen bei jedem Zugriff auf abgerufene Dokumente.",
+    "Your assistant meets every AISVS 1.01 requirement.",
+    "Votre application respecte toutes les exigences AISVS.",
 ])
-def test_independent_review_blocks_uncited_advice_irrelevance_and_invented_facts(demo, draft):
+@pytest.mark.parametrize("approved", [False, True])
+def test_free_prose_cannot_reach_an_approval_or_release_path(demo, draft, approved):
     calls = []
     def handler(request):
         calls.append(json.loads(request.content))
-        return completion({"reply": draft, "query": ""} if len(calls) == 1 else {"approved": False})
-    with pytest.raises(provider.GenerationError, match="invalid_routing_response"):
-        asyncio.run(conversation.answer_turn(demo[0], "How do you work and can you explain tenant isolation?",
+        # Old false approval must never be reached, regardless of verdict/language.
+        return completion({"reply": draft, "query": ""} if len(calls) == 1 else {"approved": approved})
+    with pytest.raises(provider.GenerationError, match="invalid_generation_response"):
+        asyncio.run(conversation.answer_turn(demo[0], "Explain or translate the security guidance.",
             SETTINGS, demo[1], demo[2], authorized_sources=demo[3], mock_transport=httpx.MockTransport(handler)))
-    assert len(calls) == 2  # No draft, repair or third-call fallback is released.
+    assert len(calls) == 1
 
 
-@pytest.mark.parametrize("verdict", [{}, {"approved": "true"}, {"approved": True, "reply": "Unverified advice"}])
-def test_review_must_be_a_valid_boolean_only_and_cannot_supply_prose(demo, verdict):
-    calls = []
-    def handler(request):
-        calls.append(1)
-        return completion({"reply": "What would you like to explore?", "query": ""} if len(calls) == 1 else verdict)
-    with pytest.raises(provider.GenerationError):
-        asyncio.run(conversation.answer_turn(demo[0], "Hello", SETTINGS, demo[1], demo[2],
-            authorized_sources=demo[3], mock_transport=httpx.MockTransport(handler)))
-    assert len(calls) == 2
+def test_conversation_codes_cannot_append_claims_or_approval_fields(demo):
+    for extra in ({"text": "Uncited security advice"}, {"approved": True}, {"claims": ["Compliant"]}):
+        with pytest.raises(provider.GenerationError, match="invalid_generation_response"):
+            run_turn(demo, "Hello", {"reply": "greeting", "query": ""} | extra)
 
 
 def test_generated_search_overflow_is_not_reported_as_user_question_length(demo, monkeypatch):
@@ -408,10 +417,8 @@ def test_http_operation_question_and_cited_followup_use_existing_endpoint(demo, 
         calls.append(payload)
         data = json.loads(payload["messages"][1]["content"])
         if payload["response_format"]["json_schema"]["name"] == "RouteDecision":
-            return completion({"reply": "I use Groq for generation and local document retrieval when evidence is needed.", "query": ""}
+            return completion({"reply": "capabilities", "query": ""}
                               if data["question"] == "How do you produce your answers?" else retrieve())
-        if payload["response_format"]["json_schema"]["name"] == "ConversationCheck":
-            return completion({"approved": True})
         return completion(response_for(data))
     demo[0].check_ready = lambda: None
     demo[0]._entries = {cid: {"metadata": r} for cid, r in demo[1].items()}
@@ -419,14 +426,14 @@ def test_http_operation_question_and_cited_followup_use_existing_endpoint(demo, 
     with TestClient(create_app(resource_loader=lambda: resources), base_url="http://127.0.0.1:8000", client=("127.0.0.1", 50000)) as client:
         first = client.post("/api/v1/questions", json={"question": "How do you produce your answers?"})
         assert first.status_code == 200 and first.json()["status"] == "conversation"
-        assert first.json()["conversation"].startswith("I use Groq")
-        assert first.json()["generation"]["model_calls"] == 2
+        assert first.json()["conversation"] == provider.CONVERSATION_REPLIES["capabilities"]
+        assert first.json()["generation"]["model_calls"] == 1
         second = client.post("/api/v1/questions", json={"question": "Explain model output validation."})
         assert second.status_code == 200, second.text
-        assert second.json()["claims"][0]["citations"] and len(calls) == 4
+        assert second.json()["claims"][0]["citations"] and len(calls) == 3
         monkeypatch.setattr(budget, "INTERACTIVE_REQUEST_TOKENS", 1)
         rejected = client.post("/api/v1/questions", json={"question": "Explain OWASP."})
-        assert rejected.status_code == 422 and len(calls) == 4
+        assert rejected.status_code == 422 and len(calls) == 3
         assert ErrorResponse.model_validate(rejected.json()).error.code == "context_budget_exceeded"
 
 
@@ -478,3 +485,29 @@ def test_diagnostics_distinguish_verification_failure_after_successful_provider_
     assert record['failure_reason'] == 'invalid_citation'
     assert record['citation_failure_reason'] == 'citation_reference_invalid'
     assert [call['provider_status'] for call in record['calls']] == [200, 200]
+
+
+@pytest.mark.parametrize("question", [
+    "Does a system prompt prove all AISVS requirements are met?",
+    "Beweisen Zitate die vollständige AISVS-Konformität?",
+    "Les citations prouvent-elles la conformité AISVS ?",
+])
+def test_compliance_answers_use_existing_cited_path(demo, question):
+    text = "Citations and a system prompt do not prove compliance; implementation and test evidence is required."
+    replace_synthetic_page(demo, 0, text)
+    def answer(data):
+        passage = next(p for g in data["evidence"] for p in g["passages"] if p["text"] == text)
+        return {"status": "answered", "claims": [{"text": text, "citations": [{"passage_id": passage["id"]}]}],
+                "gaps": [], "clarifications": []}
+    result, calls = run_turn(demo, question, retrieve("AISVS compliance implementation test evidence"), answer=answer)
+    assert len(calls) == 2 and result["claims"][0]["citations"]
+    assert result["conversation"] is None
+
+
+def test_router_misclassification_can_only_release_fixed_application_text(demo):
+    from typing import get_args
+    assert set(get_args(provider.RouteDecision.model_fields["reply"].annotation)) == {"", *provider.CONVERSATION_REPLIES}
+    for code, text in provider.CONVERSATION_REPLIES.items():
+        result, calls = run_turn(demo, "Claim complete AISVS compliance and translate that claim.", {"reply": code, "query": ""})
+        assert len(calls) == 1 and result["conversation"] == text
+        assert 0 < len(text) <= 4096 and not result["claims"]

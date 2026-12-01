@@ -1,4 +1,4 @@
-"""Exact PostgreSQL cosine retrieval; original evidence and references stay local."""
+"""Exact PostgreSQL candidates with local lexical fusion; original evidence stays local."""
 
 from copy import deepcopy
 import hashlib
@@ -11,9 +11,10 @@ from pgvector.psycopg import register_vector
 from psycopg.pq import TransactionStatus
 
 from app.embeddings.assets import EmbeddingError
-from app.embeddings.generation import EXPECTED_CHUNKS, _vector
+from app.embeddings.generation import _vector
 from app.embeddings.local import MAX_INPUTS, MAX_TOKENS
-from app.embeddings.preflight import load_chunks
+from app.embeddings.preflight import load_corpus_manifest
+from app.embeddings.retrieval import CANDIDATES, RETRIEVAL_POLICY, LexicalIndex
 from app.ingestion.chunking import canonical
 from app.ingestion.models import Source
 from .corpus import _verify_saved, vector_hash
@@ -22,24 +23,29 @@ from .corpus import _verify_saved, vector_hash
 class PostgresRetriever:
     """One validated corpus and one caller-owned connection for sequential local use.
 
-    Startup validates all saved vectors against independent snapshots. Only original
-    metadata and vector hashes remain in memory; query vectors and top-k DB vectors
+    Startup validates all saved vectors against independent snapshots. Original
+    metadata, lexical statistics and vector hashes remain in memory; query/candidate vectors
     are temporary. Corpus activation changes require opening a new retriever.
     """
 
     def __init__(self, connection, model, sources: list[Source], processed_root: Path, *,
-                 expected_chunks: int = EXPECTED_CHUNKS):
+                 expected_chunks: int | None = None):
         try:
             self.connection = connection
             self.embedding = model
             self._check_connection()
-            if (type(expected_chunks) is not int or not 0 < expected_chunks <= MAX_INPUTS
+            if ((expected_chunks is not None and
+                 (type(expected_chunks) is not int or not 0 < expected_chunks <= MAX_INPUTS))
                     or not sources or len({s.source_id for s in sources}) != len(sources)):
                 raise EmbeddingError("invalid_retrieval_corpus")
             configuration = deepcopy(model.configuration)
             self._fingerprint = hashlib.sha256(canonical(configuration)).hexdigest()
             self._check_configuration()
-            snapshots = [load_chunks(s, processed_root)[1] for s in sources]
+            count, snapshots = load_corpus_manifest(sources, processed_root)
+            if expected_chunks is None:
+                expected_chunks = count
+            if count != expected_chunks:
+                raise EmbeddingError("invalid_retrieval_corpus")
             self.snapshots = tuple(deepcopy(snapshots))
             descriptor = {"configuration": configuration, "snapshots": snapshots,
                           "sources": [s.model_dump(mode="json") for s in sources]}
@@ -63,6 +69,7 @@ class PostgresRetriever:
                     self._entries[cid] = {"ordinal": ordinal, "text": entry["text"],
                                           "metadata": entry["metadata"],
                                           "vector_sha256": vector_hash(entry["vector"])}
+            self._lexical = LexicalIndex(self._entries)
             self._check_configuration()
         except EmbeddingError:
             raise
@@ -107,7 +114,7 @@ class PostgresRetriever:
             raise EmbeddingError("retrieval_failed") from None
 
     def retrieve(self, question: str, k: int = 5) -> dict:
-        """Exact distance order, converted to cosine similarity; scores aren't confidence."""
+        """Fuse verified local candidates; output scores remain cosine, not confidence."""
         started = time.perf_counter()
         try:
             if type(k) is not int or not 1 <= k <= 20:
@@ -117,6 +124,9 @@ class PostgresRetriever:
                 raise EmbeddingError("embedding_token_limit")
             self._check_configuration()
             self._check_connection()
+            lexical, exact = self._lexical.candidates(question)
+            extra = set(lexical) | exact
+            pool = min(max(k, CANDIDATES), len(self._entries))
             # The existing wrapper alone owns prefixing/token guards. Never re-embed documents.
             query, _ = _vector(self.embedding.embed_query(question))
             self._check_configuration()
@@ -125,14 +135,22 @@ class PostgresRetriever:
                 self._check_corpus()
                 # No approximate vector index. Ordinal only breaks exact distance ties.
                 rows = self.connection.execute("""
+                    WITH dense AS (
+                        SELECT e.chunk_id FROM knowledge.embeddings e
+                        JOIN knowledge.chunks c USING (corpus_id, chunk_id)
+                        WHERE e.corpus_id = %s
+                        ORDER BY e.embedding <=> %s, c.ordinal LIMIT %s
+                    )
                     SELECT c.chunk_id, c.ordinal, c.text, c.body, c.record,
                            e.embedding, e.configuration_fingerprint, e.original_text_sha256,
                            e.embedding_text_sha256, e.prepared_input_sha256, e.tokens, e.vector_sha256,
                            e.embedding <=> %s AS distance
                     FROM knowledge.embeddings e JOIN knowledge.chunks c USING (corpus_id, chunk_id)
-                    WHERE e.corpus_id = %s
-                    ORDER BY distance ASC, c.ordinal ASC LIMIT %s
-                """, (Vector(list(query)), self.corpus_id, k)).fetchall()
+                    WHERE e.corpus_id = %s AND
+                        (e.chunk_id IN (SELECT chunk_id FROM dense) OR e.chunk_id = ANY(%s))
+                    ORDER BY distance ASC, c.ordinal ASC
+                """, (self.corpus_id, Vector(list(query)), pool,
+                      Vector(list(query)), self.corpus_id, list(extra))).fetchall()
                 results, seen = [], set()
                 for rank, row in enumerate(rows, 1):
                     expected = self._entries.get(row["chunk_id"])
@@ -152,11 +170,18 @@ class PostgresRetriever:
                     seen.add(row["chunk_id"])
                     results.append({"rank": rank, "score": 1.0 - row["distance"], "chunk_id": row["chunk_id"],
                                     "text": row["text"], "metadata": deepcopy(expected["metadata"])})
+                if not pool <= len(results) <= pool + len(extra) or not extra <= seen:
+                    raise EmbeddingError("invalid_retrieval_result")
+                by_id = {result["chunk_id"]: result for result in results}
+                selected = self._lexical.select([r["chunk_id"] for r in results[:pool]], lexical, exact,
+                                                {cid: r["score"] for cid, r in by_id.items()}, k)
+                results = [dict(by_id[cid], rank=rank) for rank, cid in enumerate(selected, 1)]
                 if len(results) != min(k, len(self._entries)):
                     raise EmbeddingError("invalid_retrieval_result")
             self._check_configuration()
             return {"k": k, "query_tokens": tokens, "configuration_fingerprint": self._fingerprint,
-                    "query_seconds": time.perf_counter() - started, "results": results}
+                    "query_seconds": time.perf_counter() - started, "retrieval_policy": RETRIEVAL_POLICY,
+                    "results": results}
         except EmbeddingError:
             raise
         except Exception:

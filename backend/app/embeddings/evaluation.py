@@ -12,7 +12,7 @@ import time
 from app.ingestion.pdf import load_sources, read_bounded
 from .assets import EmbeddingError, PROJECT_ROOT
 from .preflight import load_references as references
-from .retrieval import retrieve
+from .retrieval import RETRIEVAL_POLICY, retrieve
 
 DATASET = PROJECT_ROOT / "backend/evaluation/retrieval-v1.json"
 CATEGORIES = ("llm", "aisvs", "agentic", "unsupported")
@@ -135,7 +135,7 @@ def evaluate(store, dataset, records, pages):
                      if q["evidence_groups"] else None})
     summaries = {s: summarize([r for r in rows if r["split"] == s]) for s in SPLITS}
     held = summaries["held_out"]
-    return {"dataset_id": dataset["dataset_id"],
+    return {"dataset_id": dataset["dataset_id"], "retrieval_policy": RETRIEVAL_POLICY,
             "configuration_fingerprint": store.embedding.configuration_fingerprint,
             "summaries": {"all": summarize(rows), **summaries},
             "by_category": {s: {c: summarize([r for r in rows if r["split"] == s and r["category"] == c])

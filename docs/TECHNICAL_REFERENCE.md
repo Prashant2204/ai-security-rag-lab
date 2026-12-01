@@ -42,7 +42,7 @@ first. Backend readiness requires all steps below; `/health` alone is process he
    Set a valid backend-only key from the approved organization before a separately
    authorized live session, following the local inference guide. Credential
    validation is local and does not authenticate the key or verify account/ZDR state.
-2. Obtain the three exact PDF editions in the [source inventory](../data/sources.json)
+2. Obtain the five exact PDF editions in the [source inventory](../data/sources.json)
    separately and confirm applicable rights. The repository ships no PDFs, processed
    corpus, vectors, model artifacts or evaluation transcripts. Preserve the inventory's
    relative input paths, including the existing `awasp-llm-top10` directory spelling.
@@ -52,7 +52,7 @@ first. Backend readiness requires all steps below; `/health` alone is process he
    Acquisition is explicit and network-enabled; runtime loads those assets locally.
 5. Follow [Configure and start](DATABASE_SETUP.md#configure-and-start), then
    [Migrate and import](DATABASE_SETUP.md#migrate-and-import). Generate distinct local
-   database passwords using that guide. Import validates/persists the 388-chunk corpus;
+   database passwords using that guide. Import validates/persists the 912-chunk corpus;
    it is separate from API startup. Do not run `generate`/`index` first to prepare SQL.
 6. Start the backend/frontend using the README. `/ready` should report ready resources
    and `generation_enabled: false`. A normal question remains blocked by default.
@@ -73,9 +73,9 @@ credentials, resource limits, import, retrieval, benchmarking and integration te
 The original in-memory retriever and synthetic RAG CLI remain available.
 Health, readiness and question endpoints are implemented in milestone 4.3; see [API contracts](API.md). Live inference stays disabled by default; the separately approved local opt-in is documented above.
 
-`data/sources.json` records the three selected OWASP sources, observed editions and formats, content hashes, licensing evidence and unresolved questions. Input file references are relative to a separately supplied local knowledge directory; personal absolute paths are not recorded.
+`data/sources.json` records the three selected OWASP sources plus the NCSC 1.0 and NIST AI 600-1 July 2024 local PDF pilot, observed editions and formats, content hashes, licensing evidence and unresolved questions. Input file references are relative to a separately supplied local knowledge directory; personal absolute paths are not recorded.
 
-The local layout is `data/raw/<source-id>/<version>/` for potential local copies and `data/processed/<source-id>/<version>/` for derived content. Originals remain in the external directory and are never moved or copied by the extractor. Only PDF artifacts with explicit local-development approval in the manifest are processed: LLM Top 10 2025, AISVS 1.01 and Agentic Applications Top 10 2026. Markdown snapshots and duplicate PDFs are not extracted. License questions remain documented in the manifest.
+The local layout is `data/raw/<source-id>/<version>/` for potential local copies and `data/processed/<source-id>/<version>/` for derived content. Originals remain in the external directory and are never moved or copied by the extractor. Only PDF artifacts with explicit local-development approval in the manifest are processed: LLM Top 10 2025, AISVS 1.01, Agentic Applications Top 10 2026, NCSC secure AI development 1.0 and NIST AI 600-1 July 2024. The added PDFs have local-processing approval only; existing provider source authorization is unchanged. Markdown snapshots and duplicate PDFs are not extracted. License questions remain documented in the manifest.
 
 Only `data/sources.json` is eligible for ordinary Git addition under `data/`. Raw files, processed content and other data files are ignored by default. Check staged contents before committing: ignore rules do not protect already tracked files or prevent forced additions. A verified license notice does not by itself approve ingestion or public redistribution. Source content remains governed by its own license, including applicable attribution and ShareAlike conditions.
 
@@ -99,7 +99,7 @@ To extract just one approved source:
 python -m app.ingestion --input-root "$AI_SECURITY_KNOWLEDGE_DIR" --source owasp-llm-top10
 ```
 
-The other source IDs are `owasp-aisvs` and `owasp-agentic-top10`; repeat `--source` to select several. Input paths within the collection must match `data/sources.json`, including the existing `awasp-llm-top10` folder spelling. No documents are downloaded and no network access is needed. macOS and Linux are supported; process RSS monitoring requires `/bin/ps`. A restricted execution environment that prevents monitoring causes extraction to stop.
+The other source IDs are `owasp-aisvs`, `owasp-agentic-top10`, `ncsc-secure-ai` and `nist-genai-profile`; repeat `--source` to select several. Input paths within the collection must match `data/sources.json`, including the existing `awasp-llm-top10` folder spelling. No documents are downloaded and no network access is needed. macOS and Linux are supported; process RSS monitoring requires `/bin/ps`. A restricted execution environment that prevents monitoring causes extraction to stop.
 
 Each completed document is published as:
 
@@ -134,10 +134,37 @@ These are current CLI contracts; Phase 1.3 measurements record the accepted run.
 After extraction, activate the existing backend environment and run from `backend/`:
 
 ```sh
-python -m app.ingestion.chunking
-# Process just one approved source:
+python -m app.ingestion.chunking --source owasp-llm-top10 --source owasp-aisvs --source owasp-agentic-top10
+# Process just one approved OWASP source:
 python -m app.ingestion.chunking --source owasp-aisvs
 ```
+
+For the two Phase 7.1 PDFs, reuse the existing function with the reviewed source-specific budgets (from `backend/`):
+
+```sh
+python - <<'PY'
+from app.ingestion.chunking import PROJECT_ROOT, chunk_document
+from app.ingestion.models import ChunkConfig
+from app.ingestion.pdf import load_sources
+
+budgets = {"ncsc-secure-ai": 600, "nist-genai-profile": 800}
+for source in load_sources(PROJECT_ROOT / "data/sources.json"):
+    if source.source_id in budgets:
+        print(chunk_document(source, PROJECT_ROOT / "data/processed",
+                             ChunkConfig(max_characters=budgets[source.source_id])))
+PY
+```
+
+The default 1,600-character budget produces nine token-overflowing new chunks.
+The existing settings produce 114 NCSC and 410 NIST chunks, with maximum
+458 and 419 complete-input tokens respectively. NIST action recognition requires a
+matching function/subcategory heading and the observed table-column header; actor-task
+blocks reset action context. The existing control splitter repeats the action ID and
+source-backed table scope on fragments. Of 211 genuine action rows, 195 complete
+recorded row ranges fit one chunk; longer rows remain associated through that context.
+The earlier 212-ID tally included an explanatory example, not another action row.
+All text/provenance is retained. Running the default chunker across all five sources
+would recreate different snapshots and reintroduce token overflows.
 
 No additional dependencies, original PDF access, downloads or external service calls are needed. The chunker validates the manifest-approved source metadata, extraction completeness, page ordering, normalization, warnings, empty-page summary and `pages.jsonl` hash. It resolves the extraction pointer once. Pointer reads are limited to 1,024 bytes and use nonblocking, no-follow regular-file validation; malformed/non-regular pointers become sanitized snapshot errors. This detects inconsistent snapshots; it does not authenticate against malicious replacement of both extraction files by a local writer.
 
@@ -218,7 +245,7 @@ After model acquisition, run from `backend/` with the environment active:
 python -m app.embeddings generate
 ```
 
-This validates all selected extraction/chunk snapshots and complete token inputs before inference, then generates exactly one normalized 384-dimensional vector for each of the 388 current chunks. The approved model, TOC policy and CPU/FP32 settings are unchanged. There are 49 batches: 48 of eight inputs and a final batch of four. The current expected count is an explicit guard, not a discovery-based success criterion; changing the approved corpus requires reviewing that expectation.
+This validates all selected extraction/chunk snapshots and complete token inputs before inference, then generates exactly one normalized 384-dimensional vector for each of the 912 current chunks. The approved model, TOC policy and CPU/FP32 settings are unchanged. There are 114 batches of eight inputs. Expected cardinality comes from validated source chunk manifests, not a code constant, vector output or SQL counts. Generation pins the selected snapshot hashes before inference; import pins them in its corpus descriptor. Count limits, exact ID sets, snapshot consistency, token guards and independent vector/SQL readback checks remain.
 
 The Python function `app.embeddings.generation.generate_corpus()` returns a complete `CorpusEmbeddings` result only after validating every batch and the full association. Each frozen record binds a chunk ID, source/version, chunk-file hash, configuration fingerprint, original/transformed/prepared-input hashes and token count to its vector. Original citation metadata remains in the validated immutable chunk snapshot identified by that hash. Every vector must have 384 finite numeric components, be nonzero and have an L2 norm within `1e-5` of one. Malformed vectors are rejected rather than silently repaired. Configuration drift, duplicate IDs, wrong counts, overflow, inference errors or invalid associations abort the whole operation without returning partial records.
 
@@ -239,7 +266,7 @@ From `backend/` with the environment active:
 python -m app.embeddings index
 ```
 
-The command generates the approved corpus once, then passes those 388 vectors to LangChain's built-in `InMemoryVectorStore`. Index construction makes no embedding calls. The pinned LangChain version has no `add_embeddings` method, while `add_documents` would re-embed text, so the construction function populates the built-in store's public `store` dictionary directly. It does not define a custom vector store or embedding adapter.
+The command generates the approved corpus once, then passes those 912 vectors to LangChain's built-in `InMemoryVectorStore`. Index construction makes no embedding calls. The pinned LangChain version has no `add_embeddings` method, while `add_documents` would re-embed text, so the construction function populates the built-in store's public `store` dictionary directly. It does not define a custom vector store or embedding adapter.
 
 Each `Document.id` is the original chunk ID and `page_content` is the original assembled chunk text, including TOC formatting. Metadata preserves every original chunk-record field: source/version/license, body, headings, risk/control IDs, original page/body spans, PDF page numbers/labels and warnings. Additional metadata is isolated under `embedding`, including the approved configuration fingerprint and input/snapshot hashes. Citation offsets always refer to the original text, never the transformed embedding view.
 
@@ -264,11 +291,11 @@ python -m app.embeddings query --k 5
 python -m app.embeddings query --k 3
 ```
 
-Startup loads the approved local model, generates the 388 document vectors once and builds one index. A `ready` JSON object reports setup completion. Enter one question per line; the same index is reused after each response and after invalid questions. `/exit` or EOF ends the session. Multiple piped lines also work. Historical Phase 2.4 startup took roughly 33 seconds on the tested machine; it is separate from the query timings below.
+Startup loads the approved local model, generates the 912 document vectors once and builds one index. A `ready` JSON object reports setup completion. Enter one question per line; the same index is reused after each response and after invalid questions. `/exit` or EOF ends the session. Multiple piped lines also work. Historical Phase 2.4 startup took roughly 33 seconds on the tested machine; it is separate from the query timings below.
 
-`app.embeddings.retrieval.retrieve(store, question, k=5)` delegates to LangChain's `similarity_search_with_score`. Query preparation, the BGE instruction and exact complete-input token checks use the existing model wrapper; no instruction is added twice. Empty/non-string/oversized questions, queries over 512 tokens including their instruction, and k values outside integer 1–20 are rejected. Fingerprint compatibility is checked before searching and again before returning results.
+`app.embeddings.retrieval.retrieve(store, question, k=5)` embeds once and reuses LangChain's by-vector searches for dense and additional lexical candidates. Query preparation, the BGE instruction and exact complete-input token checks use the existing model wrapper; no instruction is added twice. Empty/non-string/oversized questions, queries over 512 tokens including their instruction, and k values outside integer 1–20 are rejected. Fingerprint compatibility is checked before searching and again before returning results.
 
-Each result has a 1-based rank, raw cosine `score`, original `chunk_id`, original `text` and complete original `metadata`, including source URL/edition/license, PDF pages/labels, body/heading source spans, risk/control IDs and warnings. Results retain LangChain's descending similarity order; returned metadata is copied so it cannot accidentally mutate the index. Scores are similarity values, not confidence, probabilities or proof that a question is answerable. No threshold, reranker, hybrid retrieval, custom similarity algorithm or LLM is used.
+Each result has a 1-based rank, raw cosine `score`, original `chunk_id`, original `text` and complete original `metadata`, including source URL/edition/license, PDF pages/labels, body/heading source spans, risk/control IDs and warnings. Phase 7.2 fuses 20 cosine and 20 BM25 candidates using reciprocal ranks (constant 60), prioritizing exact control/risk identifiers from validated metadata. Original cosine scores are retained and can be non-monotonic in fused rank. Returned metadata is copied; lexical NFKC/case-folding views do not change source or citation text. No LLM, extra query embedding, relevance threshold or new dependency is used. Neither ranks nor scores prove answerability. See [measurements and remaining failures](../backend/evaluation/README.md#phase-72-retrieval-evaluation-and-improvement).
 
 The CLI emits a JSON object per response. Invalid questions produce a sanitized error and leave the session ready for another question; questions are not echoed into application output or saved automatically. Normal EOF or `/exit` exits with code 0, invalid `--k` exits before loading the model, and startup failures exit with code 1. The approved local runtime remains offline. No persistent index, query history or embedding cache is created.
 
@@ -343,7 +370,7 @@ earlier milestones, not the current application.
 The [question-answering design](SYSTEM_DESIGN.md#question-answering-pipeline) owns
 `app.generation.rag.answer_question`, preparation, independent original references,
 request-local passage maps and the verifier. Phase 6.5 adds
-`app.generation.conversation.answer_turn` for one draft/query call followed by conversational review or verified RAG;
+`app.generation.conversation.answer_turn` for one response-code/query call, followed by verified RAG only for substantive answers;
 legacy evaluation entry points remain single-call. [Security boundaries](SECURITY_AND_EVALUATION.md#security-principles)
 own privacy scans, educational-question exceptions, status consistency and output
 checks. [API.md](API.md#contracts) owns the public response schema and fixed notices.
@@ -409,7 +436,7 @@ RUN_LOCAL_GENERATION_TESTS=1 RUN_LOCAL_EMBEDDING_TESTS=1 python -m pytest
 
 Acquisition downloads 27,868,174 bytes from the official `openai/gpt-oss-120b` repository at revision `b5c939de8f754692c1647ca79fbf85e8c1e70f8a`, verifies its pinned SHA-256 and publishes only the verified file under ignored `data/tokenizers/`. No weights, remote Python, API credentials or source text are involved. The tokenizer is from the [Apache-2.0 GPT-OSS repository](https://huggingface.co/openai/gpt-oss-120b); 20B has the same tokenizer hash. Runtime loads locally through the existing `tokenizers` package, with no download, padding, truncation or environment changes. Literal control-marker spellings are counted as ordinary text to avoid undercounting when providers escape them; outbound content is untouched. Default unit tests use a synthetic byte counter and need no downloaded tokenizer. Set both flags above for the complete offline artifact-backed suite.
 
-The evidence model retains cited claims and bounded clarification. Phase 6.5 uses a private reply/query schema and a strict boolean-only ConversationCheck. Security transformations/follow-ups require current retrieved citations in the requested language. Untrusted grounded/unconfirmed history hints preserve reference continuity without authorizing old assumptions or sources. Natural conversational drafts require a second model release check; semantic approval remains fallible. Evidence responses cannot carry an uncited conversational prefix. The verified RAG result adds `generation`, containing numeric-only `usage` (prompt/completion/total/reasoning/cached counts, null when absent), `budget` reservations and monotonic `provider_ms`. Reasoning is included in completion, not added twice. Unknown provider metadata, identifiers, reasoning and raw errors are not copied. Malformed counts or requested-completion overruns reject the response; historical evaluation also rejects reservation overruns. Interactive input counts are estimates, and valid larger actual usage is recorded. Rejection occurs without retry or partial output. Metrics are returned in memory; local API worker diagnostics now log only allowlisted numeric usage/status/quota/timing and fixed stage/rejection codes to the existing terminal logger, never content. No log file is created by the app; provider timing excludes index setup and caller-side retrieval/citation verification.
+The evidence model retains cited claims and bounded clarification. Phase 7.4 restricts private routing `reply` to six enum codes selecting application-controlled English text; the old free-prose schema and boolean approval request are removed. Conversation needs one call, security guidance/compliance/translations need routing plus RAG. No reviewer can authorize arbitrary uncited prose. Misclassification may produce irrelevant fixed text; it cannot bypass this release boundary. Grounded/unconfirmed history remains untrusted and cannot authorize sources or establish facts. Citation provenance still does not establish entailment or compliance. The verified RAG result adds `generation`, containing numeric-only `usage` (prompt/completion/total/reasoning/cached counts, null when absent), `budget` reservations and monotonic `provider_ms`. Reasoning is included in completion, not added twice. Unknown provider metadata, identifiers, reasoning and raw errors are not copied. Malformed counts or requested-completion overruns reject the response; historical evaluation also rejects reservation overruns. Interactive input counts are estimates, and valid larger actual usage is recorded. Rejection occurs without retry or partial output. Metrics are returned in memory; local API worker diagnostics now log only allowlisted numeric usage/status/quota/timing and fixed stage/rejection codes to the existing terminal logger, never content. No log file is created by the app; provider timing excludes index setup and caller-side retrieval/citation verification.
 
 The conservative framing allowance is not exact provider accounting or a shared
 quota guarantee. A detected overrun rejects answer release but cannot undo a
