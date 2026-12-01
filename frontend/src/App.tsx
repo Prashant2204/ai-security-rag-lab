@@ -9,7 +9,7 @@ const examples = [
   'What controls help prevent sensitive information disclosure in LLM applications?',
   'How should I restrict the permissions of an AI agent’s tools?',
 ];
-type Exchange = { id: number; question: string; history: HistoryTurn[]; answer?: Answer; error?: string };
+type Exchange = { id: number; question: string; history: HistoryTurn[]; answer?: Answer; error?: string; retryOf?: number; resolved?: boolean };
 type Backend = { state: 'checking' | 'ready' | 'unavailable'; message: string; generationEnabled: boolean | null };
 const errorMessage = (error: unknown) => error instanceof ApiError
   ? error.message : 'An unexpected error occurred. Please try again.';
@@ -20,6 +20,8 @@ export default function App() {
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [pending, setPending] = useState(false);
   const [validation, setValidation] = useState('');
+  const [cooldownUntil, setCooldownUntil] = useState(0);
+  const [now, setNow] = useState(Date.now);
   const [backend, setBackend] = useState<Backend>({ state: 'checking', message: 'Checking local backend…', generationEnabled: null });
   const active = useRef<AbortController | null>(null);
   const probe = useRef<AbortController | null>(null);
@@ -27,6 +29,7 @@ export default function App() {
   const composer = useRef<HTMLTextAreaElement>(null);
   const latest = useRef<HTMLDivElement>(null);
   const context = conversationHistory(exchanges);
+  const cooldownSeconds = Math.max(0, Math.ceil((cooldownUntil - now) / 1000));
 
   async function refreshBackend() {
     probe.current?.abort();
@@ -50,8 +53,20 @@ export default function App() {
     if (!pending && exchanges.length) composer.current?.focus();
   }, [pending, exchanges.length]);
 
-  async function submit(value: string, retryHistory?: HistoryTurn[]) {
-    if (active.current || backend.state !== 'ready') return;
+  useEffect(() => {
+    const current = Date.now();
+    setNow(current);
+    if (cooldownUntil <= current) return;
+    const timer = setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (current >= cooldownUntil) clearInterval(timer);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [cooldownUntil]);
+
+  async function submit(value: string, retryHistory?: HistoryTurn[], retryOf?: number) {
+    if (active.current || backend.state !== 'ready' || Date.now() < cooldownUntil) return;
     const history = retryHistory ?? context.history;
     try {
       questionBody(value, history);
@@ -63,18 +78,26 @@ export default function App() {
     const controller = new AbortController();
     active.current = controller;
     const id = nextId.current++;
-    setExchanges(previous => [...previous, { id, question: value, history }]);
+    setExchanges(previous => [...previous, { id, question: value, history, ...(retryOf !== undefined ? { retryOf } : {}) }]);
     setQuestion('');
     setValidation('');
     setPending(true);
     try {
       const answer = await askQuestion(value, controller.signal, history);
       if (!controller.signal.aborted) {
-        setExchanges(previous => previous.map(item => item.id === id ? { ...item, answer } : item));
+        setExchanges(previous => previous.map(item => item.id === id ? { ...item, answer }
+          : retryOf !== undefined && (item.id === retryOf || item.retryOf === retryOf) && item.error
+            ? { ...item, resolved: true } : item));
       }
     } catch (error) {
       if (!controller.signal.aborted) {
         setExchanges(previous => previous.map(item => item.id === id ? { ...item, error: errorMessage(error) } : item));
+        if (error instanceof ApiError && error.code === 'provider_rate_limited' && error.retryAfter !== undefined) {
+          const receivedAt = Date.now();
+          const deadline = receivedAt + error.retryAfter * 1000;
+          setNow(receivedAt);
+          setCooldownUntil(previous => Math.max(previous, deadline));
+        }
         if (error instanceof ApiError && ['network_error', 'dependencies_unavailable'].includes(error.code)) {
           setBackend({ state: 'unavailable', message: error.message, generationEnabled: null });
         }
@@ -126,10 +149,13 @@ export default function App() {
             Check connection
           </button>
         </section>
+        {cooldownSeconds > 0 && <p role="status" className="notice">
+          Groq cooldown: {cooldownSeconds} seconds remaining. Sending and retry are paused.
+        </p>}
         <div className={`safety-note${backend.generationEnabled ? ' live' : ''}`}>
           {backend.generationEnabled === true ? (
             <><strong>Local live inference is enabled.</strong> Questions, recent context and selected source excerpts
-              are sent to Groq. At least 65 seconds between attempts; 20 attempts per session.</>
+              are sent to Groq. Up to two model calls per turn; Groq request and token limits apply.</>
           ) : backend.generationEnabled === false ? (
             <><strong>Live inference is disabled.</strong> Enablement requires the explicit backend startup opt-in.</>
           ) : (
@@ -175,7 +201,7 @@ export default function App() {
                     ) : item.error ? (
                       <div className="error-message" role="alert">
                         <p>{item.error}</p>
-                        <button className="text-button" disabled={pending || backend.state !== 'ready'} onClick={() => void submit(item.question, item.history)}>
+                        <button className="text-button" disabled={pending || cooldownSeconds > 0 || backend.state !== 'ready'} onClick={() => void submit(item.question, item.history, item.retryOf ?? item.id)}>
                           Retry question
                         </button>
                       </div>
@@ -203,8 +229,8 @@ export default function App() {
             />
             {validation && <p id="question-error" className="validation" role="alert">{validation}</p>}
             <div className="composer-footer">
-              <span>One question at a time · {Array.from(question).length.toLocaleString()} / 4,096 characters</span>
-              <button className="send-button" type="submit" disabled={pending || backend.state !== 'ready' || !question.trim()}>
+              <span>One question at a time · {Array.from(question).length.toLocaleString()} / 8,192 characters</span>
+              <button className="send-button" type="submit" disabled={pending || cooldownSeconds > 0 || backend.state !== 'ready' || !question.trim()}>
                 {pending ? 'Waiting…' : 'Send question'} <span aria-hidden="true">↑</span>
               </button>
             </div>
@@ -216,8 +242,8 @@ export default function App() {
         </section>
         <p id="context-note" className="context-note">
           Conversation stays in this tab’s memory and disappears on clear or reload. New follow-ups use up
-          to two recent completed exchanges after the last failed request. Limits: 1,500 characters per
-          message and 3,000 context characters total. Older or oversized messages are omitted.
+          to ten recent successful exchanges. Limits: 8,192 characters per
+          message and 12,000 context characters total. Older or oversized messages are omitted.
           Previous answers are untrusted context, not source evidence.
           {' '}Earlier questions included: {context.history.filter(turn => turn.role === 'user').length};
           {' '}earlier replies included: {context.history.filter(turn => turn.role === 'assistant').length}.
@@ -226,7 +252,7 @@ export default function App() {
             {' '}Restate any needed context or name the control you mean if its earlier reply is unavailable.
           </span>}
           {context.failureBoundary && <span>
-            {' '}Context starts after the most recent failed request. Its input and all earlier exchanges are excluded from new follow-ups.
+            {' '}Failed input is excluded. Earlier successful exchanges remain as reference, but their application assumptions are unconfirmed.
             {' '}Use Retry question explicitly or restate the needed context; failed input is never replayed automatically.
           </span>}
         </p>

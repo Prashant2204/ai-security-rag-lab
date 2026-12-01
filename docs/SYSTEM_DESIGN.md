@@ -16,7 +16,7 @@ application hosting remains planned. Live inference defaults off.
 | Embeddings | Pinned BGE-small-en-v1.5, local CPU/FP32, LangChain wrapper |
 | Serving retrieval | PostgreSQL/pgvector, direct Psycopg SQL, read-only role |
 | Baseline retrieval | LangChain InMemoryVectorStore, retained for CLI/evaluation |
-| Generation | One bounded, explicitly opted-in ChatGroq request |
+| Generation | One bounded intent request; optional second verified-evidence request |
 | Verification | Independent original references and request-local passage IDs |
 | Checks | pytest, Vitest, TypeScript and Vite build; GitHub Actions is deferred |
 
@@ -80,19 +80,45 @@ are not regenerated during serving. [Database setup and constraints](DATABASE_SE
 
 ## Question-answering pipeline
 
-Question/context → privacy validation → local retrieval → exact source authorization and
-outbound checks → independent provenance validation → one provider call → citation
-and visible-output verification → complete response or sanitized error.
+Question/context → privacy and dependency checks → bounded model draft/search query
+→ natural conversational draft → independent model release check, or local retrieval
+→ source authorization/privacy/independent provenance → budgeted original passages
+→ cited answer → citation and visible-output verification.
 
-Preparation retains exactly five original chunks. A fixed system message and JSON
-human message keep questions/history/evidence untrusted. A deterministic query joins
-prior user text and the current question in chronological order; the existing retriever,
-scoring and k are unchanged. Assistant text is excluded from retrieval and is never
-source evidence. Latest-user corrections take precedence in generation instructions;
-semantic application of corrections still depends on model behaviour. Nonblank original source spans
-receive `E1.P1`-style IDs; heading prefixes, joining text and whitespace-only spans
-remain uncitable context. The lossless payload preserves original evidence without
-repair, reranking or silent truncation. A separate deep-copied map retains metadata.
+`generation.conversation.answer_turn` uses the existing model/provider for two bounded
+calls. The first returns either a natural `reply` or a retrieval `query`, never both.
+There are no conversational act categories or reply templates. Known application facts
+support identity/operation answers; unknown account/runtime details must be acknowledged.
+Natural clarification can ask about the actual missing referent rather than fixed choices.
+Security definitions, explanations, controls, tests and compliance (including mixed turns)
+and transformations/follow-ups about that guidance use the evidence path. Resolve the topic
+from history and search the original source language; regenerate claims in the requested
+language using current evidence/citations, not previous answers as proof. It never publishes an uncited draft/prefix alongside cited claims.
+
+A conversational draft is privacy-checked before a separate `ConversationCheck` request.
+That check receives the original context and draft, uses the same factual constraints and
+returns only a strict approval boolean. Code requires approval before releasing any draft;
+missing/rejected/malformed checks fail closed, without repair or a third call. This is a
+semantic model gate, not a proof: both calls can make correlated classification errors.
+No keyword blacklist or question list can provide a general semantic boundary for free
+prose. Prompt injection, false approval and false rejection remain live-evaluation risks.
+The existing RAG entry point/schema/verifier remain for controlled historical evaluators.
+
+The unchanged retriever returns five original candidates. All are authorized, privacy
+checked and independently validated before the evidence call. The interactive path
+selects whole existing source spans in rank order within the remaining turn allowance,
+retaining heading/context and original text. No paragraph rewrite, mid-span truncation,
+neighbor substitution, source expansion or relevance-confidence threshold is introduced.
+The final manifest allows only actually transmitted passage IDs, including when other
+pages of the same chunk are omitted. Guessed IDs for unsent passages fail. The UI
+reports limited evidence coverage; citations retain original page/offset provenance.
+The legacy default still sends five complete chunks for historical evaluator continuity.
+
+Both calls use fixed system and JSON human messages: history roles are untrusted data,
+not message roles. The router receives original bounded context; its query is only a
+privacy-checked search hint. Original question/history, including latest corrections,
+remain in the evidence request; assistant answers never become source evidence.
+No source, query or model string can install policy or create a citable ID.
 
 Models select supplied passage IDs, never quotations/URLs/offsets. The verifier
 rebuilds the map from independent originals and checks body/page correspondence.
@@ -139,22 +165,29 @@ collapse is introduced.
 
 `/health` reports process health. `/ready` checks initialized local resources and
 returns the startup inference flag; it does not contact Groq or verify quota/ZDR.
-`/api/v1/questions` accepts a bounded question and optional bounded history. One worker initializes/reuses
+`/api/v1/questions` accepts a bounded message and optional bounded history. One worker initializes/reuses
 resources and admits one operation without a queue. Cancellation/timeouts retain
 the slot until actual work finishes; shutdown drains work and closes resources.
 Startup/dependency failures require restart. [HTTP contracts](API.md).
 
-React state holds exchanges; clear/reload removes display and context. Up to two
-recent successful exchanges supply text-only context, with at most four turns,
-1,500 Unicode code points per turn and 3,000 history code points total. Long replies
+React state holds exchanges; clear/reload removes display and context. Up to ten
+recent successful exchanges supply text-only context, with at most 20 turns,
+8,192 Unicode code points per turn and 12,000 history code points total. Long replies
 can be omitted while preserving user facts; an oversized recent user turn stops
 older selection. The UI displays per-message/total limits and included/omitted counts
-for questions and replies. New follow-ups select only completed exchanges after the
-most recent failed request; neither failed input nor older context is replayed.
-The notice explains the boundary and allows explicit retry or restatement. Manual
-retries use the original context snapshot. Privacy/instruction checks cover each included turn and privacy
-checks cover assembled context before retrieval; combined query and provider budgets
-reject overflow without clipping. No history is stored by the backend. Native fetch applies bounds, deadlines, no-store, omitted
+for questions and replies. Failed inputs are never replayed automatically; successful
+context before temporary failures is retained but marked `unconfirmed`. The marker is an
+explicit warning against treating earlier application assumptions as current facts. The
+current request/later restatements take precedence. Explicit retries use original snapshots;
+a successful retry resolves its failed chain. `grounded` marks assistant text originating
+from verified claims only as a routing cue, never source evidence. Both optional strict
+boolean hints are untrusted; no source/citation checks can be bypassed through them.
+The UI discloses uncertainty; reset/reload clears it with all tab state. Privacy/instruction
+checks cover every included turn and assembled context before
+routing; generated search hints receive the same checks. Bounded generated conversational
+replies now join the original user text as untrusted history for referential follow-ups.
+User facts survive omitted long replies; classification cannot restore obsolete facts. Query/provider/turn
+budgets reject overflow without clipping. No history is stored by the backend. Native fetch applies bounds, deadlines, no-store, omitted
 credentials and redirect rejection. Vite proxies the three existing API routes to
 loopback FastAPI; there is no backend CORS expansion. React escapes model/source
 text. Parsed HTTPS links reject credentials and suppress referrer/opener access.
@@ -169,10 +202,33 @@ credential configuration. Local validation is not provider authentication. Live 
 requires both opted-in settings and a process-local session. API startup supplies
 only the three approved source/edition/PDF-hash tuples; defaults remain empty.
 HTTP input cannot install settings, transport or policy. After serialized-budget
-validation, a locked monotonic counter reserves attempts immediately before
-HTTP dispatch: 65 seconds minimum, 20 attempts per process, failures charged.
-Bounded provider headers can extend cooldown; unusable quota data stops use.
+validation, interactive calls dispatch without a local quota ledger/lifetime cap.
+Only an actual provider 429 establishes a bounded retry-header cooldown; absent or
+invalid headers do not invent delays or require restart. Local busy errors are 503,
+provider rate limits 429. Controlled evaluation retains historical pacing/attempt
+limits and conservative budget accounting, unreachable as an HTTP policy override.
+
+Interactive calls individually use tokenized message/schema sizing, no 1,024 framing
+charge or TPM safety deduction, with at most 8,000 estimated input + requested completion
+and 64 KiB serialized bytes. No combined two-call quota or shared completion ceiling:
+TurnBudget enforces at most two independently bounded calls and aggregates metrics.
+Completion defaults/configuration remain at most 2,048 per call; evidence uses the
+configured allowance, drafting at most 512 and review 128. Actual usage can exceed
+input estimates because provider framing differs; complete usage consistency and the
+requested completion cap remain enforced. Missing usage is unknown, not zero.
+No reservation ledger or refunds remain. Groq enforces actual organization quotas;
+the second request can receive a genuine 429. SDK serialization drift rejects before
+transmission; context is never silently clipped to force a call through.
 See [operator steps and exact scope](LOCAL_INFERENCE.md).
+
+Local API workers emit one content-free `development_inference` record through the
+existing Uvicorn INFO logger. Existing context-local diagnostics isolate turns/calls;
+provider hooks supply only parsed numeric quota/usage/status, never body/header strings.
+Records distinguish call failure from post-response verification, include call index,
+purpose and elapsed time, and retain null for unknown counts. No debug endpoint, raw
+logging, persistent app state, extra model call or retry/resume mechanism is introduced.
+The frontend counts down only confirmed provider timing; send/retry remain disabled
+until expiry, with no polling/autosubmit and no chat-reset bypass of the backend deadline.
 
 ## Evaluation and open decisions
 

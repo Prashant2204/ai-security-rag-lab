@@ -64,7 +64,7 @@ Open [the local interface](http://127.0.0.1:5173), reload the tab and select
 inference is enabled**. Neither startup nor readiness invokes Groq. Submit only
 nonsensitive questions, one at a time. Phase 6.3 includes bounded recent user/assistant
 text from this tab with follow-ups; clear/reload removes it. Older/oversized messages
-may be omitted and combined token limits may reject long contexts. All included
+may be omitted, with counts shown; per-request token/body sizing can still reject long contexts. All included
 history is untrusted and privacy-checked; prior answers are not source evidence.
 Keep previous turns nonsensitive as well. Readiness reports the startup opt-in,
 not available quota, provider reachability, answer correctness or source clearance
@@ -76,30 +76,102 @@ clearing the chat does not change the running backend's policy/session.
 
 ## Admission and failures
 
-- At most one active RAG operation, no work queue and no automatic retries, repair,
-  fallback or additional model calls. Client cancellation does not release the
-  server's slot before actual work finishes.
-- At least **65 seconds between dispatch attempts**, enforced by a monotonic clock
-  immediately after actual serialized-request budget validation. Privacy, source,
-  provenance or budget rejection before dispatch consumes no attempt. HTTP errors,
-  disconnects, timeouts and rejected provider answers consume an attempt once
-  dispatched; the allowance is not refunded.
-- **20 attempts per backend process/session.** Exhaustion returns HTTP 429
-  `generation_session_exhausted`. A deliberate backend restart starts a new local
-  session, but does not reset Groq's organization quotas; review usage before
-  starting another session. Clearing/reloading the frontend resets no limits.
-- Longer numeric `Retry-After` and insufficient-remaining-token/request reset
-  headers extend the cooldown. Unusable quota data or a 429 without usable reset
-  information pauses the session until operator review/restart. No polling,
-  sleeping request queue or automatic retry occurs. `generation_rate_limited`
-  returns HTTP 429 with a sanitized numeric `Retry-After` when a deadline is known.
-  The UI shows the wait and requires an explicit manual retry.
-- Keep the existing maximum reservations: **5,500 input**, **2,048 completion**,
-  **7,548 total tokens**, and **65,536 serialized bytes**, with pinned tokenizer,
-  schema/overhead charge, framing allowance and provider-usage checks. No evidence
-  truncation, neighbor replacement or budget increases. Twenty maximum reservations
-  total 150,960 tokens, but this is not a daily quota guarantee: other sessions,
-  clients, organizations' actual limits and provider counting can differ.
+Interactive use relies on the maintainer-confirmed Groq organization limits:
+**30 requests/minute, 1,000 requests/day, 8,000 tokens/minute, 200,000 tokens/day**.
+Groq enforces these shared quotas, including usage outside this process. No local
+RPM/TPM/day ledger or interactive session-lifetime counter duplicates them. Restarting
+or clearing chat does not replenish Groq quota. [Groq rate-limit documentation](https://console.groq.com/docs/rate-limits)
+describes organization scope and response headers; TPM is not the model context window.
+
+Only an **actual provider HTTP 429** establishes an interactive cooldown. Honor a
+bounded numeric/duration `Retry-After`, or a usable zero-remaining quota/reset pair
+from that 429. Positive responses/low remaining balances do not fabricate a wait.
+Missing/malformed cooldown headers supply no guessed delay and never permanently stop
+the interactive process. An explicit manual retry may receive another Groq rejection;
+there are no automatic retries, sleep queues or hidden additional calls.
+
+`provider_rate_limited` is HTTP 429, including an unexpired cooldown established by
+an earlier Groq rejection. `Retry-After` is returned only when known. Local worker/body
+capacity uses **503 `service_busy`**, input/body sizing uses **422/413**, and timeouts
+use **504/408**. None is presented as Groq quota exhaustion. The SDK still has zero
+retries; cancellation retains the single active worker until actual work ends.
+
+### Content-free development diagnostics
+
+Restart the backend after code changes. In its normal Uvicorn INFO terminal output,
+look for **`development_inference`** after each question finishes or fails. No extra
+flag, endpoint, provider call or log file is added. Each record contains:
+
+- Call index/purpose (`routing`, `conversational_review`, `rag_generation`), whether
+  HTTP dispatch occurred, provider status/allowlisted finish reason and stage duration in milliseconds.
+- Validated provider prompt/completion/total counts, optional reasoning/cache counts,
+  and per-turn totals. Missing/invalid/unreported counts remain null, never zero.
+  Reasoning is included in completion, not added to total a second time.
+- Only allowlisted quota headers, parsed as numbers: limit/remaining/reset for requests
+  and tokens plus Retry-After. Reset/retry durations are seconds; absent fields are
+  omitted and malformed values are null. No raw header strings or request IDs.
+- Failed call index, last call index, fixed failure code and existing private citation/
+  answer rejection codes. A provider 200 followed by application rejection is distinct
+  from a failed model call. A cached cooldown block has no provider status and dispatch
+  false. Timing includes preflight/SDK parsing; it is not server compute time.
+
+No prompt, question/history, passage, generated/rejected response, reasoning text,
+credential, personal data or raw exception is logged. Metadata is scoped to the worker
+turn; logging failure cannot change the answer/security outcome. The app creates no
+log files; operator terminal capture may retain these numeric records. Existing raw
+trusted evaluation observation is separate and is never connected to this logger.
+
+[Groq documents](https://console.groq.com/docs/rate-limits) request headers as **RPD**,
+token headers as **TPM**. They do not expose every bucket (e.g. RPM/TPD remaining).
+Unknown usage on a rejected/transport-failed call cannot establish actual token cost.
+A completed worker record is not proof the caller received it after an API timeout.
+
+A confirmed numeric Retry-After now displays a live countdown and disables send/retry
+until expiry, including after clearing chat. Expiry sends nothing automatically. No
+usable timing means no invented delay. Backend monotonic cooldown remains authoritative
+across tabs/reloads. Retry is still a new full turn: after second-stage failure it
+reruns routing before review/RAG, spending additional quota. No resume/cache was added.
+
+### Usage restriction audit — current interactive policy
+
+| Restriction | Previous | Current | Classification / reason |
+| --- | --- | --- | --- |
+| Interactive lifetime limit | 20 provider calls / restart required | Removed | Arbitrary application limit, not Groq quota |
+| Local rolling token ledger | 7,548 reserved tokens / 65 seconds, reconciled on success | Removed, including receipts/refunds | Duplicated and incomplete organization quota enforcement |
+| Cooldowns | Low successful-response balances and synthetic window could block; unknown data could stop process | Only actual 429-derived bounded cooldown | Groq restriction; no invented wait or restart |
+| TPM safety deduction | 452 tokens below confirmed 8,000 | Removed | Arbitrary quota headroom |
+| Schema/framing accounting | One token/overhead byte plus 1,024 framing per call | Tokenize messages and overhead; no fabricated framing charge | Sizing estimate, not guaranteed provider count or rate ledger |
+| Per-call input/total sizing | 5,500 input / 7,548 total reserved | At most 8,000 estimated input + requested completion | Avoid predictably oversized single requests under confirmed TPM; not a model context-window claim |
+| Combined two-call quota | 7,548 tokens, 64 KiB, configured shared completion | Removed | Each call fits independently; estimates/usage still aggregate; no local minute/day admission |
+| Model calls per turn | At most two | Retained | Bounded flow and separate conversation verification, no repair/agent loop |
+| Completion | Configured 1–2,048, evidence capped at 1,024; draft 256/review 128 | Configured 1–2,048 **per call**, evidence uses full configured allowance; draft up to 512/review 128 | Resource/output bounds, not Groq maximum output; small structured-stage caps limit cost |
+| Question | 4,096 code points | 8,192 code points | Bounded input/privacy processing, twofold increase |
+| History | Two exchanges / four turns, 1,500 each / 3,000 total code points | Ten exchanges / 20 turns, 8,192 each / 12,000 total | Bounded recent memory and repeated transmission cost, no conversation-lifetime limit |
+| Conversational draft | 1,500 code points | 4,096 code points | Bounded untrusted output and review size |
+| HTTP question body | 8 KiB | 64 KiB | Pre-parse allocation/UTF-8 bound, including malicious lengths/streaming |
+| Provider request/response | 64 KiB each | Retained per call | Bounded serialization/output/privacy work; schema drift independently checked |
+| Concurrent operations / intake | One active operation, four body handlers; Uvicorn eight connections | Retained; local busy is 503 | Protect local embedding/DB/memory and avoid duplicate dispatch; not rate quota |
+| Deadlines | Body 5s, connect 5s, model 45s, whole question 65s, readiness 12s | Retained | Bound hung work and connections, not an artificial cooldown |
+| Frontend duplicate sends/retry | Disable duplicate sends; explicit retry only | Retained | Avoid accidental charges and repeated operations; no automatic polling/wait/retry |
+| Embedding query | 512 BGE tokens incl. instruction, concise 512-character generated search hint | Retained | Existing embedding model capacity and bounded query; not question length |
+| Privacy/source/citation/local access | Fail closed before transmission/release | Retained | Security, independent of usage quota |
+
+Per-call input sizing is **8,000 minus requested completion**, not 8,000 input plus
+completion. Actual hidden prompt framing can differ; valid provider usage above the
+estimate is recorded, not rejected as an invalid answer. Invalid/inconsistent usage
+and completion exceeding the requested cap still reject. Missing usage stays unknown,
+never zero. Original `generation.budget` field names remain for API compatibility;
+interactive values are estimates, not worst-case quota reservations. Both calls count
+as real requests/tokens; a complete turn can use up to 16,000 estimated tokens across
+two separate requests and can hit actual shared Groq quota on its second request.
+No guarantee of uninterrupted conversation or increased organization quota is implied.
+
+Controlled evaluation remains explicitly separate: default trusted Python evaluation
+sessions retain their historical 65-second pacing, 20-attempt authorized scope and
+5,500/7,548 byte-charged/framing budgets. They are never selected by HTTP input or
+interactive startup. Frozen benchmark, labels, raw artifacts and past measurements
+are not recalculated. These evaluation safeguards are not interactive session limits.
+
 - HTTP 403 `local_access_only` rejects non-loopback peers, unexpected Host/Origin
   headers and browser cross-site requests before body processing. Allowed browser
   origins/hosts use HTTP loopback (`127.0.0.1`, `localhost`, `[::1]`) on ports 5173,
@@ -163,3 +235,39 @@ Frontend checks remain `npm test`, `npm run typecheck` and `npm run build` from
 `frontend/`. The question-sending `npm run test:integration` script is only for
 **disabled** inference; it verifies readiness's disabled status before proceeding.
 Do not run it in an enabled session. Live smoke testing remains an operator action.
+
+
+Phase 6.5 uses one bounded natural draft/search-query request, followed by either
+verified RAG or an independent boolean-only conversational review. No conversational
+act categories or reply templates remain. Natural questions, operation explanations
+and uncertainty must fit known application facts. Privacy checks precede external
+review and display; draft rejection releases no partial text. Security requests use
+verified claims and cannot append a conversational draft. Semantic review is fallible;
+false approval/rejection and live quality remain unverified. Each included original
+user/history field is checked; hints cannot install source permissions. Generated
+replies join bounded untrusted history. Healthy local resources are still required.
+Restart backend/frontend after code changes. No live acceptance is claimed.
+
+Security follow-ups, summaries and translations are intended to use fresh evidence and
+verified current citations; manual testing has shown this is not reliable in every
+conversational/multilingual response. Generated claims may use the requested language;
+citation excerpts remain original text. Successful context survives temporary failures with earlier
+application facts explicitly marked unconfirmed. Failed input is never automatically replayed;
+current/later restatements take precedence, successful explicit retry resolves its failed
+chain, and reset/reload clears context. These hints never grant source permission or relax
+privacy. Incomplete model output has a specific safe error; no settings/retry policy changed.
+
+Existing controlled evaluators call the preserved single-call RAG/provider interfaces.
+They must not be reused blindly for the two-stage conversational path: a new controlled
+run must explicitly pace and count each provider stage under fresh scope/quota approval.
+There is no automatic sleep, retry, repair or inference-enabled fallback in the API.
+
+
+### Operational checkpoint — 2026-12-01
+
+Keep Groq / `openai/gpt-oss-120b` and the organization limits above. Successful responses
+usually finish within a few seconds; frequent waits are associated with provider token
+limits and substantial two-call consumption. The [checkpoint record](PROGRESS.md#phase-65-checkpoint-2026-12-01)
+owns measured totals and unresolved multilingual/quality incidents. Continue local
+development with current controls; no provider exploration, inference optimization or
+additional restrictions are initiated. Public-deployment blockers remain in the security document.

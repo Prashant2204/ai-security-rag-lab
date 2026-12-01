@@ -19,7 +19,43 @@ SUPPORTED_MODELS = frozenset({"openai/gpt-oss-120b", "openai/gpt-oss-20b"})
 MAX_REQUEST_BYTES = 65536
 MAX_INPUT_TOKENS = 5500
 MAX_RESERVED_TOKENS = 7548  # 8,000 published TPM minus 452 headroom; not shared-quota admission.
+INTERACTIVE_REQUEST_TOKENS = 8000  # User-confirmed TPM; sizing estimate, not quota admission.
 FRAMING_RESERVE = 1024  # Provider chat/schema framing is not exposed by the API.
+
+
+class TurnBudget:
+    """At most two independently bounded calls; no duplicate TPM/turn quota ledger."""
+
+    def __init__(self, completion_limit: int):
+        if type(completion_limit) is not int or not 1 <= completion_limit <= 2048:
+            raise GenerationError("invalid_generation_input")
+        self.completion_limit = completion_limit
+        self.budgets = []
+        self.results = []
+
+    def check(self, candidate):
+        if (len(self.budgets) >= 2
+                or candidate["reserved_total_tokens"] > INTERACTIVE_REQUEST_TOKENS
+                or candidate["request_bytes"] > MAX_REQUEST_BYTES
+                or candidate["reserved_completion_tokens"] > self.completion_limit):
+            raise GenerationError("generation_input_budget_exceeded")
+
+    def charge(self, candidate):
+        self.check(candidate)
+        self.budgets.append(deepcopy(candidate))
+
+    def record(self, metrics):
+        self.results.append(deepcopy(metrics))
+
+    def metrics(self):
+        if len(self.results) != len(self.budgets) or not self.results:
+            raise GenerationError("invalid_answer")
+        usage = {key: (sum(r["usage"][key] for r in self.results)
+                       if all(r["usage"][key] is not None for r in self.results) else None)
+                 for key in self.results[0]["usage"]}
+        return {"usage": usage, "budget": {k: sum(b[k] for b in self.budgets) for k in self.budgets[0]},
+                "provider_ms": round(sum(r["provider_ms"] for r in self.results), 3),
+                "model_calls": len(self.results)}
 
 
 def verified_tokenizer_bytes(directory: Path) -> bytes:
@@ -53,12 +89,12 @@ def load_tokenizer():
         raise GenerationError("invalid_local_generation_tokenizer") from None
 
 
-def request_budget(content: bytes, settings: GroqSettings) -> dict:
-    """Count actual SDK message strings, byte-bound all remaining JSON, add reserve.
+def request_budget(content: bytes, settings: GroqSettings, *, interactive: bool = False) -> dict:
+    """Size serialized requests without pretending estimates are provider quotas.
 
-    Local token counts are exact for the pinned vocabulary, not Groq's hidden
-    rendered prompt. The explicit framing reserve is an allowance, not proof of
-    server token equality; retain provider usage and fail on observed overruns.
+    Interactive estimates tokenize schema/overhead with no fabricated framing or
+    TPM headroom. Actual Groq usage may differ. Historical evaluation retains its
+    byte-charged overhead and framing reserve; its results are not recalculated.
     """
     if settings.model not in SUPPORTED_MODELS:
         raise GenerationError("unsupported_generation_budget_model")
@@ -79,15 +115,20 @@ def request_budget(content: bytes, settings: GroqSettings) -> dict:
                 raise ValueError()
             counts.append(len(tokenizer.encode(original["content"], add_special_tokens=False).ids))
             empty["content"] = ""
-        # Schema, message roles and all other parameters are deliberately charged
-        # one token per UTF-8 byte, rather than assuming they are free or chars/4.
+        # Keep byte metrics. Interactive sizing tokenizes overhead; historical
+        # controlled evaluation retains its original conservative byte charge.
         overhead_bytes = len(json.dumps(overhead, ensure_ascii=False, separators=(",", ":")).encode())
-        reserved_input = sum(counts) + overhead_bytes + FRAMING_RESERVE
+        overhead_charge = (len(tokenizer.encode(json.dumps(overhead, ensure_ascii=False,
+            separators=(",", ":")), add_special_tokens=False).ids) if interactive else overhead_bytes)
+        framing = 0 if interactive else FRAMING_RESERVE
+        reserved_input = sum(counts) + overhead_charge + framing
         total = reserved_input + settings.max_completion_tokens
-        if reserved_input > MAX_INPUT_TOKENS or total > MAX_RESERVED_TOKENS:
+        input_limit = INTERACTIVE_REQUEST_TOKENS if interactive else MAX_INPUT_TOKENS
+        total_limit = INTERACTIVE_REQUEST_TOKENS if interactive else MAX_RESERVED_TOKENS
+        if reserved_input > input_limit or total > total_limit:
             raise GenerationError("generation_input_budget_exceeded")
         return {"message_tokens": sum(counts), "overhead_bytes": overhead_bytes,
-                "framing_reserve": FRAMING_RESERVE, "reserved_input_tokens": reserved_input,
+                "framing_reserve": framing, "reserved_input_tokens": reserved_input,
                 "reserved_completion_tokens": settings.max_completion_tokens,
                 "reserved_total_tokens": total, "request_bytes": len(content)}
     except GenerationError:

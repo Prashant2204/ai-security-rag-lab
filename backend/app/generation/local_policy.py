@@ -8,7 +8,7 @@ import time
 from .provider import GenerationError
 
 MIN_INTERVAL_SECONDS = 65
-MAX_SESSION_ATTEMPTS = 20
+MAX_EVALUATION_ATTEMPTS = 20
 MAX_HEADER_DELAY_SECONDS = 86400
 
 
@@ -38,32 +38,64 @@ def _remaining(value: str | None) -> int:
 
 
 class LiveSession:
-    """One startup, at most 20 dispatch attempts; no question/answer storage or queue."""
+    """Provider cooldown for interactive use; historical pacing only for evaluation.
 
-    def __init__(self, *, clock=time.monotonic):
+    No interactive quota ledger, lifetime cap, question storage or retry queue.
+    """
+
+    def __init__(self, *, clock=time.monotonic, interactive: bool = False):
+        if type(interactive) is not bool:
+            raise GenerationError("invalid_generation_input")
         self._clock = clock
+        self._interactive = interactive
         self._lock = threading.Lock()
         self.attempts = 0
         self._not_before = 0.0
         self._stopped = False
 
     def admit(self):
+        # Per-request sizing is checked before admission, not a local TPM ledger.
         with self._lock:
-            if self.attempts >= MAX_SESSION_ATTEMPTS:
+            if not self._interactive and self.attempts >= MAX_EVALUATION_ATTEMPTS:
                 raise GenerationError("generation_session_exhausted")
             if self._stopped or self._clock() < self._not_before:
-                raise GenerationError("generation_rate_limited")
+                raise GenerationError("provider_rate_limited" if self._interactive else "generation_rate_limited")
             self.attempts += 1
-            self._not_before = self._clock() + MIN_INTERVAL_SECONDS
+            if not self._interactive:
+                self._not_before = self._clock() + MIN_INTERVAL_SECONDS
 
     def retry_after(self) -> int | None:
         with self._lock:
-            return None if self._stopped else max(0, math.ceil(self._not_before - self._clock()))
+            delay = math.ceil(self._not_before - self._clock())
+            return delay if not self._stopped and delay > 0 else None
 
     def observe(self, headers, *, rate_limited: bool):
-        """Retain only a monotonic deadline. Missing/invalid necessary quota data stops use."""
-        from .budget import MAX_RESERVED_TOKENS
+        """Interactive: only an actual 429 establishes a provider cooldown.
 
+        Missing/malformed headers do not invent a wait or force a process restart.
+        Retain only bounded durations; manual retry remains explicit and provider-led.
+        """
+        if self._interactive:
+            if not rate_limited:
+                return
+            delays = []
+            try:
+                delays.append(_delay(headers.get("retry-after")))
+            except (ValueError, OverflowError):
+                pass
+            for kind in ("tokens", "requests"):
+                try:
+                    if _remaining(headers.get(f"x-ratelimit-remaining-{kind}")) == 0:
+                        delays.append(_delay(headers.get(f"x-ratelimit-reset-{kind}")))
+                except (ValueError, OverflowError):
+                    pass
+            if delays:
+                with self._lock:
+                    self._not_before = max(self._not_before, self._clock() + max(delays))
+            return
+
+        # Preserve controlled evaluation's historical attempt/pacing/safety policy.
+        from .budget import MAX_RESERVED_TOKENS
         with self._lock:
             try:
                 delays = []
@@ -79,5 +111,4 @@ class LiveSession:
                 if delays:
                     self._not_before = max(self._not_before, self._clock() + max(delays))
             except (ValueError, OverflowError):
-                # Unknown quota must never trigger guessing, waiting loops or retries.
                 self._stopped = True

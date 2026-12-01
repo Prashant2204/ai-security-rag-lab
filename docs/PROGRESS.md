@@ -2,9 +2,24 @@
 
 ## Current status
 
-Phases 0–5 and Phase 5.5 are complete: a functional, independently reviewed local React/FastAPI/pgvector MVP with controlled private inference, disabled by default. Latest verified checks (2026-11-30): 741 backend tests, no skips; 37 frontend tests; TypeScript, production build and dependency checks passed. Both retrieval backends reproduced their frozen rankings/scores exactly. The frozen retrieval baseline is Hit@5 93.33%, MRR@5 0.6333 (below the 0.75 target), with 100% provenance integrity; these are not answer-quality/security guarantees. Three successful live smoke tests are user-reported observations.
+Phases 0–5.5 are complete; Phase 6 is an implementation milestone with unresolved
+AI quality acceptance. **Phase 6.5 is retained as a local development checkpoint,
+not a live-acceptance or production-readiness milestone.** Keep Groq with
+`openai/gpt-oss-120b`; stop inference architecture optimization and provider exploration
+for now. Continue with Phase 7 evaluation/security work, without removing controls or
+adding usage restrictions. See the [2026-12-01 checkpoint](#phase-65-checkpoint-2026-12-01)
+for measured manual findings and the [implementation plan](IMPLEMENTATION_PLAN.md#phase-7--evaluation-and-security-planned)
+for deferred work. No new provider calls or implementation work are authorized by
+this documentation checkpoint.
 
-Repository publication and private vulnerability reporting are complete, as confirmed by the maintainer. The approved response screenshots retain separate CC BY-SA 4.0 notices and the disclosed Agentic ambiguity; application code remains MIT. The complete Phase 5.5 passed final independent review with no outstanding findings; all nine technical debt findings are addressed. The maintainer authorized finalization, commit and normal push to main. New features, public hosting and further provider calls remain outside this finalization.
+Source publication/private vulnerability reporting and Phase 5.5 independent review
+are complete. Historical Phase 5.5 verification recorded 741 backend and 37 frontend
+tests, TypeScript/build/dependency checks; later focused Phase 6.5 verification is
+recorded below and is not a new complete-suite run. The frozen retrieval baseline
+remains Hit@5 93.33%, MRR@5 0.6333 (below 0.75), provenance integrity 100%; these are
+not answer-quality/security guarantees. Inference is default-off and backend opt-in
+controlled; this update does not change the operator's current setting. Public hosting
+remains blocked pending the [security and acceptance requirements](SECURITY_AND_EVALUATION.md#phase-65-checkpoint-deployment-blockers).
 
 The following Phase 3 status/completion snapshot is retained as history. Later dated entries record Phases 4–5 and supersede its implementation and authorization status.
 
@@ -1607,3 +1622,432 @@ After each implementation task, record:
 - Authorized commit message: `feat: implement contextual security advisor and conversation handling`.
   Normal push targets remote main; resulting commit, clean-tree and remote synchronization
   verification are reported to the user after publication. Inference remains off.
+
+## Developer startup convenience — 2026-11-30
+
+- Added a dependency-free root `package.json` exposing `npm run frontend`,
+  `npm run dev` (frontend alias), `npm run backend` and `npm run db`. Developers
+  can keep both terminals at the repository root rather than switching subdirectories
+  or repeatedly typing Uvicorn settings. Updated README startup instructions.
+- Reused the existing frontend dev script, Python environment, local-only server
+  settings and Docker database command. No application, inference configuration,
+  dependency, database or Phase 6 quality changes; no combined-process runner.
+- Verified script discovery and frontend/backend command resolution through their
+  help paths; both exited successfully without starting servers or making provider
+  calls. No test suite needed for command aliases; no database startup was performed.
+  Reviewed for scope/debt and checked diff whitespace. Changes are uncommitted.
+
+
+## Phase 6.5 — Conversational usability and UX corrections — 2026-11-30
+
+- Implemented the user-approved consolidated flow in the existing backend/model/API/
+  frontend: one bounded intent call, then optional verified RAG. No question-list
+  routing, agent loop, extra model/dependencies, corpus expansion, persistence or
+  retriever/index/scoring/k redesign. Added one focused orchestration module and
+  its contract/journey tests; preserved the pre-existing startup shortcut changes.
+- Private routing output permits only action/known conversational acts/clarification
+  codes and a privacy-checked search hint. Greeting/identity/capability/acknowledgement/
+  scope copy is application-authored. Substantive security claims still require source
+  citations; no free uncited advice field. Clarification is constructed from valid
+  codes, with no incompatible model gaps. Mixed turns can prefix fixed text to cited
+  advice. All transmitted context and combined visible output retain privacy checks.
+- Original recent user text is retained conservatively, including corrections that
+  routing misclassifies as social. Fixed conversational boilerplate is not replayed;
+  assistant text is reference context, never evidence. Reset, explicit retry snapshots,
+  failed-exchange barriers, history/body bounds and omission feedback remain. The
+  bounded routing hint replaces concatenated social/history retrieval; original facts
+  still accompany the evidence request and cannot be overwritten by that hint.
+- The unchanged retriever supplies five candidates, all source/privacy/provenance
+  checked. Rank-ordered whole original spans fit the remaining turn budget; coverage
+  limits are shown. Only actually sent IDs are citable, including omissions within
+  a selected chunk. Unknown, unsent, altered or unsafe citations/output fail closed.
+- Per-call caps stay 5,500 input/2,048 completion/7,548 total tokens and 65,536 bytes.
+  TurnBudget enforces **two calls maximum / 7,548 reserved tokens / 65,536 combined
+  bytes / configured total completion ceiling**. Defaults reserve routing completion
+  256 and evidence completion up to 1,024. Aggregate input can exceed 5,500 across
+  two calls, not per request. Numeric usage/budgets/timing aggregate both, preserving
+  unknown counts. Pure pinned-SDK serialization is checked against actual dispatch;
+  budget drift, third calls and reservation overruns reject before transport.
+- Existing evaluation sessions retain 65-second pacing/20 attempts. Trusted interactive
+  startup admits against a conservative 7,548-token/65-second window and provider
+  headers, retaining 20 provider calls, charged failures, unknown-quota stops and one
+  active operation. No automatic waiting/retry/repair, queue or HTTP-selectable policy.
+  Corrected assembled-context/source-authorization errors; a generated search hint's
+  length is not blamed on the original user character count. Dependency/reference
+  binding failure still blocks before routing; inference/source opt-in remains strict.
+- **292 relevant backend tests passed in 15.22 seconds**, including disposable-database
+  HTTP, real local-embedding integration and strict public error-schema/budget-error
+  journeys, with provider responses mocked. **60 frontend tests passed**; TypeScript
+  and production build passed. Covered fresh
+  natural-message fixtures, mixed turns, correction/reference/reset and full UI/API
+  journeys, privacy, invalid act/status shapes, unsent page IDs, resource accounting,
+  budget drift and preserved security/admission boundaries. No unrelated full suite
+  or frozen benchmark rerun. Mocked routes do not establish live intent accuracy.
+- Real-resource offline preflight: natural welcome/capabilities/reference-only routing
+  reserves **2,492 / 2,493 / 2,490**. OWASP empty/old-greeting cases now fit at **7,505 /
+  7,466**; forced S1/S2/S3/S5 evidence paths fit at **7,544 / 7,469 / 7,507 / 7,447**.
+  Saved actual S4.2/S4.3 histories fit at **7,419 / 7,380**. All caps unchanged;
+  selected coverage limited. These are exact SDK reservations with synthetic replies,
+  not live token consumption, routing accuracy or semantic acceptance. Detailed
+  [method/results](PHASE_6_EVALUATION_PLAN.md#phase-65--conversational-usability-offline-implementation--2026-11-30).
+- Remaining limits: two-call overhead/cost, 1,024-token answer cap, bounded histories,
+  ranked passage packing, current source coverage and live semantic/clarification
+  quality. Phase 7 requirements and original Phase 6 quality-unresolved status remain.
+  Old fixed single-call evaluators are retained; any conversational live run needs
+  fresh stage-level pacing/call/token authorization. No new optimization cycle started.
+- Updated implementation plan and synchronized current API/design/security/local-
+  inference/reference/README docs. Raw source/evaluation artifacts and credentials
+  remain private; 209 source/frozen/historical artifact hashes match saved snapshots.
+  Inference settings untouched;
+  no live calls, commits or pushes. Implementation awaits review, not quality acceptance.
+
+### Phase 6.5 interactive reservation reconciliation — 2026-11-30
+
+- Investigated the manual 47-second wait: completed provider calls never reconciled
+  their conservative reservations, so successful short exchanges could exhaust the
+  local 7,548-token/65-second window. Offline fake-clock reproduction using existing
+  routing/evidence reservations yields **47 seconds without any provider 429**, versus
+  **zero local wait after settlement** with complete 150-token synthetic usage per call.
+  Historical manual headers are unavailable; actual organization scarcity at that
+  moment cannot be confirmed or ruled out. Groq's documented response headers remain
+  authoritative bounds; no account or inference request was made.
+- Added opaque admission receipts in the existing LiveSession and successful-provider
+  settlement in generate_structured. Complete validated usage replaces only that
+  call's local reservation once; consumed tokens remain charged. Other pending calls,
+  provider remaining balances/cooldowns, attempt counts, per-turn worst-case budgets,
+  evaluation pacing, concurrency, privacy, authorization and zero retries remain.
+  Failed provider calls/unknown usage keep the full reserve. Downstream citation/privacy
+  rejection cannot refund actual usage. No raw diagnostics, dependencies or quota change.
+- Assessed routing size: OWASP reserves **2,489 = 292 message + 917 overhead byte
+  charge + 1,024 framing + 256 completion**. Conservative schema/framing dominates;
+  the completion allowance stays bounded at 256. Corrected post-completion accounting
+  rather than reducing unproven safety allowances. Both model calls remain counted.
+- **180 focused tests passed in 2.04 seconds** using the pinned local tokenizer,
+  mocked HTTP and denied network: admission, provider, conversational journeys and
+  token budgets. Covers greeting/capabilities/OWASP, missing/partial/inconsistent/
+  overrun usage, malformed/incomplete/error responses, receipt isolation, duplicate/
+  expired settlement, pending reservations, actual usage and provider/evaluation/session
+  safeguards. No unrelated backend/frontend suite repeated; prior evidence preserved.
+- Updated current policy/design/API/security/plan and evaluation documentation.
+  Remaining waits can reflect actual provider quota/cooldown, conservative missing
+  headers or 20-call exhaustion; reconciliation does not promise unlimited throughput.
+  A running backend must restart to load code, without resetting organization quota.
+  User inference settings and historical artifacts untouched. No live inference,
+  commits or pushes; AI quality acceptance remains unresolved.
+
+
+### Phase 6.5 — Natural conversation correction after failed manual acceptance — 2026-11-30
+
+- Root cause: fixed act selection forced unrelated canned text after a bad decision;
+  generic clarification codes could not ask the actual question. Operation questions
+  lacked application facts and could enter a security-evidence contract unsuitable
+  for answering them. Exact manual verifier reasons were not retained. Existing mocks
+  asserted correct routing, not real understanding; offline success was insufficient
+  for usability acceptance. Phase 6.5 manual acceptance remains failed/unresolved.
+- Replaced conversational acts/templates with two bounded fields in RouteDecision:
+  natural `reply` or retrieval `query`. Shared known application facts support identity,
+  operation, capabilities and honest uncertainty without inventing account/runtime
+  details. Missing references can receive natural focused questions. No question lists
+  or additional conversational categories were introduced.
+- A natural draft is privacy-checked before independent existing-model review. A new
+  boolean-only schema uses the same provider/budget/admission components; code requires
+  approval and never displays reviewer prose. Rejection, malformed review, quota failure
+  or timeout releases no draft and triggers no repair/third call. Security and mixed
+  requests use existing RAG/citation verification with no uncited draft/prefix. Semantic
+  review remains fallible, including correlated errors; it is not a proof of safety.
+- API/frontend now carry bounded `conversation` text, escaped as plain React text,
+  only on conversation status. It joins bounded untrusted memory for follow-ups.
+  User corrections, failure boundaries, explicit retry snapshots, reset, privacy and
+  omission feedback remain. Backend remains stateless. Historical RAG response schema,
+  benchmark, corpus, source authorization and citation provenance controls unchanged.
+- Both interactive paths use two calls: draft/query 256 completion plus review 128
+  or evidence up to 1,024. Retained per-call/turn ceilings, SDK drift checks, provider
+  headers, actual-usage reconciliation, 20 attempts, one active operation and zero
+  retries. At most ten complete turns per process under that existing call limit.
+  No quota increase, dependency, persistent memory, retriever change or new module.
+- Real pinned-tokenizer/SDK offline combined reservations: **4,446** greeting,
+  **4,463** operation question and **5,399** referential question with 2,850 history
+  characters, all synthetic drafts, not actual usage/latency. Two calls add cost and
+  latency for social messages. Large contexts/provider scarcity can still reject.
+- **322 focused backend checks passed across runs** (301 non-DB + 21 API, with the
+  corrected quota regression rerun); **63 frontend tests**, TypeScript/build passed.
+  Disposable local PostgreSQL integration required escaping sandbox network denial;
+  all provider traffic mocked. Replaced a stale test expecting unreconciled reservations
+  with positive consecutive-turn reconciliation plus quota-header blocking. Final
+  conversational subset: **53 passed**. Tested natural/unseen formulations, operation,
+  uncertainty, scope, follow-up/correction/reset, mixed requests, unsafe draft privacy,
+  missing/negative/malformed approvals, advice disguised as questions, citation integrity,
+  both-call accounting and provider quota. Tests do not establish live classification.
+- Synchronized plan, current API/design/security/local-inference/reference/README docs
+  and appended evaluation evidence, preserving historical records. Remaining limits:
+  false review approvals/rejections, live usability/latency, security semantic grounding,
+  ranked evidence coverage, bounded history/output and session quotas. Renewed manual
+  usability/security acceptance is required; no production-readiness claim.
+  No live inference, commits, pushes, credential/settings changes or unrelated refactoring.
+
+
+### Phase 6.5 — Interactive usage restriction audit and simplification — 2026-11-30
+
+- Audited app admission, token/byte estimation, stage/turn ceilings, message/history
+  bounds, worker/intake concurrency, deadlines and UI retry controls against the
+  maintainer-confirmed **30 RPM / 1,000 RPD / 8,000 TPM / 200,000 TPD**. These are
+  organization/provider quotas, not security boundaries or model context capacity.
+  The full previous/current/classification table is in LOCAL_INFERENCE.md.
+- Removed interactive 20-call lifetime exhaustion, 65-second token window, rolling
+  reservation/refund receipts, low-balance preemptive waits, permanent stops on unknown
+  quota headers, 452-token TPM deduction and duplicate combined two-call quota/completion/
+  byte ceilings. No local minute/day quota emulator remains. Usage counts are still
+  validated/reported (missing is unknown); there is no ledger needing reconciliation.
+- Interactive sizing tokenizes message/schema overhead without the 1,024 framing or
+  per-byte token charge. Each actual SDK request is independently bounded to **8,000
+  estimated input + requested completion / 64 KiB**; metrics aggregate at most two
+  calls (up to 16,000 estimated tokens / 128 KiB). Provider hidden framing may differ:
+  larger valid actual input is recorded, not rejected as an invalid answer. Invalid
+  counts, completion overrun, serializer drift and unsafe output still fail closed.
+- Only actual Groq 429 creates a bounded header-derived cooldown. Public 429 code is
+  **provider_rate_limited**, including reuse of an unexpired genuine-provider cooldown.
+  Missing/invalid headers yield no invented wait/restart; explicit manual retry may
+  get another Groq rejection. Local worker/body capacity is **503 service_busy**, input
+  resource errors 413/422. No automatic retries, sleep queue or extra model calls.
+- Raised questions **4,096 → 8,192** code points; recent history **two → ten exchanges /
+  4 → 20 messages**, each **1,500 → 8,192**, total **3,000 → 12,000**; HTTP body **8 →
+  64 KiB**; conversational draft **1,500 → 4,096**. UI/backend bounds and omission counts
+  match. Corrections, failed-exchange barriers, explicit retry snapshots, reset, privacy
+  across every included field and stateless backend remain. Older context is still
+  omitted visibly; neither longer history nor larger messages guarantee token fit.
+- Completion remains configured at most **2,048 per call**, a resource bound, not
+  Groq's model maximum. Evidence now uses configured allowance instead of a 1,024 cap;
+  bounded draft **256 → 512**, boolean review 128. Keep at most two calls, one active
+  operation, four intake handlers, 5s body/connect, 45s provider/65s whole-turn deadline,
+  64 KiB provider request/response, pinned tokenizer and 512-token BGE capacity.
+  Loopback/security/privacy/source/citation/output gates unchanged.
+- Historical controlled evaluation retains default pacing/authorized attempt scope and
+  conservative accounting, separately from interactive startup and unreachable as an
+  HTTP override. Frozen benchmark, labels, raw artifacts and prior results untouched.
+  The remaining 20-attempt constant is evaluation-only, not an interactive lifetime cap.
+- **320 focused backend checks passed across runs** (299 non-DB checks, with four old
+  limit/error assertions corrected and rerun; 21 disposable-PostgreSQL API tests).
+  **63 frontend tests**, TypeScript/build passed. Removed obsolete ledger/refund tests
+  with the deleted functionality; retained evaluation and privacy/citation controls.
+  New checks cover 100 immediate admissions, a 15-turn/30-call mocked conversation,
+  actual-429-only cooldown/recovery, malformed header recovery without restart,
+  tokenized estimates/actual-usage differences, independent two-call/public metric
+  bounds, longer context and separate local/provider errors. Providers always mocked.
+- Offline pure-SDK estimates for the same synthetic greeting/operation/follow-up probes:
+  **1,728 / 1,745 / 2,681**, formerly **4,446 / 4,463 / 5,399** reserved. Method changed;
+  this is not reduced provider consumption or measured live latency. Ordinary turns no
+  longer hit a synthetic local token/session ceiling; actual shared Groq token/request
+  limits can still restrict either of the two calls. No claim of unlimited conversation,
+  improved live routing/security quality, or accepted manual usability.
+- Synchronized current README/plan/API/design/security/operator docs and appended the
+  evaluation record. No new dependencies/modules, unrelated refactoring, live inference,
+  inference-setting changes, commits or pushes. Restart matching backend/frontend code
+  before later authorized manual use; restarting never restores provider quota.
+
+
+### Phase 6.5 — Final citation-follow-up and failure-continuity corrections — 2026-11-30
+
+- Maintainer reports natural conversation, longer sessions, basic multilingual
+  interaction and provider rate handling now work. Kept those components/model/quota
+  policy intact. This batch addresses security transformations, failure continuity
+  and identifiable language/error-contract defects only; final manual acceptance pending.
+- Routing/review previously did not explicitly require fresh grounding for summaries,
+  translations and referential restatements of old security advice; the RAG prompt
+  still explicitly asked for English. Corrected both existing routing/review instructions
+  and the RAG language contract: resolve the underlying topic, retrieve fresh originals,
+  regenerate in the requested language and verify current passage citations. Earlier
+  text and IDs are never proof. Unsupported prior advice must be omitted/qualified,
+  not faithfully reproduced as newly endorsed security guidance. Ordinary multilingual
+  chat and translations of social text stay natural; no question categories/matchers.
+- Added optional strict booleans in existing ConversationTurn: `grounded` cues that an
+  assistant turn originated from cited claims, `unconfirmed` marks context before an
+  unresolved failed request. Both are untrusted metadata, not source permission, safety
+  exemptions or verified facts. False/absent grounded never permits uncited security
+  prose. Privacy checks still cover every included text, regardless of hints.
+- Frontend now retains bounded successful exchanges across failures, excluding failed
+  input. Earlier app assumptions are explicitly unconfirmed, with a visible warning;
+  later/current user restatements take precedence. Existing fallback query composition
+  excludes unconfirmed user facts; the interactive hint and response instructions treat
+  them as reference-only. Old assistant replies remain untrusted. No claim that every
+  semantic misuse can be ruled out by markers alone; generation/review remain fallible.
+- Explicit retry keeps the original snapshot. A successful retry resolves its failed
+  chain (including multiple failed retries); reset/reload clears all state. No failed
+  input is automatically replayed. Bounds, omission feedback, source privacy and exact
+  citation verification remain; no additional calls or new usage restrictions.
+- German failure investigation: no retained manual error/provider trace establishes why
+  two attempts failed before a third succeeded. English-only RAG instructions were a
+  confirmed language-contract defect, but not a proven cause of those exceptions.
+  Incomplete finishes were also hidden behind generic generation_failed; now return a
+  fixed generation_incomplete error with no partial output. This improves diagnosis,
+  without speculative changes to token caps, model parameters, retries or quota policy.
+- **335 relevant backend checks passed across focused runs**: 312 core/provider/security/
+  citation/budget/admission checks plus one additional social-translation case, and
+  **22 disposable-PostgreSQL/real-local-embedding API checks**. Updated multilingual
+  transformation cases cite the actual synthetic English tool-permission passage;
+  empty/old citations and rejected uncited translation drafts fail closed. Context
+  hints round-trip through both calls, cannot skip privacy/schema checks, and unknown
+  prior assumptions are excluded from legacy retrieval queries. All providers mocked;
+  no inference or historical benchmark rerun. No automatic retry/partial release.
+- **66 frontend tests passed**, including provider failure → German follow-up retaining
+  earlier cited context, failed/rejected corrections, later restatement, successful
+  chained retry resolution, reset, natural chat and specific incomplete-output errors.
+  TypeScript/production build passed (ES2022-compatible reverse loop, no target change).
+- Updated current API/design/operator/security/plan/README/reference docs and appended
+  evaluation evidence. Remaining limits: routing/review/translation semantic accuracy,
+  current retrieval coverage and source entailment; incomplete/timeout/provider failures
+  can still occur. Exact historical German failure cause remains unconfirmed. Final
+  manual acceptance is required; no production/overall advisor-quality acceptance claim.
+  No new modules/dependencies, architecture/corpus/model/quota changes, live inference,
+  credential/inference-setting changes, commits or pushes.
+
+
+### Phase 6.5 — Content-free development diagnostics and cooldown UI — 2026-11-30
+
+- Extended existing diagnostics/provider hooks, using ContextVars and Uvicorn's INFO
+  terminal logger: one development_inference record per local API worker turn. No
+  enablement workflow, debug endpoint, new module/dependency, raw observer connection,
+  log file or persistent conversation/intermediate-result cache.
+- Per-call fixed purpose/index, dispatch flag, actual provider status, allowlisted finish reason, validated usage
+  (prompt/completion/total plus optional reasoning/cache), requested completion/input
+  estimate, parsed allowlisted quota headers and elapsed ms. Totals aggregate reported
+  counts only; missing/unreported values stay null. Failed call/last call and fixed
+  generation/citation/answer rejection codes distinguish first/second-model failures,
+  cooldown blocks before dispatch and provider-200/application-verification failures.
+  Timing includes preflight/SDK parsing; records describe worker outcome, not proof of
+  delivery after an outside API timeout. Logging failure does not alter application flow.
+- Never log prompts, conversation/passage/generated/refused text, credentials, PII,
+  request/provider IDs, raw exceptions or arbitrary headers. Invalid quota values map
+  to null. Existing raw trusted evaluation observer remains separate. Captured metadata
+  requires normal INFO terminal logging; no inference/credential/settings changes.
+- Confirmed retry behavior: second-call failure followed by explicit retry reruns first
+  routing, then second stage. Mock regression observed routing → RAG 429 → routing → RAG
+  success, four requests; first routing reported 150 synthetic tokens. This is mocked
+  usage, not live consumption. A resume cache/state flow would change the design and
+  was not added. No automatic retry or extra model calls.
+- Offline pinned-tokenizer/SDK estimates (no generation, no history): hi has 705 + 620
+  input tokens (1,325 total), 512 + 128 completion caps, 1,965 combined estimate; capability
+  question 710 + 627 inputs (1,337), combined 1,977. OWASP routing + source-free RAG base
+  has 708 + 910 inputs (1,618), 512 + 2,048 completion caps, combined 4,178 before source
+  passages. The empty-evidence base is sizing only, not an executable grounded answer.
+  Two-call prompt/schema overhead is substantial for simple turns; these are estimates,
+  not actual consumption, latency or quota deductions. Actual cache/hidden framing and
+  real evidence sizes differ. No architecture/prompt/model/corpus/quota optimization.
+- Groq docs identify request allowance headers as RPD and token allowance as TPM; RPM/
+  TPD remaining are not supplied by these headers. Logs cannot prove every quota cause
+  or historical incident where usage/timing was not reported. No provider/account probe.
+- Frontend exposes bounded numeric Retry-After, shows remaining seconds, guards submit
+  and disables send/retry while confirmed cooldown is active. Clearing chat does not
+  reset it. Expiry triggers no request; missing timing creates no guessed delay. Backend
+  existing monotonic provider cooldown stays authoritative across tabs/reloads.
+- **257 relevant backend checks passed across focused runs**: 234 provider/conversation/citation/admission
+  checks in 3.36s plus the added cached-cooldown diagnostic case and 22 disposable-PostgreSQL API checks in 12.06s. All providers mocked.
+  Covered fixed purposes/first-second failures, 429/200-incomplete usage, malformed
+  headers/content omission, unknown-error sanitization/scope reset, citation rejection
+  after two successful provider calls and the full-retry duplicate-routing pattern.
+  **67 frontend tests passed**, including countdown, blocked clicks/programmatic submit,
+  expiry with zero auto-retry, manual retry and reset preserving provider wait.
+  TypeScript/production build passed. Existing unrelated verification evidence reused.
+- Updated existing operator/API/design/security/reference/plan and evaluation records.
+  Remaining: actual live failure causes/consumption/latency require later authorized
+  manual requests with these diagnostics; unknown failed-call usage cannot be inferred.
+  Existing semantic/retrieval limitations remain. No new usage restriction, live inference,
+  dependencies, model/retriever/corpus change, credential-setting change, commit or push.
+
+
+## Phase 6.5 checkpoint (2026-12-01)
+
+**Decision:** retain the current implementation for local development with Groq /
+`openai/gpt-oss-120b`. Stop further inference architecture optimization and provider
+exploration for now. This is an implementation checkpoint with **unresolved live
+acceptance**, not a fully validated, production-ready or overall advisor-quality milestone.
+
+Implemented: natural model-generated conversation; bounded contextual history;
+evidence/citation-verified RAG answers; privacy-safe development inference diagnostics;
+provider quota/usage reporting and confirmed-cooldown UI; removal of unnecessary local
+inference quotas. Existing privacy, source authorization, citation verification and
+resource controls remain. The intended evidence boundary is not reliably achieved in
+all conversational transformations, as the manual findings below demonstrate.
+
+### Measured manual findings
+
+Maintainer-supplied actual diagnostic totals per interaction, **not offline estimates
+or completion reservations**. Per-call splits and numerical latency distributions were
+not supplied, and no new inference was performed for this record.
+
+| Interaction | Actual total tokens |
+| --- | ---: |
+| Hi | 1,402 |
+| What is OWASP? | 3,954 |
+| What is OWASP? repeated | 4,402 |
+| Prompt injection guidance | 4,384 |
+| Three concrete tests | 4,269 |
+
+Successful inference generally completes within a few seconds (qualitative manual
+observation). Frequent waiting is associated with provider token limits and substantial
+application token consumption. Confirmed organization limits remain in
+[LOCAL_INFERENCE.md](LOCAL_INFERENCE.md#admission-and-failures); neither quota nor
+model was changed. Do not equate reported usage with every quota-bucket deduction.
+
+Remaining observed limitations:
+
+1. Two model calls create significant overhead even for greetings; retrying a failed
+   second call repeats routing and spends additional quota.
+2. Ordinary conversation frequently encounters provider HTTP 429 responses.
+3. German requests repeatedly received **provider HTTP 400 during routing**. A later
+   German response succeeded; the exact earlier rejection cause remains unknown.
+   Success does not establish that the earlier failure was fixed.
+4. That German response included **uncited security recommendations** and failed to
+   address the latest request for concrete tests. Current routing/review instructions
+   and passing tests do not establish reliable citation enforcement across languages
+   or transformations.
+5. Basic questions such as “What is OWASP?” sometimes abstain for insufficient evidence;
+   contextual follow-ups sometimes retrieve unrelated controls.
+6. Software regression checks have passed, but live conversational quality/reliability
+   have not fully satisfied acceptance. Earlier offline estimates and mocked decisions
+   remain historical evidence, not replacements for these measured/observed findings.
+
+### Deferred work and checkpoint readiness
+
+The [implementation plan](IMPLEMENTATION_PLAN.md#deferred-phase-65-optimization) owns
+architecture/call/retry, prompt/schema/context/evidence-token optimization, future
+provider candidates, multilingual failure investigation and reliable grounding for
+transformations. Phase 7 owns retrieval relevance, corpus coverage, semantic citation
+accuracy and broader answer/security evaluation. No new investigation or optimization
+cycle is started. [Security deployment blockers](SECURITY_AND_EVALUATION.md#phase-65-checkpoint-deployment-blockers)
+remain explicit while local development continues.
+
+Reviewed the uncommitted application/test/documentation scope and the three new files:
+conversation module, its regression tests and root npm startup scripts. The new root
+package.json contains no dependencies; existing dependency manifests/lockfiles, source
+corpus and frozen benchmark have no changes in the diff. No .env file is tracked. Include the required untracked files in a future checkpoint
+commit; exclude credentials, private/raw evaluation artifacts and generated outputs.
+Existing verification evidence is reused: final follow-up corrections recorded 335
+focused backend/66 frontend checks, followed by 257 focused diagnostics/backend and
+67 frontend checks with TypeScript/build passing. These overlapping runs are not
+summed into a new full-suite result. No tests were rerun for this documentation task.
+
+**Ready for a development checkpoint commit**, with unresolved live acceptance/security
+limitations recorded; this is not public-deployment approval or a fresh independent
+code-security certification. Documentation-only changes were checked for whitespace
+and application/test file hashes were preserved. No application changes, dependencies,
+provider exploration, live inference, commits or pushes in this task.
+
+### Phase 6.5 final review corrections — 2026-12-01
+
+- Fixed P2 cooldown expiry: refresh the clock before the expired-deadline return.
+  A React commit/passive-effect regression failed before the fix and passes afterward;
+  delayed execution leaves no stale countdown, enables send/retry and sends nothing
+  automatically. Existing active-cooldown/reset protections remain tested.
+- Removed the unused admission reservation argument and obsolete production/test callers;
+  actual SDK per-call budget checks remain. Removed only the duplicate wrapper RAG
+  output scan: rag.py still checks claims, resolved excerpts and clarification text;
+  notices are fixed, and subsequent additions are numeric metrics/coverage flags only.
+- Renamed the three reviewed tests to describe usage reporting, rejection-gate behavior
+  and context-hint transport without claiming semantic recognition or authority checks.
+- Verification: **346 relevant backend tests passed in 13.74s; 68 frontend tests passed**;
+  explicit TypeScript checking, production build and whitespace checks passed. Generation
+  was mocked; API integration used disposable PostgreSQL. No meaningful tests removed.
+- Ready for focused final checkpoint approval. The known P1 conversational citation
+  bypass remains explicitly deferred for local development and a public deployment
+  blocker; no live-quality acceptance is claimed. No architecture/provider/retrieval/
+  quota changes, new dependencies, live inference, unrelated refactoring, commits or pushes.

@@ -60,7 +60,7 @@ def test_answer_schema_and_unexpected_failures_have_content_free_diagnostics(dem
     if failure == "schema":
         response.status = "UNTRUSTED_PRIVATE_STATUS"
     else:
-        def broken(*args):
+        def broken(*args, **kwargs):
             raise RuntimeError("UNTRUSTED_PRIVATE_EXCEPTION")
         monkeypatch.setattr(rag, "resolve_citation", broken)
     with diagnostics.citation_diagnostics() as observation:

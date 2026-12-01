@@ -1,6 +1,7 @@
 """Single-call ChatGroq integration; private local inference requires startup opt-in."""
 
 import asyncio
+import json
 import logging
 import os
 from pathlib import Path
@@ -12,9 +13,12 @@ import groq
 import httpx
 from langchain_core.globals import get_debug, get_verbose
 from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.utils.function_calling import convert_to_json_schema
 from langchain_groq import ChatGroq
 from langsmith import tracing_context
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, SecretStr, field_validator, model_validator
+
+from .diagnostics import diagnose_model_call
 
 BACKEND_ENV = Path(__file__).resolve().parents[2] / ".env"
 GROQ_BASE_URL = "https://api.groq.com"
@@ -84,17 +88,14 @@ def load_settings(env_file: Path = BACKEND_ENV) -> GroqSettings:
 class Citation(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    passage_id: str = Field(description=(
-        "Select an application-supplied passage ID such as E1.P1 that supports the whole claim. "
-        "Only id fields of supplied evidence passages are valid. Do not return quotations, URLs or offsets."
-    ))
+    passage_id: str = Field(description="Select an application-supplied passage ID supporting the whole claim.")
 
 
 class Claim(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     text: str = Field(description=(
-        "Nonblank, scope-qualified advice. Requested tests: action and supported observable outcome."
+        "Scoped advice; tests need action and supported observable outcome."
     ))
     citations: list[Citation]
 
@@ -110,19 +111,14 @@ CLARIFICATION_QUESTIONS = {
 
 
 class GenerationResponse(BaseModel):
-    """Structured claims select passage IDs; numeric metadata stays private."""
-
     model_config = ConfigDict(extra="forbid", strict=True)
 
     status: Literal["answered", "partial", "insufficient_evidence", "needs_context"] = Field(description=(
-        "First needs_context for material missing application facts; otherwise partial/insufficient_evidence "
-        "for missing source support; otherwise answered."
+        "First needs_context for missing app facts, then missing evidence, else answered."
     ))
     claims: list[Claim]
-    gaps: list[str] = Field(description="Nonblank evidence gaps for partial/insufficient_evidence; empty otherwise.")
-    clarifications: list[ClarificationCode] = Field(default_factory=list, max_length=3, description=(
-        "One to three unique codes for needs_context; empty otherwise."
-    ))
+    gaps: list[str]
+    clarifications: list[ClarificationCode] = Field(default_factory=list, max_length=3)
     _metrics: dict = PrivateAttr(default_factory=dict)
 
     @property
@@ -130,6 +126,50 @@ class GenerationResponse(BaseModel):
         from copy import deepcopy
 
         return deepcopy(self._metrics)
+
+
+class RouteDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    reply: str = Field(max_length=4096, description="Conversational draft only; empty for a security request.")
+    query: str = Field(max_length=512)
+    _metrics: dict = PrivateAttr(default_factory=dict)
+
+    @property
+    def metrics(self) -> dict:
+        from copy import deepcopy
+        return deepcopy(self._metrics)
+
+
+class ConversationCheck(BaseModel):
+    """Independent release decision, never replacement prose or security advice."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
+    approved: bool
+    _metrics: dict = PrivateAttr(default_factory=dict)
+
+    @property
+    def metrics(self) -> dict:
+        from copy import deepcopy
+        return deepcopy(self._metrics)
+
+
+def request_content(messages, settings: GroqSettings, response_model=GenerationResponse) -> bytes:
+    """Offline serialization for the pinned SDK; dispatch verifies budget equality.
+
+    No client, credentials, transport, tokenizer acquisition or provider call.
+    Tests compare this plan against actual SDK bytes/parameters. Drift fails closed.
+    """
+    if response_model not in (GenerationResponse, RouteDecision, ConversationCheck):
+        raise GenerationError("invalid_generation_input")
+    schema = convert_to_json_schema(response_model, strict=True)
+    payload = {"messages": [{"role": "system" if type(m) is SystemMessage else "user", "content": m.content}
+                             for m in messages],
+               "model": settings.model, "max_tokens": settings.max_completion_tokens, "n": 1,
+               "reasoning_effort": "low", "reasoning_format": None, "service_tier": "on_demand",
+               "stop": None, "stream": False, "temperature": 1e-8,
+               "response_format": {"type": "json_schema", "json_schema": {
+                   "name": schema.get("title", ""), "schema": schema, "strict": True}}}
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
 
 
 def _transports(mock_transport, settings: GroqSettings, live_session=None):
@@ -179,18 +219,21 @@ def _safe_usage(value) -> dict:
         raise GenerationError("invalid_generation_response") from None
 
 
+@diagnose_model_call
 async def generate_structured(
     messages: list[SystemMessage | HumanMessage], settings: GroqSettings, *,
     mock_transport: httpx.MockTransport | None = None,
     live_session=None,
-) -> GenerationResponse:
+    response_model=GenerationResponse,
+    turn=None,
+) -> GenerationResponse | RouteDecision:
     """Use one structured SDK call, default-off or explicitly opted-in private local.
 
     The test seam is trusted Python code, never a request option. Real sources
     require the validated RAG path, exact source permission and startup opt-in.
     This function does not retrieve evidence, build prompts or verify citations.
     """
-    from .diagnostics import _observe
+    from .diagnostics import _observe, _call_dispatched, _provider_response, _call_usage
 
     # LangChain installs console callbacks independently of tracing/callbacks=[].
     # Reject unsafe global settings before constructing clients or the chain;
@@ -204,6 +247,14 @@ async def generate_structured(
         raise GenerationError("invalid_generation_input")
     _observe("request", messages)
 
+    if response_model not in (GenerationResponse, RouteDecision, ConversationCheck):
+        raise GenerationError("invalid_generation_input")
+    planned = None
+    if turn is not None:
+        from .budget import request_budget
+        planned = request_budget(request_content(messages, settings, response_model), settings, interactive=True)
+        turn.check(planned)
+
     budget, usage = {}, {}
 
     async def check_request(request: httpx.Request) -> None:
@@ -211,12 +262,20 @@ async def generate_structured(
 
         if str(request.url) != CHAT_COMPLETIONS_URL:
             raise GenerationError("invalid_generation_endpoint")
-        budget.update(request_budget(request.content, settings))
+        budget.update(request_budget(request.content, settings, interactive=turn is not None))
+        if planned is not None and budget != planned:
+            raise GenerationError("generation_budget_drift")
+        if turn is not None:
+            turn.check(budget)
         if live_session is not None:
             # After all RAG and actual serialized-budget checks, before HTTP dispatch.
             live_session.admit()
+        if turn is not None:
+            turn.charge(budget)
+        _call_dispatched(budget)
 
     async def check_response(response: httpx.Response) -> None:
+        _provider_response(response.status_code, response.headers)
         if live_session is not None:
             live_session.observe(response.headers, rate_limited=response.status_code == 429)
         # ChatGroq 1.2.1 does not retain the provider's refusal field in AIMessage.
@@ -236,14 +295,16 @@ async def generate_structured(
             if (not isinstance(choice, dict) or not isinstance(choice.get("message"), dict)
                     or choice["message"].get("role") != "assistant"):
                 raise GenerationError("invalid_generation_response")
+            usage.update(_safe_usage(payload.get("usage")))
+            _call_usage(usage, finish_reason=choice.get("finish_reason"))
             _observe("response", choice["message"])
             if choice["message"].get("refusal"):
                 raise GenerationError("generation_refused")
-            usage.update(_safe_usage(payload.get("usage")))
-            if (usage["prompt_tokens"] is not None and usage["prompt_tokens"] > budget["reserved_input_tokens"]
-                    or usage["completion_tokens"] is not None
+            if (usage["completion_tokens"] is not None
                     and usage["completion_tokens"] > settings.max_completion_tokens
-                    or usage["total_tokens"] is not None and usage["total_tokens"] > budget["reserved_total_tokens"]):
+                    or turn is None and (usage["prompt_tokens"] is not None
+                    and usage["prompt_tokens"] > budget["reserved_input_tokens"]
+                    or usage["total_tokens"] is not None and usage["total_tokens"] > budget["reserved_total_tokens"])):
                 raise GenerationError("generation_usage_budget_exceeded")
 
     try:
@@ -270,7 +331,7 @@ async def generate_structured(
                             http_client=sync_client, http_async_client=async_client,
                         )
                         chain = model.with_structured_output(
-                            GenerationResponse, method="json_schema", strict=True, include_raw=True,
+                            response_model, method="json_schema", strict=True, include_raw=True,
                         )
                         started = time.monotonic()
                         result = await chain.ainvoke(messages, config={"callbacks": []})
@@ -281,10 +342,12 @@ async def generate_structured(
                         if raw.response_metadata.get("finish_reason") != "stop":
                             raise GenerationError("generation_incomplete")
                         if result["parsing_error"] is not None or not isinstance(
-                            result["parsed"], GenerationResponse
+                            result["parsed"], response_model
                         ):
                             raise GenerationError("invalid_generation_response")
                         result["parsed"]._metrics = {"usage": usage, "budget": budget, "provider_ms": elapsed_ms}
+                        if turn is not None:
+                            turn.record(result["parsed"].metrics)
                         return result["parsed"]
     except GenerationError:
         raise
@@ -293,7 +356,7 @@ async def generate_structured(
     except groq.AuthenticationError:
         raise GenerationError("generation_authentication_failed") from None
     except groq.RateLimitError:
-        raise GenerationError("generation_rate_limited") from None
+        raise GenerationError("provider_rate_limited") from None
     except groq.PermissionDeniedError:
         raise GenerationError("generation_permission_denied") from None
     except groq.BadRequestError:

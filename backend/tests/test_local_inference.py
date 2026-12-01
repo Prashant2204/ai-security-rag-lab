@@ -67,6 +67,43 @@ def test_session_interval_cap_and_failed_attempt_reservation():
         session.admit()
 
 
+def test_interactive_has_no_lifetime_cap_token_ledger_or_synthetic_cooldown():
+    session = LiveSession(interactive=True, clock=lambda: 0.0)
+    for _ in range(100):
+        session.observe({'x-ratelimit-remaining-tokens': '0'}, rate_limited=False)
+        session.admit()
+    assert session.attempts == 100 and session.retry_after() is None
+
+
+@pytest.mark.parametrize('headers,delay', [
+    ({'retry-after': '2'}, 2),
+    ({'x-ratelimit-remaining-tokens': '0', 'x-ratelimit-reset-tokens': '30s'}, 30),
+    ({'x-ratelimit-remaining-requests': '0', 'x-ratelimit-reset-requests': '1h'}, 3600),
+])
+def test_interactive_only_actual_provider_429_establishes_a_cooldown(headers, delay):
+    now = [0.0]
+    session = LiveSession(interactive=True, clock=lambda: now[0])
+    session.observe(headers, rate_limited=False)
+    session.admit()
+    session.observe(headers, rate_limited=True)
+    with pytest.raises(provider.GenerationError, match='^provider_rate_limited$'):
+        session.admit()
+    assert session.attempts == 1 and session.retry_after() == delay
+    now[0] = delay
+    session.admit()
+    assert session.attempts == 2 and session.retry_after() is None
+
+
+@pytest.mark.parametrize('headers', [{}, {'retry-after': 'bad'}, {'retry-after': '999999999'},
+    {'x-ratelimit-remaining-tokens': '0'}, {'x-ratelimit-remaining-tokens': '-1'}])
+def test_interactive_missing_quota_headers_do_not_require_restart_or_guess_a_wait(headers):
+    session = LiveSession(interactive=True, clock=lambda: 0.0)
+    session.observe(headers, rate_limited=True)
+    assert session.retry_after() is None
+    session.admit()  # Only an explicit caller retry; no automatic retry.
+    assert session.attempts == 1
+
+
 @pytest.mark.parametrize('headers,limited,delay', [
     ({'retry-after': '120'}, True, 120),
     ({'x-ratelimit-remaining-tokens': '4000', 'x-ratelimit-reset-tokens': '1m30.5s'}, False, 91),
@@ -114,7 +151,7 @@ def test_budget_rejection_does_not_consume_attempt_but_provider_failure_does(mon
         asyncio.run(provider.generate_structured(MESSAGES, config, mock_transport=transport, live_session=session))
     assert session.attempts == 0 and not calls
     monkeypatch.setattr(budget, 'MAX_INPUT_TOKENS', 5500)
-    with pytest.raises(provider.GenerationError, match='^generation_rate_limited$'):
+    with pytest.raises(provider.GenerationError, match='^provider_rate_limited$'):
         asyncio.run(provider.generate_structured(MESSAGES, config, mock_transport=transport, live_session=session))
     assert session.attempts == 1 and len(calls) == 1 and session.retry_after() >= 119
     with pytest.raises(provider.GenerationError, match='^generation_rate_limited$'):
@@ -181,11 +218,11 @@ def test_status_and_sanitized_cooldown_contract():
         def ready(self): pass
         def close(self): pass
         def answer(self, question, history=None):
-            raise runtime.ApiError(429, 'generation_rate_limited', retry_after=65)
+            raise runtime.ApiError(429, 'provider_rate_limited', retry_after=65)
     with TestClient(create_app(resource_loader=Resources), base_url='http://127.0.0.1:8000',
                     client=('127.0.0.1', 50000)) as client:
         assert client.get('/ready').json() == {'status': 'ready', 'generation_enabled': True}
         response = client.post('/api/v1/questions', json={'question': 'General security question'})
         assert response.status_code == 429 and response.headers['retry-after'] == '65'
-        assert response.json() == {'error': {'code': 'generation_rate_limited'}}
+        assert response.json() == {'error': {'code': 'provider_rate_limited'}}
         assert client.post('/api/v1/questions', json={'question': 'Hello', 'local_live_inference_enabled': True}).status_code == 422

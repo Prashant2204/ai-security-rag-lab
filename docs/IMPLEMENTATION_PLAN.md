@@ -17,10 +17,11 @@ describe the application rather than intermediate milestone behavior.
 | 4 — Persistence/API | Checksum migrations/import (4.1), exact PostgreSQL retrieval (4.2), shared-resource FastAPI lifecycle (4.3); completed in `388aafa` |
 | 5 — Frontend | Responsive display-only chat, three examples, citations, privacy/context notices and connection/error states |
 
-The controlled private interactive extension adds default-off backend opt-in,
-fixed exact-source authorization, 65-second provider-attempt spacing and 20 attempts
-per process/session. It does not introduce conversational context. See
-[LOCAL_INFERENCE.md](LOCAL_INFERENCE.md) for its scope and operator steps.
+The current private interactive extension retains default-off backend opt-in and
+exact-source authorization, with contextual conversation and actual provider-led
+cooldowns. Historical 65-second pacing/20-attempt safeguards apply only to controlled
+evaluation, not interactive sessions. See [LOCAL_INFERENCE.md](LOCAL_INFERENCE.md)
+for current scope and operator steps.
 
 Historical Phase 5 verification: 723 backend and 37 frontend tests passed, plus
 TypeScript/build checks; three live smoke tests were user-reported. The frozen
@@ -96,7 +97,78 @@ automatic continuation is planned. Existing conversation evidence is reused. Ove
 quality acceptance remains unresolved. Inference is off; additional implementation,
 live evaluation or public hosting requires separate approval.
 
+## Phase 6.5 — Conversational usability and UX corrections (implementation checkpoint; live acceptance unresolved)
+
+**2026-12-01 decision:** retain Groq / `openai/gpt-oss-120b` and the current
+implementation for local development. Stop inference architecture optimization and
+provider exploration for now; continue with the remaining phases. This checkpoint is
+not successful live acceptance or production readiness. See the
+[measured findings](PROGRESS.md#phase-65-checkpoint-2026-12-01); no new live run is authorized.
+
+- Use one bounded reply/query call with the existing model, then either verified RAG
+  or an independent boolean-only conversational review. Natural replies cover identity,
+  operation, uncertainty and focused clarification without act categories/templates.
+  Code gates release on approval; semantic misclassification remains a model risk.
+  The query branch discards the conversational draft; misclassification can still
+  release uncited security advice through conversation, as observed below.
+- Intended contract: security follow-ups/transformations require current evidence/citations,
+  never earlier answers as proof. Manual uncited German advice demonstrates that this
+  boundary is not reliably achieved. History hints do not authorize sources; retain
+  the existing checks while carrying this unresolved security limitation into Phase 7.
+- Keep the existing retriever/top-five candidates/corpus. Pack whole original source
+  passages within the per-request allowance, retain scope context, disclose reduced
+  coverage and verify citations against exactly the transmitted passage manifest.
+- Keep original recent user statements/corrections, successful reference context across
+  failures, explicit retries and reset. Mark context before unresolved failures unconfirmed,
+  exclude failed input and resolve failed chains after successful explicit retry. Router search hints resolve references without treating assistant
+  history or rewritten queries as application facts/source evidence. Natural replies now
+  join bounded untrusted history for follow-ups; retaining text does not guarantee
+  correct use of the latest facts/request.
+- Interactive use relies on actual Groq 429/cooldown and usage information, without
+  the 20-call lifetime cap, local token ledger, synthetic window or combined turn quota.
+  Preserve evaluation-only historical pacing and scoped attempts. Local busy is 503.
+- Individually size each request to 8,000 estimated input-plus-completion tokens and
+  64 KiB; tokenize overhead, remove arbitrary framing/headroom. Keep two calls maximum,
+  completion at most configured 2,048 per call (draft 512/review 128), SDK drift checks,
+  privacy/source/citation controls, one active operation and zero retries.
+- Support 8,192-character questions and up to ten recent exchanges / 20 messages,
+  8,192 per message and 12,000 total history characters, with explicit omission feedback.
+  Actual usage above an input estimate is recorded, not mislabeled as verification failure.
+- Distinguish input length, assembled-context budget, source authorization, disabled
+  inference, quota and invalid-output errors. No automatic waiting/repair/fallback.
+- Add content-free development stage diagnostics through the existing terminal logger:
+  actual usage/quota/status/duration, first/second-call and verification failure reasons.
+  Display confirmed cooldown countdowns and disable sends/retries until expiry. Full-turn
+  retries still repeat routing; no resumed stage/cached results or architecture change.
+
+Existing software verification and earlier offline estimates remain in the
+[evaluation record](PHASE_6_EVALUATION_PLAN.md#phase-65--conversational-usability-offline-implementation--2026-11-30).
+Passing regression tests do not establish live quality or multilingual citation safety.
+Current deployment blockers are owned by
+[SECURITY_AND_EVALUATION.md](SECURITY_AND_EVALUATION.md#phase-65-checkpoint-deployment-blockers).
+
+### Deferred Phase 6.5 optimization
+
+Deferred, not implemented or authorized to resume by this checkpoint:
+
+- Inference architecture simplification, fewer unnecessary calls and efficient retries.
+- Prompt/structured-output schema optimization and conversation/evidence token optimization.
+- Alternative provider evaluation, including Gemini, Cloudflare Workers AI and other
+  suitable free-API candidates; availability, privacy and suitability are not assessed here.
+- Investigation of multilingual provider rejections and reliable evidence/citation
+  preservation for translations, summaries and security-related follow-ups.
+
+Keep the current model, retriever, corpus, security/privacy controls and quota policy.
+Any later optimization/provider experiment requires a separately agreed scope; do not
+start another open-ended cycle. Phase 7 evaluates the retained implementation first.
+
 ## Phase 7 — Evaluation and security (planned)
+
+**Next development phase:** evaluate the retained implementation with the unresolved
+Phase 6.5 limitations visible. Prioritize retrieval relevance/corpus coverage, semantic
+citation support, latest-request/context fidelity and answer/security quality. Include
+multilingual transformations and legitimate simple questions; passing software tests
+alone cannot close the live acceptance or public deployment blockers.
 
 - Evaluate semantic support, completeness, false refusals and adversarial behavior against the [acceptance targets](SECURITY_AND_EVALUATION.md#target-acceptance-criteria).
 - Compare RAG with a standard LLM baseline, preserving independent final cases and the existing frozen benchmark.

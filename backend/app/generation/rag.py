@@ -58,12 +58,15 @@ def validate_evidence(evidence: dict, records: dict, pages: dict) -> None:
         raise GenerationError("invalid_evidence_provenance") from None
 
 
-def resolve_citation(passage_id: str, evidence: dict, records: dict) -> dict:
+def resolve_citation(passage_id: str, evidence: dict, records: dict, *, allowed_passages=None) -> dict:
     """Resolve only this request's source-span IDs; never accept model quotations."""
     from .diagnostics import _observe_citation_failure
 
     reason = "citation_validation_internal_error"
     try:
+        if allowed_passages is not None and passage_id not in allowed_passages:
+            reason = "citation_reference_invalid"
+            raise ValueError()
         # Rebuild from independent originals, not model output or document ID text.
         passages = {}
         for label, result in evidence.items():
@@ -99,7 +102,7 @@ def resolve_citation(passage_id: str, evidence: dict, records: dict) -> dict:
 
 
 def verify_response(response: GenerationResponse, evidence: dict, records: dict, pages: dict,
-                    settings: GroqSettings) -> dict:
+                    settings: GroqSettings, *, allowed_passages=None) -> dict:
     """Reject invalid structure/citations. No entailment or factual-correctness claim."""
     from .diagnostics import _observe_answer_failure
 
@@ -130,7 +133,8 @@ def verify_response(response: GenerationResponse, evidence: dict, records: dict,
                 reason = "answer_claim_uncited"
                 raise ValueError()
             claims.append({"text": claim.text, "citations": [
-                resolve_citation(c.passage_id, evidence, records) for c in claim.citations]})
+                resolve_citation(c.passage_id, evidence, records, allowed_passages=allowed_passages)
+                for c in claim.citations]})
         # Output is untrusted too. Reuse privacy/Unicode checks without treating
         # educational attack descriptions in answer text as executable instructions.
         # Check the combined visible claims/excerpts as well as each individual text.
@@ -139,16 +143,7 @@ def verify_response(response: GenerationResponse, evidence: dict, records: dict,
         visible = [CLARIFICATION_QUESTIONS[code] for code in response.clarifications]
         for claim in claims:
             visible.extend([claim["text"], *(c["excerpt"] for c in claim["citations"])])
-        if visible:
-            for text in [*visible, "\n".join(visible)]:
-                try:
-                    prompts.validate_outbound_text(text, settings, check_instructions=False)
-                except GenerationError:
-                    raise GenerationError("unsafe_generation_output") from None
-        system_text = " ".join(prompts.SYSTEM_PROMPT.split()).casefold()
-        visible_text = " ".join(" ".join(visible).split()).casefold()
-        if system_text in visible_text:
-            raise GenerationError("unsafe_generation_output")
+        prompts.validate_visible_output(visible, settings)
         # Raw gap strings could contain uncited assertions. Publish only application
         # notices; every model-authored answer claim must pass citation checks.
         notices = {"answered": None, "needs_context": None,
@@ -169,6 +164,8 @@ async def answer_question(
     mock_transport: httpx.MockTransport | None = None,
     live_session=None,
     history: list | None = None,
+    retrieval_query: str | None = None,
+    turn=None,
 ) -> dict:
     """Retrieve from the supplied backend, call the gated provider once, verify output.
 
@@ -178,14 +175,19 @@ async def answer_question(
     from .diagnostics import _observe
     try:
         prepared = prompts.prepare_request(store, question, settings, authorized_sources=authorized_sources,
-                                          history=history)
+                                          history=history, retrieval_query=retrieval_query)
         validate_evidence(prepared["citations"], records, pages)
+        if turn is not None:
+            prepared = prompts.select_passages(prepared, settings, turn)
         _observe("stage", "generation_failed")
         response = await provider.generate_structured(prepared["messages"], settings,
                                                       mock_transport=mock_transport,
-                                                      live_session=live_session)
+                                                      live_session=live_session, turn=turn)
         _observe("stage", "verification_failed")
-        verified = verify_response(response, prepared["citations"], records, pages, settings)
+        verified = verify_response(response, prepared["citations"], records, pages, settings,
+                                   allowed_passages=prepared.get("manifest"))
+        if turn is not None:
+            verified["evidence_limited"] = prepared["evidence_limited"]
         verified["generation"] = response.metrics
         _observe("stage", "verified")
         return verified

@@ -5,8 +5,10 @@ export function AnswerView({ answer }: { answer: Answer }) {
   return (
     <div className="answer-content">
       <p className={`answer-label ${answer.status}`}>
-        {answer.status === 'needs_context' ? 'Application context needed' : answer.status === 'answered' ? 'Evidence-based answer' : answer.status === 'partial' ? 'Partial answer' : 'Insufficient evidence'}
+        {answer.status === 'conversation' ? 'Assistant' : answer.status === 'needs_context' ? 'Application context needed' : answer.status === 'answered' ? 'Evidence-based answer' : answer.status === 'partial' ? 'Partial answer' : 'Insufficient evidence'}
       </p>
+      {answer.conversation && <p className="prose-text">{answer.conversation}</p>}
+      {answer.evidence_limited && <p className="notice">A limited set of source passages was selected to fit this turn’s budget. Coverage may be incomplete.</p>}
       {answer.notice && <p className="notice">{answer.notice}</p>}
       {answer.clarifications.length > 0 && <ul aria-label="Clarifying questions">
         {answer.clarifications.map(code => <li key={code}>{clarificationQuestions[code]}</li>)}

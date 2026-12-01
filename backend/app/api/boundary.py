@@ -6,7 +6,7 @@ import re
 
 from starlette.responses import JSONResponse
 
-MAX_BODY_BYTES = 8192
+MAX_BODY_BYTES = 65536
 BODY_DEADLINE_SECONDS = 5.0
 MAX_QUESTION_REQUESTS = 4
 
@@ -72,7 +72,7 @@ class RequestBoundary:
         try:
             if question:
                 if self.questions >= MAX_QUESTION_REQUESTS:
-                    return await error_response(429, "service_busy")(scope, receive, safe_send)
+                    return await error_response(503, "service_busy")(scope, receive, safe_send)
                 self.questions += 1
                 admitted = True
                 headers = scope.get("headers", [])

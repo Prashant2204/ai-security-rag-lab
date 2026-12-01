@@ -32,9 +32,9 @@ Explore AI security risks and implementation controls with answers linked to OWA
 - Bounded recent conversation context in frontend memory, with clear/reload reset and stateless backend requests.
 - Local PDF extraction/chunking, pinned BGE embeddings and PostgreSQL/pgvector retrieval.
 - Stateless FastAPI endpoints with bounded requests and independently checked citation provenance.
-- Controlled private Groq inference: default-off backend opt-in, exact source authorization, 65-second minimum interval and 20 attempts per process/session.
+- Controlled private Groq inference: default-off opt-in, exact source authorization, bounded conversational routing, conditional RAG and actual provider cooldown handling; no artificial interactive session cap.
 
-Up to two recent successful exchanges supply bounded text context. Long replies and oversized/older messages may be omitted; the UI shows how many prior questions fit. Earlier assistant answers are untrusted context, not source evidence. Clear or reload removes the conversation.
+Up to ten recent successful exchanges supply bounded text context. Long replies and oversized/older messages may be omitted; the UI shows how many prior questions fit. Earlier assistant answers are untrusted context, not source evidence. Clear or reload removes the conversation.
 
 ## Architecture
 
@@ -72,6 +72,7 @@ Recorded verification: **2026-11-30** (automated checks and final live findings 
 | Frontend checks | 49 tests passed; TypeScript/production build passed, including Phase 6.3 review fixes |
 | Phase 6.3 preflight | All eight prepared inputs passed offline privacy/provenance/provider-budget checks; correction/follow-up/reset context exercised with synthetic replies |
 | Frozen 40-question retrieval benchmark | Phase 5.5 reproduced memory/PostgreSQL: Hit@5 93.33%, MRR@5 0.6333; provenance 100%; original ranks/scores unchanged. Not repeated or altered in Phase 6.3 |
+| Phase 6.5 offline verification | Revised natural draft/review flow: 335 focused backend and 66 frontend checks; TypeScript/build passed. Mocked decisions verify gates, not semantic quality; manual acceptance remains unresolved |
 | Final Phase 6 live assessment | Four calls, three verified replies then reset rejection; S5 not run. Limited test-format improvement, unresolved contextual/clarification quality; 12,296 actual tokens |
 | Manual live smoke tests | Three user-reported successful local tests; not an independent accuracy benchmark |
 
@@ -105,25 +106,28 @@ npm ci
 
 **2. Prepare the local corpus and database.** Follow the ordered [first-time preparation checklist](docs/TECHNICAL_REFERENCE.md#first-time-corpus-and-asset-preparation): obtain the exact source PDFs separately, extract/chunk, acquire pinned model/tokenizer assets, then configure, migrate and import the database. These artifacts are not included in Git. Offline startup needs no Groq API key; leave it unset or empty while inference is disabled. A valid backend-only credential configuration is required before enabling inference.
 
-**3. Start the application.** From the repository root, start the configured database:
+**3. Start the application.** Run these commands from the repository root; no root
+`npm install` is needed. Start the configured database with Docker Desktop running:
 
 ```sh
-docker compose --env-file backend/.env up -d --wait db
+npm run db
 ```
 
 Backend terminal, from the repository root:
 
 ```sh
-cd backend
-.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 8 --no-access-log --no-proxy-headers
+npm run backend
 ```
 
 Frontend terminal, from the repository root:
 
 ```sh
-cd frontend
-npm run dev
+npm run frontend
 ```
+
+`npm run dev` is also an alias for the frontend. Keep the backend and frontend in
+separate terminals at the repository root. The scripts preserve the existing
+local-only server settings and do not enable live inference.
 
 Open [the chat](http://127.0.0.1:5173) and select **Check connection**. [Health](http://127.0.0.1:8000/health) reports process health; `/ready` checks local resources. Failed dependency setup requires a backend restart after correction.
 
@@ -157,6 +161,8 @@ Selected source prose is governed by **CC BY-SA 4.0**, separately from the appli
 ## Roadmap
 
 **Completed:** Phase 5.5 technical debt fixes and code simplification; all nine findings passed independent review. Phase 6 implementation milestone: contextual generation contract, fixed-code clarification, bounded ephemeral conversation handling and private rejection diagnostics; independent implementation review approved.
+
+**Phase 6.5:** The maintainer reports natural conversation, longer sessions, basic multilingual interaction and provider rate handling work. Final corrections for citation-required security follow-ups/translations and context continuity after failures are offline verified; final manual acceptance remains pending.
 
 **Quality acceptance unresolved:** Phase 6 implementation completion does not establish overall advisor-quality acceptance. The final approved assessment closed after reset output failed verification on call four; S5 was not run. No further Phase 6 optimization is planned. Phase 7 must address demonstrated source-coverage, contextual guidance, test-oracle support and valid clarification limitations before broader quality claims, followed by reproducible public deployment after security and source-rights requirements are resolved. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md) and [Phase 6 evaluation record](docs/PHASE_6_EVALUATION_PLAN.md).
 

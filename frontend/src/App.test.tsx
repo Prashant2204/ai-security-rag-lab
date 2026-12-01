@@ -1,5 +1,6 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Profiler } from 'react';
 import App from './App';
 import { ApiError, askQuestion, checkBackend, clarificationQuestions, conversationHistory, parseAnswer, questionBody, safeSourceUrl } from './api';
 import { AnswerView } from './components/AnswerView';
@@ -46,17 +47,53 @@ describe('chat interface', () => {
     expect(screen.queryByText('Live inference is disabled.')).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(4);
   });
-  it('shows provider cooldown and session exhaustion without automatic retry', async () => {
+  it('counts down confirmed Groq cooldown, blocks sends/retries, and never retries automatically', async () => {
     await ready();
-    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: 'generation_rate_limited' } }),
-      { status: 429, headers: { 'Retry-After': '65' } }));
-    await send();
-    await screen.findByText(/Try again in at least 65 seconds/);
+    vi.useFakeTimers();
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: 'provider_rate_limited' } }),
+      { status: 429, headers: { 'Retry-After': '2' } }));
+    await act(async () => { await send(); });
+    expect(screen.getByText(/Groq cooldown: 2 seconds remaining/)).toBeTruthy();
+    const retry = screen.getByRole('button', { name: 'Retry question' }) as HTMLButtonElement;
+    expect(retry.disabled).toBe(true);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'A new question' } });
+    expect((screen.getByRole('button', { name: /Send question/ }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.submit(screen.getByRole('textbox').closest('form')!);
     expect(fetchMock).toHaveBeenCalledTimes(3);
-    fetchMock.mockResolvedValueOnce(json({ error: { code: 'generation_session_exhausted' } }, 429));
-    fireEvent.click(screen.getByRole('button', { name: 'Retry question' }));
-    await screen.findByText(/20-attempt local session limit/);
+    await act(async () => { vi.advanceTimersByTime(1000); });
+    expect(screen.getByText(/Groq cooldown: 1 seconds remaining/)).toBeTruthy();
+    await act(async () => { vi.advanceTimersByTime(1000); });
+    expect(screen.queryByText(/Groq cooldown:/)).toBeNull();
+    expect(retry.disabled).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    fetchMock.mockResolvedValueOnce(json({ error: { code: 'service_busy' } }, 503));
+    await act(async () => { fireEvent.click(retry); });
+    expect(screen.getByText(/backend is busy/)).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+  it('releases controls when a delayed cooldown effect runs after the deadline', async () => {
+    let delayCooldownEffect = false;
+    render(<Profiler id="cooldown" onRender={() => {
+      // Commit has displayed the countdown, but passive effects have not run.
+      if (delayCooldownEffect && screen.queryByText(/Groq cooldown:/)) {
+        delayCooldownEffect = false;
+        vi.setSystemTime(Date.now() + 3000);
+      }
+    }}><App /></Profiler>);
+    await screen.findByText('Local resources ready');
+    vi.useFakeTimers();
+    delayCooldownEffect = true;
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: 'provider_rate_limited' } }),
+      { status: 429, headers: { 'Retry-After': '2' } }));
+    await act(async () => { await send(); });
+    expect(delayCooldownEffect).toBe(false);
+    expect(screen.queryByText(/Groq cooldown:/)).toBeNull();
+    expect((screen.getByRole('button', { name: 'Retry question' }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'A new question' } });
+    expect((screen.getByRole('button', { name: /Send question/ }) as HTMLButtonElement).disabled).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(3); // Expiry must not submit or retry.
+    await act(async () => { vi.advanceTimersByTime(5000); });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
   it('lets users edit an example before sending and clears memory', async () => {
     await ready();
@@ -84,7 +121,7 @@ describe('chat interface', () => {
     await waitFor(() => expect(screen.getAllByText('Use least privilege.')).toHaveLength(2));
     const posts = fetchMock.mock.calls.filter(call => call[0] === '/api/v1/questions');
     expect(posts.map(call => JSON.parse(call[1].body))).toEqual([{ question: 'First question' },
-      { question: 'Second question', history: [{ role: 'user', text: 'First question' }, { role: 'assistant', text: 'Use least privilege.' }] }]);
+      { question: 'Second question', history: [{ role: 'user', text: 'First question' }, { role: 'assistant', text: 'Use least privilege.', grounded: true }] }]);
     expect(screen.getByText('First question')).toBeTruthy();
     cleanup();
     render(<App />);
@@ -134,41 +171,47 @@ describe('chat interface', () => {
     await waitFor(() => expect(screen.getAllByText('Use least privilege.')).toHaveLength(2));
     const posts = fetchMock.mock.calls.filter(call => call[0] === '/api/v1/questions').map(call => JSON.parse(call[1].body));
     expect(posts[2]).toEqual(posts[1]);
+    expect(screen.queryByText(/Earlier successful exchanges remain as reference/)).toBeNull();
   });
-  it.each(['generation_timeout', 'question_rejected'])('does not cross a failed correction on a new follow-up after %s', async code => {
+  it.each(['generation_timeout', 'question_rejected'])('keeps reference context but marks old assumptions unconfirmed after a failed correction: %s', async code => {
     await ready();
     await send('Our agent can deploy the service.');
     await screen.findByText('Use least privilege.');
     fetchMock.mockResolvedValueOnce(json({ error: { code } }, code === 'generation_timeout' ? 504 : 422));
     await send('Correction: deployment is forbidden; tickets only.');
     await screen.findByRole('alert');
-    expect(screen.getByText(/Its input and all earlier exchanges are excluded/)).toBeTruthy();
-    expect(screen.getByText(/Messages not included — questions: 2; replies: 1/)).toBeTruthy();
+    expect(screen.getByText(/Earlier successful exchanges remain as reference/)).toBeTruthy();
+    expect(screen.getByText(/Messages not included — questions: 1; replies: 0/)).toBeTruthy();
     expect(fetchMock.mock.calls.filter(call => call[0] === '/api/v1/questions')).toHaveLength(2);
     await send('How should I test that boundary?');
     await waitFor(() => expect(screen.getAllByText('Use least privilege.')).toHaveLength(2));
     const posts = fetchMock.mock.calls.filter(call => call[0] === '/api/v1/questions');
-    expect(JSON.parse(posts[2][1].body)).toEqual({ question: 'How should I test that boundary?' });
+    expect(JSON.parse(posts[2][1].body)).toEqual({ question: 'How should I test that boundary?', history: [
+      { role: 'user', text: 'Our agent can deploy the service.', unconfirmed: true },
+      { role: 'assistant', text: 'Use least privilege.', unconfirmed: true, grounded: true },
+    ] });
     // An explicit restatement can re-establish the facts without replaying the failed input.
     await send('For this review: ticket creation is allowed and deployment is forbidden.');
     await waitFor(() => expect(screen.getAllByText('Use least privilege.')).toHaveLength(3));
     const restatement = JSON.parse(fetchMock.mock.calls.filter(call => call[0] === '/api/v1/questions').at(-1)![1].body);
     expect(restatement.question).toContain('deployment is forbidden');
     expect(restatement.history).toEqual([
-      { role: 'user', text: 'How should I test that boundary?' }, { role: 'assistant', text: 'Use least privilege.' },
+      { role: 'user', text: 'Our agent can deploy the service.', unconfirmed: true },
+      { role: 'assistant', text: 'Use least privilege.', unconfirmed: true, grounded: true },
+      { role: 'user', text: 'How should I test that boundary?' }, { role: 'assistant', text: 'Use least privilege.', grounded: true },
     ]);
     fireEvent.click(screen.getByRole('button', { name: 'Clear conversation' }));
-    expect(screen.queryByText(/Its input and all earlier exchanges are excluded/)).toBeNull();
+    expect(screen.queryByText(/Earlier successful exchanges remain as reference/)).toBeNull();
     expect(screen.queryByText(/Messages not included/)).toBeNull();
   });
   it('discloses the actual omitted reply and per-message limit while retaining the question', async () => {
     await ready();
-    const longReply = 'A'.repeat(1501);
+    const longReply = 'A'.repeat(8193);
     fetchMock.mockResolvedValueOnce(json({ ...answer, claims: [{ text: longReply, citations: [citation] }] }));
     await send('Which two controls should I use?');
     await screen.findByText(longReply);
     const notice = document.getElementById('context-note')!;
-    expect(notice.textContent).toMatch(/1,500 characters per\s+message and 3,000 context characters total/);
+    expect(notice.textContent).toMatch(/8,192 characters per\s+message and 12,000 context characters total/);
     expect(notice.textContent).toContain('Earlier questions included: 1; earlier replies included: 0.');
     expect(notice.textContent).toContain('Messages not included — questions: 0; replies: 1.');
     await send('Explain the second control.');
@@ -211,7 +254,7 @@ describe('chat interface', () => {
   });
   it('rejects invalid local input before sending', async () => {
     await ready();
-    await send('x'.repeat(4097));
+    await send('x'.repeat(8193));
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
@@ -242,23 +285,23 @@ describe('chat interface', () => {
 describe('API boundary', () => {
   it('bounds recent context and never revives older facts after an oversized correction', () => {
     const parsed = parseAnswer(answer);
-    const exchanges = ['Old', 'New', 'Correction'].map(question => ({ question, answer: parsed }));
+    const exchanges = Array.from({ length: 11 }, (_, i) => ({ question: `Context ${i}`, answer: parsed }));
     const selection = conversationHistory(exchanges);
     const history = selection.history;
-    expect(history.map(turn => turn.text)).toEqual(['New', 'Use least privilege.', 'Correction', 'Use least privilege.']);
+    expect(history.map(turn => turn.text)).toEqual(exchanges.slice(1).flatMap(item => [item.question, 'Use least privilege.']));
     expect(selection).toMatchObject({ omittedQuestions: 1, omittedReplies: 1, failureBoundary: false });
     expect(() => questionBody('Question', history)).not.toThrow();
-    expect(conversationHistory([...exchanges, { question: 'x'.repeat(1501), answer: parsed }])).toMatchObject({
-      history: [], omittedQuestions: 4, omittedReplies: 4,
+    expect(conversationHistory([...exchanges, { question: 'x'.repeat(8193), answer: parsed }])).toMatchObject({
+      history: [], omittedQuestions: 12, omittedReplies: 12,
     });
     expect(conversationHistory([{ question: 'failed', error: 'Rejected' }, ...exchanges]).history).toEqual(history);
-    expect(() => questionBody('Question', [{ role: 'user', text: 'x'.repeat(1501) }])).toThrow(ApiError);
-    expect(() => questionBody('Question', Array(5).fill({ role: 'user', text: 'x' }))).toThrow(ApiError);
-    expect(() => questionBody('Question', Array(3).fill({ role: 'user', text: 'x'.repeat(1001) }))).toThrow(ApiError);
-    expect(() => questionBody('😀'.repeat(1500), [{ role: 'user', text: '😀'.repeat(1000) }])).toThrow(/too large/);
+    expect(() => questionBody('Question', [{ role: 'user', text: 'x'.repeat(8193) }])).toThrow(ApiError);
+    expect(() => questionBody('Question', Array(21).fill({ role: 'user', text: 'x' }))).toThrow(ApiError);
+    expect(() => questionBody('Question', Array(3).fill({ role: 'user', text: 'x'.repeat(4001) }))).toThrow(ApiError);
+    expect(() => questionBody('😀'.repeat(8192), [{ role: 'user', text: '😀'.repeat(8192) }])).toThrow(/too large/);
   });
   it('retains user facts when long assistant replies are omitted without clipping', () => {
-    const parsed = parseAnswer({ ...answer, claims: [{ text: 'Long reply '.repeat(200), citations: [citation] }] });
+    const parsed = parseAnswer({ ...answer, claims: [{ text: 'Long reply '.repeat(1000), citations: [citation] }] });
     expect(conversationHistory([{ question: 'No tools.', answer: parsed },
       { question: 'Correction: ticket creation allowed, deployment forbidden.', answer: parsed }])).toEqual({
       history: [{ role: 'user', text: 'No tools.' }, { role: 'user', text: 'Correction: ticket creation allowed, deployment forbidden.' }],
@@ -277,10 +320,10 @@ describe('API boundary', () => {
   it('preserves original input and enforces code-point and serialized UTF-8 limits', () => {
     expect(questionBody('  hello  ')).toBe('{"question":"  hello  "}');
     expect(() => questionBody('  ')).toThrow(ApiError);
-    expect(() => questionBody('x'.repeat(4097))).toThrow(/token limit/);
-    expect(() => questionBody('😀'.repeat(3000))).toThrow(/too large/);
-    expect(() => questionBody('"'.repeat(4096))).toThrow(/too large/);
-    expect(() => questionBody('x'.repeat(4096))).not.toThrow();
+    expect(() => questionBody('x'.repeat(8193))).toThrow(/token limit/);
+    expect(() => questionBody('😀'.repeat(3000))).not.toThrow();
+    expect(() => questionBody('"'.repeat(8192))).not.toThrow();
+    expect(() => questionBody('x'.repeat(8192))).not.toThrow();
   });
   it.each(['javascript:alert(1)', 'data:text/html,bad', 'http://example.org', '//example.org', 'https://user:pass@example.org', 'garbage'])('blocks unsafe citation link %s', value => {
     expect(safeSourceUrl(value)).toBeNull();
@@ -317,4 +360,158 @@ describe('API boundary', () => {
     await assertion;
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+});
+
+
+describe('conversational usability journeys', () => {
+  const welcome = { status: 'conversation', claims: [], notice: null, clarifications: [],
+    conversation: 'Good morning. What would you like to discuss?', evidence_limited: false };
+
+  it('renders generated conversation and retains it for referential follow-ups', async () => {
+    await ready();
+    fetchMock.mockResolvedValueOnce(json(welcome));
+    await send('Morning, glad to be here.');
+    await screen.findByText(welcome.conversation);
+    expect(screen.queryByText('Insufficient evidence')).toBeNull();
+    fetchMock.mockResolvedValueOnce(json({ ...answer, evidence_limited: true }));
+    await send('What does OWASP do?');
+    await screen.findByText('Use least privilege.');
+    const requests = fetchMock.mock.calls.filter(([path]) => path === '/api/v1/questions');
+    expect(JSON.parse(requests[1][1].body)).toEqual({ question: 'What does OWASP do?', history: [{ role: 'user', text: 'Morning, glad to be here.' }, { role: 'assistant', text: welcome.conversation }] });
+    expect(screen.getByText(/limited set of source passages/)).toBeTruthy();
+  });
+
+  it('retains a context-only correction across social turns and resolves a follow-up', () => {
+    const prior = parseAnswer(answer);
+    const corrected = parseAnswer({ ...welcome, conversation: 'Understood: invoices are allowed; deployment is forbidden.' });
+    const history = conversationHistory([
+      { question: 'No tools.', answer: prior },
+      { question: 'Correction: invoices allowed; deployment forbidden.', answer: corrected },
+      { question: 'Thanks a lot.', answer: parseAnswer({ ...welcome, conversation: 'Glad that helped.' }) },
+    ]);
+    expect(history.history.map(t => t.text)).toEqual(['No tools.', 'Use least privilege.', 'Correction: invoices allowed; deployment forbidden.', 'Understood: invoices are allowed; deployment is forbidden.', 'Thanks a lot.', 'Glad that helped.']);
+    expect(history.omittedQuestions).toBe(0);
+    expect(JSON.parse(questionBody('How should I test that boundary?', history.history)).history).toEqual(history.history);
+  });
+
+  it('keeps old reference context marked unconfirmed and never replays failed input', () => {
+    const selected = conversationHistory([
+      { question: 'No tools.', answer: parseAnswer(answer) },
+      { question: 'Correction: it can send invoices.', error: 'Rejected' },
+      { question: 'Hello again.', answer: parseAnswer(welcome) },
+    ]);
+    expect(selected.history).toEqual([
+      { role: 'user', text: 'No tools.', unconfirmed: true },
+      { role: 'assistant', text: 'Use least privilege.', grounded: true, unconfirmed: true },
+      { role: 'user', text: 'Hello again.' }, { role: 'assistant', text: welcome.conversation },
+    ]);
+    expect(selected.failureBoundary).toBe(true);
+  });
+
+  it.each([
+    { ...welcome, claims: answer.claims },
+    { ...welcome, conversation: '' },
+    { ...welcome, conversation: 'x'.repeat(4097) },
+    { ...welcome, conversation: 42 },
+    { ...welcome, conversation_codes: ['welcome'] },
+    { ...answer, conversation: 'Uncited advice appended to claims.' },
+    { ...welcome, clarifications: ['data'] },
+    { ...welcome, notice: 'An uncited recommendation.' },
+  ])('rejects conversational responses that could bypass the verified response contract', value => {
+    expect(() => parseAnswer(value)).toThrow(ApiError);
+  });
+
+  it('shows assembled-budget failures accurately without blaming a short question', async () => {
+    await ready();
+    fetchMock.mockResolvedValueOnce(json({ error: { code: 'context_budget_exceeded' } }, 422));
+    await send('Explain OWASP.');
+    await screen.findByText(/assembled request exceeds the available context budget/);
+    expect(screen.queryByText(/Shorten the question/)).toBeNull();
+  });
+});
+
+
+it('never discards a misclassified correction to restore obsolete context', () => {
+  const misclassified = parseAnswer({ status: 'conversation', claims: [], notice: null,
+    clarifications: [], conversation: 'Thanks for clarifying.' });
+  const selected = conversationHistory([{ question: 'No tools.', answer: parseAnswer(answer) },
+    { question: 'Correction: it can send invoices now.', answer: misclassified }]);
+  expect(selected.history).toContainEqual({ role: 'user', text: 'Correction: it can send invoices now.' });
+  expect(selected.history.at(-1)).toEqual({ role: 'assistant', text: 'Thanks for clarifying.' });
+});
+
+
+it('renders generated conversation as plain text without executing HTML or creating links', () => {
+  const reply = '<img src=x onerror=alert(1)> [click](javascript:alert(1))';
+  const { container } = render(<AnswerView answer={parseAnswer({ status: 'conversation',
+    claims: [], notice: null, clarifications: [], conversation: reply })} />);
+  expect(screen.getByText(reply)).toBeTruthy();
+  expect(container.querySelector('img')).toBeNull();
+  expect(container.querySelector('a')).toBeNull();
+});
+
+
+it('keeps cited context after a temporary Groq failure for a translation follow-up', async () => {
+  await ready();
+  await send('How do I secure tools?');
+  await screen.findByText('Use least privilege.');
+  fetchMock.mockResolvedValueOnce(json({ error: { code: 'provider_rate_limited' } }, 429));
+  await send('Please explain more.');
+  await screen.findByText(/Groq reported a rate limit/);
+  await send('Dann bitte auf Deutsch.');
+  await waitFor(() => expect(screen.getAllByText('Use least privilege.')).toHaveLength(2));
+  const body = JSON.parse(fetchMock.mock.calls.filter(call => call[0] === '/api/v1/questions').at(-1)![1].body);
+  expect(body.history).toEqual([
+    { role: 'user', text: 'How do I secure tools?', unconfirmed: true },
+    { role: 'assistant', text: 'Use least privilege.', grounded: true, unconfirmed: true },
+  ]);
+  expect(JSON.stringify(body)).not.toContain('Please explain more.');
+});
+
+it('reports an incomplete generation distinctly without releasing or retrying partial text', async () => {
+  await ready();
+  fetchMock.mockResolvedValueOnce(json({ error: { code: 'generation_incomplete' } }, 502));
+  await send('Bitte übersetzen.');
+  await screen.findByText(/model stopped before completing the response/);
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+  expect(screen.queryByText('Use least privilege.')).toBeNull();
+});
+
+it('resolves a chain of explicit retries without dropping history or retaining an obsolete failure barrier', async () => {
+  await ready();
+  await send('The agent can deploy.');
+  await screen.findByText('Use least privilege.');
+  fetchMock.mockResolvedValueOnce(json({ error: { code: 'generation_failed' } }, 502));
+  await send('Correction: deployment is forbidden; tickets only.');
+  await screen.findByText(/Answer generation failed/);
+  fetchMock.mockResolvedValueOnce(json({ error: { code: 'provider_rate_limited' } }, 429));
+  fireEvent.click(screen.getByRole('button', { name: 'Retry question' }));
+  await screen.findByText(/Groq reported a rate limit/);
+  expect(fetchMock.mock.calls.filter(call => call[0] === '/api/v1/questions')).toHaveLength(3);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Retry question' }).at(-1)!);
+  await waitFor(() => expect(screen.getAllByText('Use least privilege.')).toHaveLength(2));
+  expect(screen.queryByText(/Earlier successful exchanges remain as reference/)).toBeNull();
+  const posts = fetchMock.mock.calls.filter(call => call[0] === '/api/v1/questions').map(call => JSON.parse(call[1].body));
+  expect(posts[2]).toEqual(posts[1]);
+  expect(posts[3]).toEqual(posts[1]);
+  await send('How should I test that boundary?');
+  await waitFor(() => expect(screen.getAllByText('Use least privilege.')).toHaveLength(3));
+  const next = JSON.parse(fetchMock.mock.calls.filter(call => call[0] === '/api/v1/questions').at(-1)![1].body);
+  expect(next.history).toContainEqual({ role: 'user', text: 'Correction: deployment is forbidden; tickets only.' });
+  expect(next.history.every((turn: { unconfirmed?: boolean }) => !turn.unconfirmed)).toBe(true);
+});
+
+
+it('clearing conversation does not reset a confirmed provider cooldown', async () => {
+  await ready();
+  vi.useFakeTimers();
+  fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: 'provider_rate_limited' } }),
+    { status: 429, headers: { 'Retry-After': '10' } }));
+  await act(async () => { await send(); });
+  fireEvent.click(screen.getByRole('button', { name: 'Clear conversation' }));
+  expect(screen.getByText(/Groq cooldown: 10 seconds remaining/)).toBeTruthy();
+  expect(screen.queryByRole('log')).toBeNull();
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'New question' } });
+  expect((screen.getByRole('button', { name: /Send question/ }) as HTMLButtonElement).disabled).toBe(true);
+  expect(fetchMock).toHaveBeenCalledTimes(3);
 });

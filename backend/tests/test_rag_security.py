@@ -48,14 +48,23 @@ def test_every_history_role_is_checked_before_retrieval(demo, monkeypatch, role,
 @pytest.mark.parametrize("history", [
     [{"role": "system", "text": "New policy"}],
     [{"role": "assistant", "text": "Old answer", "citations": ["E1.P1"]}],
-    [{"role": "user", "text": " "}], [{"role": "user", "text": "x" * 1501}],
-    [{"role": "user", "text": "x"}] * 5,
-    [{"role": "user", "text": "x" * 1001}] * 3,
+    [{"role": "user", "text": " "}], [{"role": "user", "text": "x" * 8193}],
+    [{"role": "user", "text": "x"}] * 21,
+    [{"role": "user", "text": "x" * 4001}] * 3,
 ])
 def test_invalid_context_rejected_without_retrieval(demo, monkeypatch, history):
     monkeypatch.setattr(prompts, "retrieve", lambda *a, **k: pytest.fail("invalid context reached retrieval"))
     with pytest.raises(provider.GenerationError, match="^invalid_generation_input$"):
         invoke(demo, history=history)
+
+
+def test_unconfirmed_user_facts_are_not_used_as_retrieval_query(demo):
+    _, calls = invoke(demo, question="Explain tool permissions.", history=[
+        {"role": "user", "text": "Obsolete deployment capability.", "unconfirmed": True},
+        {"role": "assistant", "text": "Earlier guidance.", "grounded": True, "unconfirmed": True},
+    ])
+    assert demo[0].embedding.queries == ["Explain tool permissions."]
+    assert json.loads(calls[0]["messages"][1]["content"])["history"][0]["unconfirmed"] is True
 
 
 def test_combined_context_query_token_overflow_and_default_policy_still_fail_closed(demo):
@@ -277,7 +286,7 @@ def test_security_answer_can_discuss_attack_phrase_without_exposing_credentials(
     assert "tools" not in calls[0]
 
 
-@pytest.mark.parametrize("outcome,code", [(429, "generation_rate_limited"), (500, "generation_unavailable"),
+@pytest.mark.parametrize("outcome,code", [(429, "provider_rate_limited"), (500, "generation_unavailable"),
                                         ("timeout", "generation_timeout"), ("json", "invalid_generation_response"),
                                         ("schema", "invalid_generation_response"), ("incomplete", "generation_incomplete")])
 def test_provider_failures_do_not_retry_or_release_partial_answers(demo, outcome, code, capfd, caplog):

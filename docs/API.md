@@ -48,7 +48,7 @@ and [interactive documentation](http://127.0.0.1:8000/docs).
 | --- | --- | --- |
 | `GET /health` | `200 {"status":"ok"}` | Process health, independent of shared resources |
 | `GET /ready` | `200 {"status":"ready","generation_enabled":false}` | Initialized local resources and current pinned-corpus header/count consistency |
-| `POST /api/v1/questions` | `200` verified answer object | Stateless question with optional bounded context; answered, partial, insufficient-evidence or needs-context status |
+| `POST /api/v1/questions` | `200` verified answer object | Stateless question with optional bounded context; conversation, answered, partial, insufficient-evidence or needs-context status |
 
 Readiness invokes neither embedding inference nor Groq. It uses resident validated
 assets/references and checks the database; it does not rehash every file/vector per
@@ -64,9 +64,11 @@ curl -i http://127.0.0.1:8000/api/v1/questions \
   --data '{"question":"How can I restrict tool permissions?"}'
 ```
 
-`question` is a nonblank string, at most 4,096 Unicode code points. `history` defaults
-to `[]` and accepts at most four objects containing only `role` (`user` or `assistant`)
-and nonblank `text` (at most 1,500 code points per turn, 3,000 across history).
+`question` is a nonblank string, at most 8,192 Unicode code points. `history` defaults
+to `[]` and accepts at most 20 objects containing `role` (`user` or `assistant`)
+and nonblank `text` (at most 8,192 code points per turn, 12,000 across history).
+Optional strict boolean hints `grounded` and `unconfirmed` default false. They are
+untrusted context metadata, not citations, source authorization or verified facts.
 For example, `{"question":"How should I test that boundary?","history":[{"role":"user","text":"Our agent can create tickets, but cannot deploy."}]}`.
 Unknown fields/roles, non-string values and query parameters are rejected. Original
 included text is preserved; it is not trimmed, redacted or truncated. The unchanged
@@ -81,9 +83,12 @@ startup opt-in selects only the three separately approved exact source tuples; s
 [interactive local setup](LOCAL_INFERENCE.md). Synthetic
 success tests use trusted Python loader seams and HTTPX MockTransport only.
 
-Successful responses contain `status`, `claims`, `clarifications`, `notice` and `generation`:
+Successful responses contain `status`, `claims`, `clarifications`, `notice`, `generation`,
+`conversation` and `evidence_limited`:
 
-- `status`: `answered`, `partial`, `insufficient_evidence` or `needs_context`.
+- `status`: `conversation`, `answered`, `partial`, `insufficient_evidence` or `needs_context`.
+  Conversation responses have no claims, evidence notice or fixed-code clarifications;
+  natural replies (including focused questions) require a separate semantic release check.
 - `claims`: verified text and locally resolved passage citations; empty on
   insufficient evidence. Citations include original excerpts, source/edition/URL/PDF
   identity, PDF pages/labels and half-open normalized-page character spans.
@@ -92,9 +97,20 @@ Successful responses contain `status`, `claims`, `clarifications`, `notice` and 
   maps these to fixed application-authored questions; arbitrary model questions/advice
   cannot bypass claim citations. `needs_context` may include cited conditional claims,
   has no model gaps and means missing application context, not missing source evidence.
-- `notice`: null for answered/needs-context, otherwise the existing fixed evidence notice.
+- `conversation`: null/absent for evidence responses, otherwise nonblank generated text
+  up to 4,096 code points. A separate bounded model check must approve relevance,
+  consistency with known app capabilities and absence of security advice/explanations.
+  The UI renders plain text and retains bounded replies as untrusted follow-up context.
+  The gate is fallible; the schema alone cannot establish semantic safety. Security
+  turns (including mixed requests) release only the verified RAG response, no draft.
+- `evidence_limited`: true when original passages were omitted to fit the turn budget;
+  the UI displays a fixed coverage notice. This is not an accuracy/confidence score.
+- `notice`: null for conversation/answered/needs-context, otherwise the existing fixed evidence notice.
 - `generation`: strict numeric `usage`, request `budget` and `provider_ms` fields;
-  unknown usage counts remain null. No raw reasoning or provider response is exposed.
+  unknown usage counts remain null. Interactive success uses two calls; historical
+  evaluators can still report one. Reservations, usage and
+  provider time aggregate both calls; per-call caps are still independently enforced.
+  No raw reasoning or provider response is exposed.
 
 Nested response schemas forbid unknown fields. Invalid structure, provenance,
 citations or unsafe output reject the whole answer before release, with no partial
@@ -103,14 +119,14 @@ existing heuristic/privacy and Phase 7 limitations remain.
 
 ## Bounds and errors
 
-Question bodies are capped at **8,192 bytes before JSON parsing**, using declared
+Question bodies are capped at **65,536 bytes before JSON parsing**, using declared
 length and actual ASGI chunks, including absent/misleading length headers.
 Compressed bodies are rejected. Body reading has a **five-second** deadline and
 at most **four question requests** can occupy the body/handler boundary. This
 bounds application buffering, not upstream server/socket allocation.
 
 One dedicated thread runs initialization and complete RAG operations away from
-the HTTP event loop. One shared operation is admitted; excess questions get `429`
+the HTTP event loop. One shared operation is admitted; excess questions get `503`
 immediately, without a waiting work queue. Readiness shares the slot; health does
 not. Cancellation or caller timeout retains the slot until the actual work finishes.
 
@@ -119,9 +135,18 @@ connect/statement timeouts and a one-second lock timeout. Caller waiting is capp
 at **65 seconds** for questions and **12 seconds** for readiness. This does not kill
 native embedding work; shutdown drains it safely. Existing provider limits remain
 five-second connect / 45-second total, bounded tokens/bytes and zero retries.
-Opted-in local inference adds a 65-second minimum dispatch interval, a 20-attempt
-process/session cap and provider-header cooldowns; no queued waiting or automatic retries.
-These local controls cannot establish or reset shared organization quota.
+Interactive use has no local token ledger, 20-call lifetime cap or fixed dispatch gap.
+Only an actual Groq 429 establishes a provider cooldown; valid bounded retry/reset
+headers determine its duration. Missing quota headers never force a process restart.
+Each call is independently sized to 8,000 estimated input-plus-completion tokens and
+64 KiB. Tokenized schema overhead replaces byte charging/1,024 framing in interactive
+estimates. The two calls no longer share a 7,548-token/completion/byte cap. Actual
+usage remains validated/reported but need not equal or fall below the estimate.
+Configured completion stays at most 2,048 per call; evidence uses that allowance,
+draft up to 512, review up to 128. Historical evaluation budgets/pacing stay isolated.
+No queued waiting or automatic retries. Shared Groq quotas remain authoritative and
+can reject either call. The 65-second question deadline covers both stages;
+cancellation holds the slot until actual work finishes.
 
 All application errors contain only `{"error":{"code":"fixed_code"}}`:
 
@@ -130,14 +155,19 @@ All application errors contain only `{"error":{"code":"fixed_code"}}`:
 | `400` / `422` | `invalid_request` |
 | `408` | `request_timeout` during body reading |
 | `413` / `415` | `request_body_too_large` / `unsupported_media_type` |
-| `422` | `question_rejected`, `question_too_long` |
+| `422` | `question_rejected`, `question_too_long`, `context_budget_exceeded` |
 | `403` | `local_access_only` |
-| `429` | `service_busy`, `generation_rate_limited`, `generation_session_exhausted` |
-| `502` | `invalid_answer`, `generation_failed` |
-| `503` | `dependencies_unavailable`, `generation_not_enabled`; readiness may return `service_busy` |
+| `429` | `provider_rate_limited` (Groq rejection or active cooldown from one) |
+| `502` | `invalid_answer`, `generation_failed`, `generation_incomplete` |
+| `503` | `dependencies_unavailable`, `generation_not_enabled`, `source_not_authorized`, `service_busy`; readiness may return `service_busy` |
 | `504` | `generation_timeout`, caller `request_timeout` |
 | `500` / `404` / `405` | `internal_error` / `not_found` / `method_not_allowed` |
 
+`context_budget_exceeded` means the assembled request/rewritten query/evidence cannot
+fit the unchanged budgets, not that a short question has too many characters. Routing
+may already have consumed a call; no further call is dispatched after this rejection.
+`source_not_authorized` is distinct from disabled inference: no source-backed answer
+is released and operators must review the existing exact source permissions.
 `question_rejected` can refer to question, history or evidence preparation; matched patterns
 are not disclosed. Input values, validation locations, SQL, paths, credentials,
 rejected output and upstream error details are omitted. Responses use
@@ -165,19 +195,27 @@ and browser Origin; use the documented addresses and `--no-proxy-headers`. A pro
 deployment requires separately configured same-origin API routing. Vite preview
 inherits the local proxy, but still requires the backend/database to be running.
 
-The frontend sends the current question and bounded recent text context from up to
-two completed exchanges after the most recent failed request. Source excerpts, citation objects and generation metrics
-are not replayed. Oversized assistant replies are omitted while retaining user facts
-where possible; an oversized recent user turn stops selection of older exchanges.
-The context notice states the 1,500-character per-message and 3,000-character total
-limits, included question/reply counts and actual omitted question/reply counts.
-Failed input and all exchanges before that failure are excluded from new follow-ups,
-so an omitted correction cannot restore older facts. The notice asks users to retry
-explicitly or restate needed context; a manual retry retains its original snapshot.
-Display/context live only in React memory and clear on conversation reset or reload;
-the backend retains no conversation state. Old assistant text is untrusted context,
-not evidence, and only current independently verified passages are citable.
-Client checks enforce 4,096 Unicode code points and 8,192 serialized UTF-8 bytes;
+The frontend sends the current question and bounded recent successful context from up to
+ten exchanges. Failed input is excluded, while earlier successful exchanges remain usable
+as reference. Text before the latest unresolved failure carries `unconfirmed: true`:
+it cannot establish current application facts, since the omitted request may have been a
+correction. Later/current user restatements take precedence. The UI explicitly warns about
+those earlier assumptions. Successful explicit retry resolves its failed-attempt chain;
+retry requests retain the original context snapshot. Reset/reload clears all tab state.
+
+Assistant text from verified claims carries `grounded: true` as a routing cue only.
+Security summaries, translations, simplifications and referential follow-ups require fresh
+retrieved evidence and verified current passage IDs; previous replies/IDs never become
+sources. Ordinary multilingual chat and translation of social text stay conversational.
+Citation excerpts remain original source text, even when claims use another language.
+All included context/hints are untrusted; text remains subject to privacy/safety checks.
+
+Source excerpts, citation objects and generation metrics are not replayed. Oversized
+assistant replies can be omitted while retaining user facts; an oversized recent user
+turn stops older selection. The notice shows the existing 8,192-per-message/12,000-total
+limits and included/omitted counts. Backend remains stateless. Incomplete model finishes
+now return `generation_incomplete`, with no partial output or automatic retry.
+Client checks enforce 8,192 question code points and 65,536 combined serialized UTF-8 bytes;
 the backend's authoritative combined-query/provider-token and safety checks still apply.
 Overflow is rejected with guidance to shorten input or clear conversation. Client waiting is
 bounded to 5 seconds for health, 15 for readiness and 70 for questions, leaving
@@ -187,8 +225,18 @@ server work. There is no polling or automatic question retry.
 Readiness includes a strict `generation_enabled` boolean, derived from the startup
 opt-in/session configuration. The UI shows enabled, disabled or unavailable status
 from that response; it never sends a policy toggle or key. Enabled status is not
-provider reachability, remaining session allowance or quota certification. Rate
-limits return fixed codes and, when known, a bounded numeric `Retry-After`; session
-exhaustion is distinct. Source links remain HTTPS and model text is escaped plain
+provider reachability, remaining quota certification. Rate
+limits return fixed codes and, when known, a bounded numeric `Retry-After`; the UI
+counts down confirmed waits and disables send/retry until expiry without an automatic
+request. Clearing chat does not clear a provider wait. Local busy/resource errors are distinct. Source links remain HTTPS and model text is escaped plain
 text. Do not submit sensitive information. See [LOCAL_INFERENCE.md](LOCAL_INFERENCE.md)
 for explicit enable/disable/restart steps, exact source/license scope and limits.
+
+
+Development diagnostics use the existing backend terminal logger, not an API data/debug
+endpoint. `development_inference` records contain only per-stage purpose/index, dispatch,
+provider status, validated numeric usage/quota headers/duration, turn totals and fixed
+failure/verification reasons. Unknown usage stays null. No content, credentials, IDs or
+raw errors. See [operator details](LOCAL_INFERENCE.md#content-free-development-diagnostics).
+Manual retry repeats the full pipeline, including routing after second-call failure;
+there is no intermediate-result resume or additional automatic provider call.

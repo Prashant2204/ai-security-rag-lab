@@ -342,7 +342,9 @@ earlier milestones, not the current application.
 
 The [question-answering design](SYSTEM_DESIGN.md#question-answering-pipeline) owns
 `app.generation.rag.answer_question`, preparation, independent original references,
-request-local passage maps and the single-call verifier. [Security boundaries](SECURITY_AND_EVALUATION.md#security-principles)
+request-local passage maps and the verifier. Phase 6.5 adds
+`app.generation.conversation.answer_turn` for one draft/query call followed by conversational review or verified RAG;
+legacy evaluation entry points remain single-call. [Security boundaries](SECURITY_AND_EVALUATION.md#security-principles)
 own privacy scans, educational-question exceptions, status consistency and output
 checks. [API.md](API.md#contracts) owns the public response schema and fixed notices.
 Important implementation details retained from the former README:
@@ -407,14 +409,14 @@ RUN_LOCAL_GENERATION_TESTS=1 RUN_LOCAL_EMBEDDING_TESTS=1 python -m pytest
 
 Acquisition downloads 27,868,174 bytes from the official `openai/gpt-oss-120b` repository at revision `b5c939de8f754692c1647ca79fbf85e8c1e70f8a`, verifies its pinned SHA-256 and publishes only the verified file under ignored `data/tokenizers/`. No weights, remote Python, API credentials or source text are involved. The tokenizer is from the [Apache-2.0 GPT-OSS repository](https://huggingface.co/openai/gpt-oss-120b); 20B has the same tokenizer hash. Runtime loads locally through the existing `tokenizers` package, with no download, padding, truncation or environment changes. Literal control-marker spellings are counted as ordinary text to avoid undercounting when providers escape them; outbound content is untouched. Default unit tests use a synthetic byte counter and need no downloaded tokenizer. Set both flags above for the complete offline artifact-backed suite.
 
-The model response schema remains unchanged. The verified RAG result adds `generation`, containing numeric-only `usage` (prompt/completion/total/reasoning/cached counts, null when absent), `budget` reservations and monotonic `provider_ms`. Reasoning is included in completion, not added twice. Unknown provider metadata, identifiers, reasoning and raw errors are not copied. Malformed counts or observed reservation overruns reject the response without retry or partial output. Metrics are returned in memory, never automatically logged or saved; provider timing excludes index setup and caller-side retrieval/citation verification.
+The evidence model retains cited claims and bounded clarification. Phase 6.5 uses a private reply/query schema and a strict boolean-only ConversationCheck. Security transformations/follow-ups require current retrieved citations in the requested language. Untrusted grounded/unconfirmed history hints preserve reference continuity without authorizing old assumptions or sources. Natural conversational drafts require a second model release check; semantic approval remains fallible. Evidence responses cannot carry an uncited conversational prefix. The verified RAG result adds `generation`, containing numeric-only `usage` (prompt/completion/total/reasoning/cached counts, null when absent), `budget` reservations and monotonic `provider_ms`. Reasoning is included in completion, not added twice. Unknown provider metadata, identifiers, reasoning and raw errors are not copied. Malformed counts or requested-completion overruns reject the response; historical evaluation also rejects reservation overruns. Interactive input counts are estimates, and valid larger actual usage is recorded. Rejection occurs without retry or partial output. Metrics are returned in memory; local API worker diagnostics now log only allowlisted numeric usage/status/quota/timing and fixed stage/rejection codes to the existing terminal logger, never content. No log file is created by the app; provider timing excludes index setup and caller-side retrieval/citation verification.
 
 The conservative framing allowance is not exact provider accounting or a shared
 quota guarantee. A detected overrun rejects answer release but cannot undo a
 request already processed by Groq. Historical five-case preflights and live counts
 remain in the [Phase 3.5 preparation review](PHASE_3_5_EVALUATION_PLAN.md) and
 [progress record](PROGRESS.md); current interactive dispatch is governed by the
-[65-second/20-attempt policy](LOCAL_INFERENCE.md#admission-and-failures).
+[interactive reservation/evaluation pacing policy](LOCAL_INFERENCE.md#admission-and-failures).
 
 ## Reviewed exceptions and fixed-case observation
 
@@ -446,7 +448,7 @@ not establish resistance. General `generation.diagnostics.citation_diagnostics()
 retains the first allowlisted citation-failure reason and first invalid-answer
 verifier reason in its own context. Answer reasons distinguish schema, status,
 clarification, gap and claim failures plus internal validation errors, without raw
-content or indices. Neither diagnostic is returned by the API or logged; existing
+content or indices. Neither diagnostic is returned by the API; local development logs may include only their fixed rejection codes, never observed content; existing
 public errors and fail-closed rules remain unchanged. Provider parsing errors use
 their existing separate path. These prospective reasons cannot diagnose the
 historical Phase 6.4 reset rejection retroactively.

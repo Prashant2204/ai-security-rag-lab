@@ -8,13 +8,14 @@ import httpx
 from pydantic import ValidationError
 
 from app.embeddings.assets import EmbeddingError
-from app.generation import prompts, rag
+from app.generation import conversation, prompts, rag
 from app.generation.provider import GenerationError, GroqSettings
 from app.generation.local_policy import LiveSession
+from app.generation.diagnostics import development_diagnostics, _turn_failure
 from app.storage import StorageError
 from .schemas import QuestionResponse
 
-QUESTION_DEADLINE_SECONDS = 65.0
+QUESTION_DEADLINE_SECONDS = 65.0  # Shared by both calls; never wait/queue for quota.
 READY_DEADLINE_SECONDS = 12.0
 
 
@@ -29,7 +30,9 @@ class ApiError(Exception):
 
 def generation_error(error: GenerationError) -> ApiError:
     code = str(error)
-    if code in {"source_transmission_not_authorized", "external_transmission_not_approved"}:
+    if code == "source_transmission_not_authorized":
+        return ApiError(503, "source_not_authorized")
+    if code == "external_transmission_not_approved":
         return ApiError(503, "generation_not_enabled")
     if code in {"outbound_sensitive_data", "outbound_suspicious_content"}:
         return ApiError(422, "question_rejected")
@@ -37,14 +40,17 @@ def generation_error(error: GenerationError) -> ApiError:
         return ApiError(422, "question_too_long")
     if code in {"invalid_generation_input", "invalid_embedding_input"}:
         return ApiError(422, "invalid_request")
-    if code in {"generation_rate_limited", "generation_session_exhausted"}:
+    if code == "provider_rate_limited":
         return ApiError(429, code)
     if code == "generation_input_budget_exceeded":
-        return ApiError(422, "question_too_long")
+        return ApiError(422, "context_budget_exceeded")
     if code == "generation_timeout":
         return ApiError(504, "generation_timeout")
+    if code == "generation_incomplete":
+        return ApiError(502, "generation_incomplete")
     if code in {"invalid_citation", "invalid_answer", "invalid_generation_response",
-                "unsafe_generation_output", "generation_usage_budget_exceeded"}:
+                "unsafe_generation_output", "generation_usage_budget_exceeded", "invalid_routing_response",
+                "generation_budget_drift"}:
         return ApiError(502, "invalid_answer")
     if code in {"invalid_evidence_provenance", "invalid_prompt_evidence", "retrieval_failed",
                 "invalid_retrieval_result", "retrieval_corpus_changed", "invalid_retrieval_connection",
@@ -52,6 +58,12 @@ def generation_error(error: GenerationError) -> ApiError:
                 "embedding_tokenization_failed", "invalid_embedding_vectors", "empty_index"}:
         return ApiError(503, "dependencies_unavailable", unavailable=True)
     return ApiError(502, "generation_failed")
+
+
+def _validate_reference_binding(retriever, records):
+    if records != {cid: {k: v for k, v in entry["metadata"].items() if k != "embedding"}
+                   for cid, entry in retriever._entries.items()}:
+        raise EmbeddingError("retrieval_snapshot_mismatch")
 
 
 @dataclass(repr=False)
@@ -73,19 +85,28 @@ class Resources:
     def ready(self):
         try:
             self.retriever.check_ready()
+            _validate_reference_binding(self.retriever, self.records)
         except Exception:
             raise ApiError(503, "dependencies_unavailable", unavailable=True) from None
 
+    @development_diagnostics()
     def answer(self, question, history=None):
         try:
-            result = asyncio.run(rag.answer_question(
+            prompts.validate_conversation(question, history, self.settings)
+            self.ready()  # A routing call must not precede known dependency failure.
+            if self.mock_transport is None and not self.generation_enabled:
+                raise GenerationError("external_transmission_not_approved")
+            result = asyncio.run(conversation.answer_turn(
                 self.retriever, question, self.settings, self.records, self.pages,
                 authorized_sources=self.authorized_sources, mock_transport=self.mock_transport,
                 live_session=self.live_session, history=history))
             return QuestionResponse.model_validate(result, strict=True)
+        except ApiError:
+            raise
         except GenerationError as error:
+            _turn_failure(str(error))
             mapped = generation_error(error)
-            if mapped.code == "generation_rate_limited" and self.live_session is not None:
+            if mapped.code == "provider_rate_limited" and self.live_session is not None:
                 mapped.retry_after = self.live_session.retry_after()
             raise mapped from None
         except (EmbeddingError, StorageError):
@@ -121,13 +142,11 @@ def load_resources() -> Resources:
         model = LocalEmbeddings()
         retriever = PostgresRetriever(connection, model, sources, root)
         records, pages = rag.load_references(sources, root)
-        if records != {cid: {k: v for k, v in entry["metadata"].items() if k != "embedding"}
-                       for cid, entry in retriever._entries.items()}:
-            raise EmbeddingError("retrieval_snapshot_mismatch")
+        _validate_reference_binding(retriever, records)
         load_tokenizer()
         if settings.local_live_inference_enabled:
             return Resources(retriever, settings, records, pages,
-                             authorized_sources=prompts.LOCAL_INTERACTIVE_SOURCES, live_session=LiveSession())
+                             authorized_sources=prompts.LOCAL_INTERACTIVE_SOURCES, live_session=LiveSession(interactive=True))
         return Resources(retriever, settings, records, pages)
     except BaseException:
         connection.close()
@@ -160,7 +179,7 @@ class Runtime:
         if self.resources is None or self.failed:
             raise ApiError(503, "dependencies_unavailable")
         if self.work is not None:
-            raise ApiError(429, "service_busy")
+            raise ApiError(503, "service_busy")
         future = asyncio.get_running_loop().run_in_executor(self.executor, operation)
         self.work = future
 

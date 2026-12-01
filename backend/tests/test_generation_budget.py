@@ -53,6 +53,31 @@ def test_exact_budget_boundary_and_one_token_over(monkeypatch):
         budget.request_budget(body, settings())
 
 
+def test_interactive_tokenizes_overhead_without_byte_charge_or_framing_margin():
+    payload = request()
+    strict = budget.request_budget(encode(payload), settings())
+    interactive = budget.request_budget(encode(payload), settings(), interactive=True)
+    empty = deepcopy(payload)
+    empty['messages'][0]['content'] = ''
+    overhead_tokens = len(budget.load_tokenizer().encode(
+        json.dumps(empty, ensure_ascii=False, separators=(',', ':')), add_special_tokens=False).ids)
+    assert interactive['framing_reserve'] == 0
+    assert interactive['reserved_input_tokens'] == interactive['message_tokens'] + overhead_tokens
+    assert interactive['reserved_total_tokens'] < strict['reserved_total_tokens']
+
+
+def test_interactive_actual_usage_is_not_rejected_for_exceeding_an_estimate():
+    def handler(request):
+        from support import completion
+        response = json.loads(completion().content)
+        response['usage'] = {'prompt_tokens': 4000, 'completion_tokens': 50, 'total_tokens': 4050}
+        return httpx.Response(200, json=response)
+    result = asyncio.run(provider.generate_structured([HumanMessage(content='Synthetic')], settings(),
+        mock_transport=httpx.MockTransport(handler), turn=budget.TurnBudget(2048)))
+    assert result.metrics['usage']['total_tokens'] == 4050
+    assert result.metrics['usage']['prompt_tokens'] > result.metrics['budget']['reserved_input_tokens']
+
+
 def test_schema_is_charged_and_large_schema_cannot_bypass_budget():
     payload = request()
     before = budget.request_budget(encode(payload), settings())
