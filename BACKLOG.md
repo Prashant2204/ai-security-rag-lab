@@ -69,7 +69,7 @@ cases, retained legitimate PR-bot controls, original provenance and measured tok
 resource costs. Do not tune against inspected held-out cases and call them fresh blind
 results, amend frozen labels after seeing results, or interpret cosine scores as an
 answerability threshold. Distinguish the full five-source offline corpus from the
-three-source authorized interactive search. No new transmission permissions follow
+rights-scoped interactive search. No new transmission permissions follow
 from this item; source rights and runtime authorization remain separate.
 
 ## B5 — Context and multilingual reliability
@@ -147,8 +147,8 @@ not a provider/account/ZDR probe. Do not expose local dev servers through public
 or tunnels and do not infer multi-user readiness from process-local controls.
 
 [SOURCES](docs/SOURCES.md) owns current processing and publication permissions.
-NCSC/NIST remain local-only for normal interactive use; special past evaluation grants
-have closed. PDFs, corpus and transcripts are not approved for general publication.
+Private excerpt approval now covers both NCSC and NIST. PDFs, corpus and transcripts
+are not approved for general publication.
 The Agentic publisher's intended attribution remains unclarified, although the documented
 screenshot-specific treatment was approved. Preserve that approved scope; do not silently
 expand it, invent a corrected notice or assume a source license is project authorization.
@@ -193,3 +193,20 @@ permissions, update/versioning needs, complexity and resource/token costs. Graph
 must not turn inferred relationships into verified source facts or compliance claims.
 Any implementation, graph database, dependency or additional model call requires a
 separately approved scope supported by demonstrated product value.
+
+## B12 — Knowledge Corpus Expansion and Source Authorization
+
+**Status: future work. Implementation and source transmission require separate,
+explicit approval.** The NIST/NCSC portion was approved and implemented for eligible pinned excerpts
+on 2026-12-02. See [SOURCES](docs/SOURCES.md) for that scope and
+[B9](#b9--public-service-and-source-release-prerequisites) for public-release boundaries.
+
+Gradually expand the corpus with authoritative resources from MITRE ATLAS, ENISA,
+ETSI, BSI, Google SAIF and additional OWASP resources, plus the EU AI Act and
+relevant GDPR guidance. Review licensing, external processing permissions, exact
+source versions, provenance and document quality before integration.
+
+After each significant expansion, evaluate retrieval coverage using
+[B4](#b4--relevant-source-coverage-within-the-evidence-budget) and assess answer
+quality against the existing evidence baseline. Graph-assisted use is tracked
+separately in [B11](#b11--graphrag-and-knowledge-graph-exploration).

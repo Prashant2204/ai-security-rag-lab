@@ -69,8 +69,9 @@ flowchart LR
 
 The full local corpus has **five PDFs / 912 chunks**: OWASP LLM Top 10 2025,
 AISVS 1.01, Agentic Top 10 2026, NCSC secure AI development 1.0 and NIST AI 600-1
-July 2024. Normal interactive retrieval uses only the already authorized three OWASP
-source identities. NCSC/NIST remain local-only; offline evaluation retains the full corpus.
+July 2024. Private interactive RAG can use **909 chunks across all five pinned documents**.
+Two NCSC chunks with branding and one NIST contact block containing a publisher email stay
+local. Offline retrieval retains all 912 chunks.
 Only explicit trusted startup enables provider processing. [Design](docs/SYSTEM_DESIGN.md)
 and [source permissions](docs/SOURCES.md) describe the separate boundaries.
 

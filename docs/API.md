@@ -61,7 +61,7 @@ evidence, model, source-permission or retrieval-tuning fields are accepted.
 With the default disabled configuration, real-corpus calls return
 `503 {"error":{"code":"generation_not_enabled"}}`, even with local readiness:
 credentials alone cannot enable live generation or authorize sources. Explicit backend
-startup opt-in selects only the three separately approved exact source tuples; see
+startup opt-in selects only the five separately approved exact source tuples; see
 [interactive local setup](TECHNICAL_REFERENCE.md#private-interactive-inference). Synthetic
 success tests use trusted Python loader seams and HTTPX MockTransport only.
 

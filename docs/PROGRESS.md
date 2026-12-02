@@ -67,3 +67,22 @@ all local links/media/anchors and immutable historical targets with no broken re
 812 protected non-document/evidence hashes were unchanged. Screenshot notice blocks and
 all 13 exact Phase 3.5/6 input rows were checked for preservation. External provider/legal
 URLs were retained without a fresh network or legal/account audit.
+
+Recorded [B12 — Knowledge Corpus Expansion and Source Authorization](../BACKLOG.md#b12--knowledge-corpus-expansion-and-source-authorization)
+for future corpus expansion and permission reviews for new sources.
+
+## Private interactive source authorization — 2026-12-02
+
+The maintainer reconfirmed Global ZDR and approved eligible excerpts from the pinned
+NCSC Guidelines v1.0 and NIST AI 600-1 (July 2024) for ongoing private Groq inference.
+The [source ledger](SOURCES.md) records the license review and scope. Manual testing
+found that the NIST page 3 contact block triggered the email filter during evidence
+validation. Interactive candidate selection and the independent pre-transmission check
+now exclude that exact chunk alongside two NCSC branding chunks. The previously
+rejected NIST question passed offline evidence validation, with four NIST passages
+packed for generation. All five documents remain eligible, with 909 interactive chunks
+and all 912 chunks retained for offline retrieval.
+
+The maintainer confirmed that all three manual verification questions returned answers
+without safety rejections, with direct NIST and NCSC citations. Cross-framework
+retrieval and answer quality remain limited.

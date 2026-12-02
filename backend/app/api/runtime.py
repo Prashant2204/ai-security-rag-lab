@@ -140,9 +140,12 @@ def load_resources() -> Resources:
         sources = load_sources(PROJECT_ROOT / "data/sources.json")
         root = PROJECT_ROOT / "data/processed"
         model = LocalEmbeddings()
-        retriever = PostgresRetriever(connection, model, sources, root, source_scope=(
-            prompts.LOCAL_INTERACTIVE_SOURCES if settings.local_live_inference_enabled else None))
         records, pages = rag.load_references(sources, root)
+        retriever = PostgresRetriever(connection, model, sources, root, source_scope=(
+            prompts.LOCAL_INTERACTIVE_SOURCES if settings.local_live_inference_enabled else None),
+            excluded_chunks=frozenset(cid for cid, record in records.items()
+                                      if settings.local_live_inference_enabled
+                                      and not prompts.interactive_excerpt_allowed(record)))
         _validate_reference_binding(retriever, records)
         load_tokenizer()
         if settings.local_live_inference_enabled:

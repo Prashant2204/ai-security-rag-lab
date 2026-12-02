@@ -28,8 +28,9 @@ owns all unresolved work. Historical architectures are preserved at
 
 Only PostgreSQL runs in Docker. PDF processing, embeddings and API run on the host;
 there are no separate retrieval/model services, ORM, microservices or agent runtime.
-The whole local corpus has five PDFs / 912 chunks. Normal interactive search is limited
-to the three approved OWASP source identities, while offline retrieval defaults to all five.
+The whole local corpus has five PDFs / 912 chunks. Interactive search can use all five approved source identities. NCSC chunks with
+cover, partner-logo or back-page provenance and one NIST contact-block chunk
+remain eligible only for offline retrieval.
 
 ## Ingestion and embedding preparation
 

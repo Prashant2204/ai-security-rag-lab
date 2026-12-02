@@ -78,7 +78,8 @@ Original PDF files/snapshots and output provenance remain the reproducibility au
 Use the historical source snapshots/configuration and code revision for exact reproduction.
 Do not regenerate a current corpus and claim it is the old 388-chunk dense-only experiment.
 The current offline corpus is five sources / 912 chunks; interactive generation scopes
-search to the three authorized OWASP sources. Historical full-corpus benchmark metrics
+search to authorized excerpts. Phase 7.5 originally used three OWASP sources; the
+subsequent private approval covers eligible text from all five. Historical full-corpus benchmark metrics
 are not measurements of the final scoped interactive answer pipeline.
 
 ## Retrieval benchmark v1

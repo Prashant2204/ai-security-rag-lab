@@ -26,8 +26,8 @@ Raw Markdown snapshots and duplicate PDFs are not selected ingestion inputs.
 | `owasp-llm-top10` | OWASP Top 10 for LLM Applications, 2025 | `eee39216f0e6750fe08f11d17beb1b7e132557db3ed87dcd389cd3d035c4a4c1` | Authorized selected prose under existing private opt-in |
 | `owasp-aisvs` | Artificial Intelligence Security Verification Standard, 1.01 | `4fe4d0189e2603f29fb0edfb4889aca9636134398abf1aa57b587fb630fcce43` | Authorized selected prose under existing private opt-in |
 | `owasp-agentic-top10` | OWASP Top 10 for Agentic Applications, 2026 | `a2db94cd00b08e0b3a5e5b619afe024bdbcd74503111085705e4f3dd886fcb5c` | Authorized selected prose; attribution ambiguity retained |
-| `ncsc-secure-ai` | Guidelines for secure AI system development, 1.0 | `f61a22f012a999fdb1d9d555f484648ddc53a40cbd4313985a4e1da09dde87f9` | Local-only; excluded before interactive candidate selection |
-| `nist-genai-profile` | NIST AI 600-1, Generative AI Profile, July 2024 | `6e73620ab6b64e90ef2c04bf0e0d6246185a2f4b1b13cab0df494496cff89b6a` | Local-only; excluded before interactive candidate selection |
+| `ncsc-secure-ai` | Guidelines for secure AI system development, 1.0 | `f61a22f012a999fdb1d9d555f484648ddc53a40cbd4313985a4e1da09dde87f9` | Approved private Groq excerpts; NCSC branding chunks excluded |
+| `nist-genai-profile` | NIST AI 600-1, Generative AI Profile, July 2024 | `6e73620ab6b64e90ef2c04bf0e0d6246185a2f4b1b13cab0df494496cff89b6a` | Approved private Groq excerpts; NIST contact-block chunk excluded |
 
 Dated official-download checks on 2026-11-28/29 matched the three selected OWASP PDFs
 byte-for-byte; the 2026-12-01 pilot verified NCSC/NIST bytes. Original acquisition dates
@@ -52,9 +52,13 @@ extraction fidelity, authenticity against a hostile local administrator or new r
   PostgreSQL only. Phase 7.3 and its repeat received separate process-local grants to
   transmit selected NCSC/NIST excerpts; those runs closed and did not alter normal
   interactive authorization or manifest permissions.
-- Phase 7.5 keeps these permissions. Authorized-source filtering limits interactive
+- Phase 7.5 initially kept these permissions. Authorized-source filtering limits interactive
   search before dense/BM25/exact-ID candidates; independent transmission checks still
   reject an unexpected unauthorized result. Offline evaluation retains all five sources.
+- 2026-12-02: the maintainer reconfirmed Global ZDR and approved ongoing private Groq
+  processing of eligible excerpts from the exact pinned NCSC and NIST PDFs above.
+  Scope remains nonsensitive interactive requests and selected reusable prose. No corpus
+  publication, full-PDF upload, training or other external processing was approved.
 
 The default provider source policy is empty outside explicit trusted startup/evaluation
 policy. Questions, document text, metadata flags, credentials, imports and restarts cannot
@@ -119,7 +123,19 @@ Martin Stanley and Elham Tabassi. Retain the recommended citation and **“Repub
 courtesy of the National Institute of Standards and Technology.”** Identify modifications
 and review separately copyrighted material. The recorded policy permits worldwide
 reprinting/derivatives to the extent NIST holds rights; this is not a blanket worldwide
-public-domain claim. Both sources remain local-only under normal project permissions.
+public-domain claim. Review of the stored text and provenance identified NCSC cover,
+partner-logo and back-page branding. Interactive retrieval excludes chunks drawing body
+or heading text from NCSC PDF pages 1, 2 or 20; offline keeps the originals. No separate
+third-party reproduction credit was identified in NIST’s extracted text. References to
+other works are bibliographic citations. The original source notices, credits and license
+links remain in this ledger and manifest; source citations retain original titles, URLs
+and page locators.
+
+The NIST page 3 contact-block chunk
+(`71edeb251f9be87c43c58359b4f3b11509831057be5a22a10a25adc646c92e0f`)
+also stays local. Its public publisher email triggered the outbound email check.
+The same chunk exclusion applies before interactive ranking and before transmission.
+The original passage and source notice remain in the offline corpus.
 
 ### Screenshot publication record
 

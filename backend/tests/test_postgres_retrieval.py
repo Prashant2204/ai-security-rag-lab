@@ -259,6 +259,11 @@ def test_source_scope_precedes_all_candidates_and_preserves_full_corpus(db, tmp_
             results = retrieve(scoped, question)["results"]
             assert len(results) == 5
             assert all(r["metadata"]["source"]["source_id"] == allowed.source_id for r in results)
+        filtered = PostgresRetriever(db, model, sources, tmp_path, excluded_chunks=frozenset({local_id}))
+        assert local_id not in filtered._lexical.candidates("MS-2.7-007")[1]
+        assert local_id not in filtered._lexical.candidates("specialneedle")[0]
+        for question in ("zzzzzz", "specialneedle", "MS-2.7-007"):
+            assert local_id not in {r["chunk_id"] for r in retrieve(filtered, question)["results"]}
         assert len(retrieve(full, "zzzzzz", k=20)["results"]) == len(full._entries)
         records, pages = rag.load_references(sources, tmp_path)
         def insufficient(data):

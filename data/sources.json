@@ -560,13 +560,13 @@
           "approval": {
             "local_development": true,
             "public_redistribution": false,
-            "external_transmission": false,
+            "external_transmission": true,
             "recorded_on": "2026-12-01",
-            "authority": "User-approved Phase 7.1 local PDF pilot; no live LLM inference or external document transmission."
+            "authority": "Phase 7.1 local pilot; ongoing private Groq processing of eligible excerpts explicitly approved 2026-12-02 with Global ZDR confirmed. See docs/SOURCES.md."
           },
           "notes": [
             "Exact local PDF bytes matched the official public download; original acquisition date remains unknown.",
-            "Approval covers local text extraction, chunking, local embeddings and local PostgreSQL only.",
+            "The original pilot approval was local only; see the source ledger for current private transmission scope.",
             "Pilot uses existing hybrid-v1 chunking with max_characters=600, overlap_characters=200: 114 chunks. Smaller character budget is required by full-input BGE token preflight; no text is dropped or truncated."
           ]
         }
@@ -574,7 +574,7 @@
       "approval": {
         "ingestion": "approved_pdf_only_local_development",
         "redistribution": "not_approved_by_project",
-        "external_transmission": "not_approved_by_project"
+        "external_transmission": "approved_private_interactive_eligible_text_via_groq"
       },
       "selected_local_pdf_version": "1.0"
     },
@@ -637,13 +637,13 @@
           "approval": {
             "local_development": true,
             "public_redistribution": false,
-            "external_transmission": false,
+            "external_transmission": true,
             "recorded_on": "2026-12-01",
-            "authority": "User-approved Phase 7.1 local PDF pilot; no live LLM inference or external document transmission."
+            "authority": "Phase 7.1 local pilot; ongoing private Groq processing of eligible excerpts explicitly approved 2026-12-02 with Global ZDR confirmed. See docs/SOURCES.md."
           },
           "notes": [
             "Exact local PDF bytes matched the official public download; original acquisition date remains unknown.",
-            "Approval covers local text extraction, chunking, local embeddings and local PostgreSQL only.",
+            "The original pilot approval was local only; see the source ledger for current private transmission scope.",
             "Current approved pilot uses hybrid-v1 NIST action-table boundaries with max_characters=800, overlap_characters=200: 410 chunks. Identifiers and original table scope accompany split actions; full-input token checks remain mandatory, with no text dropped or truncated."
           ]
         }
@@ -651,7 +651,7 @@
       "approval": {
         "ingestion": "approved_pdf_only_local_development",
         "redistribution": "not_approved_by_project",
-        "external_transmission": "not_approved_by_project"
+        "external_transmission": "approved_private_interactive_eligible_text_via_groq"
       },
       "selected_local_pdf_version": "2024"
     }

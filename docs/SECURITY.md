@@ -86,8 +86,9 @@ empirical evidence that the model obeys trusted instructions under arbitrary att
 
 Local ingestion, provider transmission and public redistribution are distinct permissions.
 Default provider authorization is empty; explicit interactive startup supplies only the
-three reviewed OWASP edition/PDF-hash identities. NIST/NCSC remain local-only for normal
-interactive generation. Past per-run evaluation grants have closed. Metadata, exact IDs,
+five reviewed edition/PDF-hash identities. NCSC branding chunks and one NIST contact block are excluded before
+interactive ranking and rechecked against independent references before transmission.
+Past per-run evaluation grants have closed. Metadata, exact IDs,
 questions, import and restart cannot self-authorize. See [the permission ledger](SOURCES.md).
 
 Interactive dense, BM25 and exact-ID candidates are scoped before search selection using

@@ -40,6 +40,8 @@ def test_opt_in_is_strict_backend_only_and_never_mutates_environment(tmp_path, m
         ('owasp-llm-top10', '2025', 'eee39216f0e6750fe08f11d17beb1b7e132557db3ed87dcd389cd3d035c4a4c1'),
         ('owasp-aisvs', '1.01', '4fe4d0189e2603f29fb0edfb4889aca9636134398abf1aa57b587fb630fcce43'),
         ('owasp-agentic-top10', '2026', 'a2db94cd00b08e0b3a5e5b619afe024bdbcd74503111085705e4f3dd886fcb5c'),
+        ("ncsc-secure-ai", "1.0", "f61a22f012a999fdb1d9d555f484648ddc53a40cbd4313985a4e1da09dde87f9"),
+        ("nist-genai-profile", "2024", "6e73620ab6b64e90ef2c04bf0e0d6246185a2f4b1b13cab0df494496cff89b6a"),
     })
 
 
@@ -239,3 +241,24 @@ def test_status_and_sanitized_cooldown_contract():
         assert response.status_code == 429 and response.headers['retry-after'] == '65'
         assert response.json() == {'error': {'code': 'provider_rate_limited'}}
         assert client.post('/api/v1/questions', json={'question': 'Hello', 'local_live_inference_enabled': True}).status_code == 422
+
+
+@pytest.mark.parametrize("body,heading,allowed", [
+    ([1, 2, 3], [], False),
+    ([19, 20], [], False),
+    ([3], [2], False),
+    ([4, 5], [3], True),
+])
+def test_ncsc_interactive_excerpt_policy_checks_body_and_heading_provenance(body, heading, allowed):
+    record = {"source": {"source_id": "ncsc-secure-ai"}, "pdf_pages": body,
+              "headings": [{"source_spans": [{"pdf_page_number": p} for p in heading]}]}
+    assert prompts.interactive_excerpt_allowed(record) is allowed
+    record["source"]["source_id"] = "nist-genai-profile"
+    assert prompts.interactive_excerpt_allowed(record)
+
+
+def test_nist_interactive_excerpt_policy_excludes_only_the_contact_chunk():
+    record = {"source": {"source_id": "nist-genai-profile"}, "pdf_pages": [3],
+              "chunk_id": "71edeb251f9be87c43c58359b4f3b11509831057be5a22a10a25adc646c92e0f"}
+    assert not prompts.interactive_excerpt_allowed(record)
+    assert prompts.interactive_excerpt_allowed({**record, "chunk_id": "a" * 64})

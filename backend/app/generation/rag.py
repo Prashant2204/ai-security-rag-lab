@@ -179,6 +179,9 @@ async def answer_question(
                                           history=history)
         validate_evidence(prepared["citations"], records, pages)
         if interactive:
+            if any(not prompts.interactive_excerpt_allowed(records[r["chunk_id"]])
+                   for r in prepared["citations"].values()):
+                raise GenerationError("source_transmission_not_authorized")
             prepared = prompts.select_passages(prepared, settings)
         _observe("stage", "generation_failed")
         response = await provider.generate_structured(prepared["messages"], settings,

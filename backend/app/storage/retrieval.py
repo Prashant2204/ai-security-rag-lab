@@ -30,7 +30,8 @@ class PostgresRetriever:
 
     def __init__(self, connection, model, sources: list[Source], processed_root: Path, *,
                  expected_chunks: int | None = None,
-                 source_scope: frozenset[tuple[str, str, str]] | None = None):
+                 source_scope: frozenset[tuple[str, str, str]] | None = None,
+                 excluded_chunks: frozenset[str] = frozenset()):
         try:
             self.connection = connection
             self.embedding = model
@@ -75,8 +76,9 @@ class PostgresRetriever:
             if source_scope is not None and type(source_scope) is not frozenset:
                 raise EmbeddingError("invalid_retrieval_corpus")
             eligible = {cid: entry for cid, entry in self._entries.items()
-                        if source_scope is None or tuple(entry["metadata"]["source"][key]
-                            for key in ("source_id", "version", "sha256")) in source_scope}
+                        if cid not in excluded_chunks and (source_scope is None or tuple(
+                            entry["metadata"]["source"][key]
+                            for key in ("source_id", "version", "sha256")) in source_scope)}
             if not eligible:
                 raise EmbeddingError("empty_index")
             self._eligible = frozenset(eligible)
