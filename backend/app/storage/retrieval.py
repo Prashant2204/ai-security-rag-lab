@@ -187,7 +187,8 @@ class PostgresRetriever:
                     raise EmbeddingError("invalid_retrieval_result")
                 by_id = {result["chunk_id"]: result for result in results}
                 selected = self._lexical.select([r["chunk_id"] for r in results[:pool]], lexical, exact,
-                                                {cid: r["score"] for cid, r in by_id.items()}, k)
+                                                {cid: r["score"] for cid, r in by_id.items()}, k,
+                                                question=question)
                 results = [dict(by_id[cid], rank=rank) for rank, cid in enumerate(selected, 1)]
                 if len(results) != min(k, len(self._eligible)):
                     raise EmbeddingError("invalid_retrieval_result")

@@ -1026,6 +1026,121 @@ Scope/entailment, inappropriate tool/HITL recommendations and broader semantic/a
 acceptance remain unresolved. The checkpoint was committed as `7afab22` for local portfolio
 use, not a production-ready public service.
 
+## Phase 7.6 — English retrieval and context
+
+The comparison uses the 909 eligible private-interactive chunks in the pinned
+912-chunk corpus, stored BGE vectors, and the five-result RAG path. The baseline
+is `c43a428`. Development uses the frozen v1 development split, Phase 7.1 pilot,
+eight existing exact-ID probes, the English cases from the earlier eight-question
+investigation, and the original Phase 6 S1, S3 and PR-bot labels. Context stress
+cases use controlled user history. Packing uses the existing authorization,
+independent provenance and offline request-budget checks.
+
+The fresh English set was frozen before implementation, with 13 supported and
+two unsupported cases. It includes natural wording, paraphrases, typos, compound
+requests, a reference lookup, a dependent follow-up and a topic switch. Its digest
+is `3dac8459fb280c22a704fc5ea5dfe54c52f43bf6ff2f8b847daa3013c64a9fd6`.
+The phase's sample-size-adjusted goals are 12/13 Hit@5, MRR@5 ≥0.75, and all
+required groups packed for at least 11/13 supported cases. Two additional complete
+packed cases would justify an additional ranking mechanism. The inspected v1
+held-out split keeps its original scoring and target. Neither held-out set selects
+the candidate policy.
+
+| Comparison | Baseline | Phase 7.6 |
+| --- | ---: | ---: |
+| Frozen v1 development Hit@5 / MRR@5 | 14/15 / 0.7556 | 14/15 / 0.7556 |
+| Phase 7.1 pilot Hit@5 / MRR@5 | 10/14 / 0.6429 | 10/14 / 0.6429 |
+| Frozen v1 inspected held-out Hit@5 / MRR@5 | 14/15 / 0.6333 | 14/15 / 0.6333 |
+| Fresh English Hit@5 / MRR@5 | 8/13 / 0.4744 | 9/13 / 0.4872 |
+| Fresh English all required groups packed | 8/13 | 9/13 |
+| Exact-ID probes at rank 1 | 8/8 | 8/8 |
+
+Two known model-download probes recover the direct passage at rank 1. Unrelated
+history had displaced the first, and long history triggered the token guard in the
+second. A reference-only Excessive Agency list leaves the top five, and applicable
+oversight guidance moves from rank 3 to 2. On the development guidance probes,
+identified reference-only placements in the first three ranks fall from 3 to 0.
+The legitimate AISVS AC.11 PR-bot chunk stays at rank 1 with all four labelled
+controls packed, and the fresh explicit reference lookup keeps its rank 3 result.
+
+The fresh topic switch gains its first supported passage at rank 3. The dependent
+follow-up retains its packed evidence, with the supporting passage moving from rank
+2 to 3. The fixed source-first targets still miss on four fresh cases. One lacks the
+labelled group in the candidate pool and three have all labelled groups in the pool
+but outside the final five. Lightly misspelled and multi-concept requests can still
+miss, and the earlier customer-data disclosure probe still lacks its direct target
+in the pool. The fresh sample is small and mainly AISVS. The fresh quality goals
+and v1 held-out MRR target remain unmet. Both fresh unsupported questions still
+return neighbors and the source evidence establishes neither requested fact.
+
+Development trials kept the original dense query while changing only the lexical
+branch. Removing common question words surfaced one facet of the clean compound
+query. Reviewed aliases brought the customer-disclosure target into the pool but
+left it outside the final five and displaced the authorization probe's sole
+supported passage. Restricted one-edit spelling suggestions moved a leak control
+from rank 4 to 2 without recovering the other facet. Lexical clause fusion reduced
+frozen development MRR from 0.7556 to 0.7056 and pilot MRR from 0.6429 to 0.5893.
+No trial increased complete packed coverage on the probes, so the two selected
+changes are context selection and reference demotion.
+
+All ranked results passed independent provenance and eligibility checks. Fresh
+packing passed for all 15 cases in both runs. Reserved-token median was
+4,572 → 4,513 and maximum was 4,941 → 4,902. Three interleaved warm passes over
+the 36 development and pilot questions yielded 108 timings per policy. Median
+retrieval was 52.9 → 52.3 ms and p95 was 66.3 → 60.1 ms. Separate one-policy
+processes peaked at 590.6 → 618.7 MiB RSS, excluding PostgreSQL, with roughly
+5.7 seconds of setup each. Reported host swap use was already about 6.7 GiB and
+did not grow during that short comparison. These measurements are local observations.
+
+A final regression guard keeps an explicitly marked correction eligible as the
+follow-up anchor even when the correction uses a pronoun. A parity check on the
+already inspected cases reproduced all held-out ranks, token counts, and packing
+results. The held-out histories exercise ranking and packing with controlled user
+turns. Existing mocked request and frontend tests cover context transport and
+validation. Semantic answer quality and multilingual acceptance require separate
+evaluation. Provider requests and model acquisitions totaled zero.
+
+The private runner, frozen questions, and reports are under
+`data/evaluation/phase7-6/`. The runner reuses the benchmark scorer and current
+packing path, stores only aggregate metrics and local case/rank details, and
+refuses to overwrite reports.
+
+### Follow-up on ranking inside the candidate pool
+
+The three inspected English misses were used only to trace the current 909-chunk
+policy. Each labelled passage came from just one candidate list.
+
+| Labelled evidence | Dense rank | BM25 rank | Fused rank |
+| --- | ---: | ---: | ---: |
+| High-impact action approval | Outside pool | 4 | 8 |
+| Detection of unusual conversation patterns and repeated retries | 12 | Outside pool | 18 |
+| Isolation of parallel model deployments | Outside pool | 14 | 25 |
+| Prevention of outbound requests from generated output | Outside pool | 4 | 12 |
+
+With offset 60, even a candidate ranked 20th by both branches scores higher than
+a candidate ranked first by one branch, within the same exact-ID and reference
+priority. The inspection also found a miss where the competing top five all came
+from one branch each. Rank fusion alone therefore gives limited leverage over these
+misses.
+
+On the existing development sets, keeping only the best branch rank as the
+primary score lost evidence groups. Changing the reciprocal-rank offset from 60
+to 10 preserved all development groups, moved v1 development MRR from 0.7556 to
+0.7833, and increased pilot Hit@5 from 10/14 to 11/14. All eight exact-ID probes
+and the legitimate PR-bot control stayed at rank 1 with both alternatives.
+
+The fixed offset-10 candidate then cleared the frozen v1 regression check
+(held-out Hit@5 14/15 → 15/15, MRR@5 0.6333 → 0.6467) but added zero complete
+packed cases on a separately frozen set of 12 supported questions and one
+unsupported probe across the five sources. Both policies scored 9/12 Hit@5,
+0.5583 MRR@5, and 8/12 complete packed cases. All 13 packing checks passed
+under both policies, and the explicit reference lookup retained rank 2.
+The acceptance gate required two additional complete packed cases with no
+losses. The production offset stays at 60. The held-out labels remain frozen
+at digest `42c1e488fa0d55f48828aebf3d45e130367c5745038df3ba4a0a92fd9029d8b6`.
+The private diagnosis and comparisons are under `data/evaluation/phase7-6/ranking-*`.
+All comparisons used existing assets and local retrieval and packing only.
+
 ## Artifact and historical documentation map
 
 The following paths are **private local evidence**, not distribution links or current

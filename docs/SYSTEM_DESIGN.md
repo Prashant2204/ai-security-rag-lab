@@ -85,8 +85,10 @@ The independent post-retrieval provider authorization check remains a separate b
 
 Retrieval computes one guarded query embedding, takes up to 20 exact cosine and 20 BM25
 candidates plus registered exact metadata-ID matches, and fuses reciprocal ranks with
-constant 60. Exact IDs have priority; reference-only body starts are demoted within that
-priority. NFKC/case-folding lexical views never rewrite original evidence. SQL parameters
+constant 60. Exact IDs have priority. Within that priority, identified reference-only
+sections rank below guidance, including when there are no lexical matches. Explicit
+reference lookups use the ordinary rank order. NFKC/case-folding lexical views never
+rewrite original evidence. SQL parameters
 carry vectors/corpus/candidate IDs, never interpolated user text. All fetched records and
 FP32 vector bindings are checked in short repeatable-read/read-only transactions. Final
 k is bounded 1–20; RAG requires five. Returned score is raw cosine, not the fusion score,
@@ -115,12 +117,13 @@ flowchart LR
 ```
 
 `Resources.answer` invokes `rag.answer_question(..., interactive=True)`. Input/history
-checks and readiness precede retrieval/provider dispatch. `prepare_request` concatenates
-confirmed prior user text with the original current question for search; assistant and
-unconfirmed user history are excluded from that query. Original bounded history remains
-in the generation JSON as untrusted reference data, not trusted message roles or evidence.
-There is no generated search hint, translation query, parallel query or query-assembly
-redesign. Context noise/token overflow remains possible with this existing composition.
+checks and readiness precede retrieval/provider dispatch. `prepare_request` searches with
+the current question first. Familiar self-contained English requests use it alone.
+Dependent or ambiguous requests can append one confirmed user turn, preferring the most
+recent standalone request or correction. If the combined text exceeds the embedding
+token limit, search uses the current question alone. The regular guard rejects any
+oversized current question. Assistant and unconfirmed user text stay out of search.
+The original bounded history is passed to generation as untrusted JSON reference data.
 
 Five ranked original results must pass exact source authorization, field privacy checks
 and independent body/page provenance before packing. Interactive packing selects whole

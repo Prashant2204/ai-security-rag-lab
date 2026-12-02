@@ -59,10 +59,15 @@ validation; no raw model gaps or free-form clarification advice should bypass ci
 ## B4 — Relevant-source coverage within the evidence budget
 
 **Status: partially improved; specific misses remain.** Hybrid retrieval and reference
-list demotion improved measured development/pilot results, but the held-out MRR target
-was not met. Some equivalent evidence is under-labelled; some misses are genuine.
-NIST conditions can span chunks, and a narrow reference-body prefix check cannot
-identify every reference-only section. Rank-order packing can omit useful spans.
+list demotion improved measured development/pilot results. Phase 7.6 extended
+demotion to identified reference-only sections and recovered evidence displaced by
+unrelated history. Fresh English coverage improved from 8/13 to 9/13 completely
+packed cases, below the phase target. The frozen held-out MRR target remains unmet.
+Some equivalent evidence is under-labelled. Direct evidence can still miss the
+candidate pool or the final five. NIST conditions can span chunks, weak section
+metadata can hide reference-only content, and rank-order packing can omit useful spans.
+Reducing the rank-fusion offset improved existing benchmark scores but added no
+complete packed cases on a fresh set. The production offset remains 60.
 
 Completion requires a separately scoped comparison on fixed source-first development
 cases, retained legitimate PR-bot controls, original provenance and measured token/
@@ -84,10 +89,13 @@ long conversation or referent.
 Completion requires scoped evaluation of corrections, retained reference context after
 failures, explicit restatements, reset and multilingual security transformations with
 fresh citations. Preserve original user constraints and distinguish unconfirmed earlier
-assumptions from current facts. The English BGE/lexical pipeline and concatenated user
-history can add retrieval noise or exceed the 512-token embedding limit. Fixed notices
-and clarification questions remain English. Those are current limitations, not evidence
-for a particular replacement model or query redesign.
+assumptions from current facts. Phase 7.6 makes standalone English questions the default
+search text and uses at most one fitting confirmed user turn for dependent follow-ups.
+Referent selection remains best effort. The product is English-first and retains the
+pinned BGE model. Multilingual support is a lower-priority enhancement deferred to
+production preparation. Query translation and alternative embeddings are candidates
+for future evaluation. Cross-language retrieval and English-only fixed notices and
+clarification questions remain limitations.
 
 ## B6 — Broader security and privacy evaluation
 

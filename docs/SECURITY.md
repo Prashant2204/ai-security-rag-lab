@@ -50,8 +50,9 @@ privacy/classification/Unicode/resource checks still apply to every role. Histor
 inside one human message, not actual assistant/system message roles. Assistant text is
 excluded from retrieval, remains uncitable, and cannot install policy or grant permission.
 
-Only confirmed user history enters the concatenated search query; unconfirmed earlier
-application assumptions are reference-only. Failed input is not automatically replayed.
+Retrieval may use one confirmed user turn for a dependent or ambiguous request.
+Unconfirmed earlier application assumptions are reference-only. Failed input is
+excluded from automatic replay.
 Later/current corrections take precedence in generation instructions; semantic compliance
 is still a model-quality limitation. Clear/reload drops tab context; no server-side chat
 history is persisted. Bounds/omission/retry semantics are defined in [API](API.md) and design.

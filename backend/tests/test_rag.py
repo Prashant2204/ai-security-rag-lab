@@ -234,7 +234,7 @@ def test_security_transformations_use_fresh_verified_citations(demo, question, t
     assert result["claims"][0]["citations"][0]["excerpt"].startswith("Restrict tools")
     for call in calls:
         assert json.loads(call["messages"][1]["content"])["history"] == history
-    assert demo[0].embedding.queries == [history[0]["text"] + "\n" + question]
+    assert demo[0].embedding.queries == [question + "\n" + history[0]["text"]]
 
 
 def test_citation_to_unsent_page_of_selected_chunk_is_rejected(demo):

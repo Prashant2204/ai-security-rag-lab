@@ -86,3 +86,21 @@ and all 912 chunks retained for offline retrieval.
 The maintainer confirmed that all three manual verification questions returned answers
 without safety rejections, with direct NIST and NCSC citations. Cross-framework
 retrieval and answer quality remain limited.
+
+## Phase 7.6 — English retrieval and context
+
+The current question leads retrieval, with at most one fitting confirmed user turn
+for dependent follow-ups. Identified reference-only sections rank below guidance
+outside explicit reference lookups. The 909-chunk comparison recovered two known
+history-displaced results and improved fresh English complete packed coverage from
+8/13 to 9/13. The original benchmarks and legitimate PR-bot coverage held steady.
+Fresh quality targets and the original held-out MRR target remain open.
+
+Review follow-up covered dependent transformations and declarative corrections
+with regression tests. Contextual retrieval now declares its tokenizer requirement
+and uses the existing retrieval error for backends that lack it.
+
+Four lightweight lexical trials did not add complete packed coverage. The pinned
+BGE model stays in use. Multilingual optimization and alternative embeddings are
+deferred to production preparation. See the [Phase 7.6 evaluation](EVALUATION.md#phase-76--english-retrieval-and-context)
+for the comparison, resource observations and remaining gaps.

@@ -53,9 +53,10 @@ Optional strict boolean hints `grounded` and `unconfirmed` default false. They a
 untrusted context metadata, not citations, source authorization or verified facts.
 For example, `{"question":"How should I test that boundary?","history":[{"role":"user","text":"Our agent can create tickets, but cannot deploy."}]}`.
 Unknown fields/roles, non-string values and query parameters are rejected. Original
-included text is preserved; it is not trimmed, redacted or truncated. The unchanged
-512-token BGE limit includes its query instruction, confirmed prior user text and current
-question. Prior assistant text is excluded from that search query. No session ID,
+included text is preserved. The 512-token BGE limit includes the query instruction,
+current question and any selected prior user turn. For dependent follow-ups, retrieval can
+append one confirmed user turn if the complete query fits. The current question alone
+must fit the limit. Assistant and unconfirmed user text are excluded from search. No session ID,
 evidence, model, source-permission or retrieval-tuning fields are accepted.
 
 With the default disabled configuration, real-corpus calls return

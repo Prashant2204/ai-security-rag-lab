@@ -6,6 +6,7 @@ import json
 import socket
 import subprocess
 import sys
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import httpx
@@ -14,6 +15,7 @@ from langchain_core.vectorstores import InMemoryVectorStore
 from pydantic import SecretStr
 import pytest
 
+from app.embeddings.assets import EmbeddingError
 from app.generation import prompts, provider
 from support import QueryModel, entry
 from support import evidence_text
@@ -82,6 +84,53 @@ def test_fixed_system_prompt_top_five_order_and_local_provenance(store, monkeypa
     assert store.store == original
     prepared["citations"]["E1"]["metadata"]["pdf_pages"].append(99)
     assert store.store == original
+
+
+@pytest.mark.parametrize(("question", "expected_anchor"), [
+    ("Can downloading a model cause security problems?", None),
+    ("Please explain model download security.", None),
+    ("Can I make sure that downloaded models are safe?", None),
+    ("What other controls address that boundary?", "Correction: it can create tickets but cannot deploy."),
+    ("Could you give me examples?", "Correction: it can create tickets but cannot deploy."),
+    ("Can you turn that into a checklist?", "Correction: it can create tickets but cannot deploy."),
+    ("Could you make that safer?", "Correction: it can create tickets but cannot deploy."),
+])
+def test_search_uses_latest_question_and_only_needed_confirmed_context(store, question, expected_anchor):
+    history = [
+        {"role": "user", "text": "How do I validate external input?"},
+        {"role": "user", "text": "Correction: it can create tickets but cannot deploy."},
+        {"role": "user", "text": "Actually, could you clarify that?"},
+        {"role": "user", "text": "How do I authorize deployments?", "unconfirmed": True},
+        {"role": "assistant", "text": "The last reply addressed authorization.", "grounded": True},
+    ]
+    prepared = prompts.prepare_request(store, question, SETTINGS, authorized_sources=POLICY, history=history)
+    expected = f"{question}\n{expected_anchor}" if expected_anchor else question
+    assert store.embedding.queries == [expected]
+    data = json.loads(prepared["messages"][1].content)
+    assert data["question"] == question and data["history"] == history
+
+
+def test_oversized_context_is_omitted_but_oversized_question_still_fails(store):
+    question = "What does this mean?"
+    history = [{"role": "user", "text": "What about " + "controls " * 510}]
+    original = prompts.prepare_request(store, question, SETTINGS, authorized_sources=POLICY, history=history)
+    assert store.embedding.queries == [question]
+    assert json.loads(original["messages"][1].content)["history"] == history
+    with pytest.raises(EmbeddingError, match="^embedding_token_limit$"):
+        prompts.prepare_request(store, question + " safeguards" * 510, SETTINGS,
+                                authorized_sources=POLICY, history=history)
+    assert store.embedding.queries == [question]
+
+
+def test_contextual_retrieval_requires_a_query_tokenizer(store):
+    retriever = SimpleNamespace(retrieve=lambda question, k: prompts.retrieve(store, question, k=k))
+    prepared = prepare(retriever)
+    assert len(prepared["citations"]) == 5
+
+    with pytest.raises(EmbeddingError, match="^retrieval_failed$"):
+        prompts.prepare_request(retriever, "What does this mean?", SETTINGS, authorized_sources=POLICY,
+                                history=[{"role": "user", "text": QUESTION}])
+    assert store.embedding.queries == [QUESTION]
 
 
 def test_only_question_labels_and_original_text_are_transmitted(store):

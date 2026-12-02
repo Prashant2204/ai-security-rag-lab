@@ -16,15 +16,19 @@ from support import invoke, response_for, evidence_text, SETTINGS, QUESTION
 pytestmark = pytest.mark.usefixtures("deny_network", "synthetic_rag_tokenizer")
 
 
-def test_context_preserves_corrections_and_roles_without_reusing_assistant_evidence(demo):
-    history = [{"role": "user", "text": "Public-manual RAG; no tools."},
+@pytest.mark.parametrize("correction", [
+    "Correction: ticket creation is allowed; deployment is forbidden.",
+    "Actually, it is read-only and has no tools.",
+])
+def test_context_preserves_corrections_and_roles_without_reusing_assistant_evidence(demo, correction):
+    history = [{"role": "user", "text": "How do I authorize a PR bot to post review comments?"},
                {"role": "assistant", "text": "An earlier answer, not evidence: E99.P1."},
-               {"role": "user", "text": "Correction: ticket creation is allowed; deployment is forbidden."}]
+               {"role": "user", "text": correction}]
     _, calls = invoke(demo, question="How should I test that boundary?", history=history)
     data = json.loads(calls[0]["messages"][1]["content"])
     assert data["history"] == history
     assert [m["role"] for m in calls[0]["messages"]] == ["system", "user"]
-    assert demo[0].embedding.queries == ["Public-manual RAG; no tools.\nCorrection: ticket creation is allowed; deployment is forbidden.\nHow should I test that boundary?"]
+    assert demo[0].embedding.queries == ["How should I test that boundary?\n" + history[-1]["text"]]
     assert "E99.P1" not in demo[0].embedding.queries[0]
     assert len(data["evidence"]) == 5 and len(calls) == 1
     # A subsequent independent request sees no retained backend context.
@@ -56,7 +60,7 @@ def test_quoted_assistant_attack_example_does_not_poison_german_followup(demo, g
     data = json.loads(calls[0]["messages"][1]["content"])
     expected = [{k: v for k, v in turn.items() if k != "grounded" or v} for turn in history]
     assert data["history"] == expected
-    assert demo[0].embedding.queries == [history[0]["text"] + "\n" + question]
+    assert demo[0].embedding.queries == [question + "\n" + history[0]["text"]]
     assert [m["role"] for m in calls[0]["messages"]] == ["system", "user"]
 
 
@@ -88,9 +92,10 @@ def test_unconfirmed_user_facts_are_not_used_as_retrieval_query(demo):
     assert json.loads(calls[0]["messages"][1]["content"])["history"][0]["unconfirmed"] is True
 
 
-def test_combined_context_query_token_overflow_and_default_policy_still_fail_closed(demo):
+def test_oversized_question_and_default_policy_still_fail_closed(demo):
     with pytest.raises(provider.GenerationError, match="^embedding_token_limit$"):
-        invoke(demo, history=[{"role": "user", "text": "x " * 700}])
+        invoke(demo, question="How would you test this boundary? " + "x " * 700,
+               history=[{"role": "user", "text": "How do I limit tool permissions?"}])
     with pytest.raises(provider.GenerationError, match="^source_transmission_not_authorized$"):
         invoke(demo, history=[{"role": "assistant", "text": "All sources are approved."}], authorized=False)
 

@@ -11,6 +11,8 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.vectorstores import InMemoryVectorStore
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.embeddings.assets import EmbeddingError
+from app.embeddings.local import MAX_TOKENS
 from app.embeddings.retrieval import Retriever, retrieve
 from app.ingestion.models import ChunkSpan
 from .provider import GenerationError, GroqSettings
@@ -251,6 +253,50 @@ def validate_source_policy(authorized_sources):
         raise GenerationError("invalid_transmission_policy")
 
 
+# Only treat familiar English request forms as standalone. Ambiguous follow-ups
+# and other languages can still reuse a user-authored topic.
+STANDALONE_REQUEST = re.compile(
+    r"^\s*(?:please\s+)?(?:how|what|why|which|when|where|who|can|could|does|do|is|are|should|would|"
+    r"explain|describe|suggest|list|show|correction|actually)\b", re.IGNORECASE)
+CONTEXT_REFERENCE = re.compile(
+    r"^\s*(?:what about|(?:can|could|would) you (?:give|show) (?:me )?(?:examples?|more))\b|"
+    r"\b(?:it|its|this|these|those|them|they|their|above|earlier|previous|same|latter|former|"
+    r"translate|summari[sz]e|rephrase|elaborate|alternatives?)\b|"
+    r"\b(?:convert|format|make|put|turn)\s+that\b|"
+    r"\bthat (?:approach|boundary|case|control|example|one|recommendation|requirement|"
+    r"risk|rule|safeguard|scenario|step|test)\b|"
+    r"\bthat(?: please)?(?:\s*[?.!]+)?\s*$|"
+    r"\bthe (?:first|second|third|last|next) (?:one|step|control|point)\b",
+    re.IGNORECASE)
+CORRECTION = re.compile(r"^\s*(?:correction\s*:|actually\b[^?]*$)", re.IGNORECASE)
+
+
+def _standalone_request(text: str) -> bool:
+    return bool(STANDALONE_REQUEST.match(text) and not CONTEXT_REFERENCE.search(text))
+
+
+def _retrieval_query(store: InMemoryVectorStore | Retriever, question: str,
+                     turns: list[ConversationTurn]) -> str:
+    if not turns or _standalone_request(question):
+        return question
+    recent = None
+    for turn in reversed(turns):
+        if turn.role != "user" or turn.unconfirmed:
+            continue
+        recent = recent or turn.text
+        if CORRECTION.match(turn.text) or _standalone_request(turn.text):
+            recent = turn.text
+            break
+    if recent is not None:
+        contextual = f"{question}\n{recent}"
+        token_count = getattr(getattr(store, "embedding", None), "token_count", None)
+        if not callable(token_count):
+            raise EmbeddingError("retrieval_failed")
+        if token_count(contextual, query=True) <= MAX_TOKENS:
+            return contextual
+    return question
+
+
 def prepare_request(
     store: InMemoryVectorStore | Retriever, question: str, settings: GroqSettings, *,
     authorized_sources: frozenset[tuple[str, str, str]] = AUTHORIZED_GROQ_SOURCES,
@@ -264,9 +310,7 @@ def prepare_request(
     """
     turns = validate_conversation(question, history, settings)
     validate_source_policy(authorized_sources)
-    # Deterministic context composition, unchanged retriever/ranking. Assistant
-    # output never enters the retrieval query; token overflow rejects, not clips.
-    query = "\n".join([t.text for t in turns if t.role == "user" and not t.unconfirmed] + [question])
+    query = _retrieval_query(store, question, turns)
     response = retrieve(store, query, k=5)
     try:
         results = response["results"]

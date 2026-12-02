@@ -56,6 +56,39 @@ def test_actual_guidance_precedes_reference_lists_without_discarding_originals(s
     assert len(store.embedding.queries) == 1
 
 
+@pytest.mark.parametrize(("title", "body", "heading_page"), [
+    ("Reference Links", "Reference Links\n1. Security testing handbook", 2),
+    ("Appendix B. References", "An earlier security testing publication.", 1),
+    ("Supporters", "Supporters\nSecurity testing organization", 2),
+])
+def test_reference_sections_are_demoted_even_without_lexical_matches(store, title, body, heading_page):
+    guidance = "Validate security testing at deployment."
+    store.store.clear()
+    for cid, text, vector in [("references", body, [1., 0.]), ("guidance", guidance, [.6, .8])]:
+        store.store[cid] = entry(cid, text, vector + [0.]*382, store.embedding.configuration_fingerprint)
+        store.store[cid]["metadata"]["control_ids"] = []
+    reference = store.store["references"]["metadata"]
+    reference["headings"] = [{"text": title, "source_spans": [
+        {"pdf_page_number": heading_page, "start": 0, "end": len(title)}]}]
+
+    dense_only = retrieve(store, "unmatchabletoken")["results"]
+    assert dense_only[0]["chunk_id"] == "guidance"
+    assert next(row for row in dense_only if row["chunk_id"] == "references")["metadata"] == reference
+    requested = retrieve(store, "Which references cover security testing?")["results"]
+    assert requested[0]["chunk_id"] == "references"
+
+
+def test_mixed_chunk_starting_before_reference_heading_keeps_its_rank(store):
+    body = "Scope access by user.\nReference Links\n1. Security guidance"
+    item = entry("mixed", body, [1., 0.] + [0.]*382, store.embedding.configuration_fingerprint)
+    item["metadata"]["headings"] = [{"text": "Reference Links", "source_spans": [
+        {"pdf_page_number": 2, "start": 22, "end": 37}]}]
+    item["metadata"]["control_ids"] = []
+    store.store = {"mixed": item, "second": store.store["second"]}
+
+    assert retrieve(store, "unmatchabletoken", k=1)["results"][0]["text"] == body
+
+
 @pytest.mark.parametrize("k", [1, 5, 20])
 def test_supported_k_values(store, k):
     for i in range(20):

@@ -43,8 +43,9 @@ Repository-authored material in this image remains MIT.*
 - Cited claims with expandable original excerpts, source editions and PDF page references.
 - Fixed partial/insufficient-evidence notices and bounded clarification questions;
   genuine provider, privacy and validation failures remain separate errors.
-- Contextual follow-ups and best-effort requested-language claims. Recent successful
-  exchanges stay in tab memory; clear/reload removes them. Omission counts expose bounds.
+- English-first operation, with contextual follow-ups and best-effort answers in other
+  languages. Recent successful exchanges stay in tab memory. Clear or reload to remove
+  them. Omission counts expose bounds.
 - One evidence-bound generation request, without an LLM router, general-answer/free-refusal
   prose channel, tools, agent loop, retry/repair calls or persistent chat history.
 

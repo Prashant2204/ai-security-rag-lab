@@ -16,8 +16,35 @@ from .assets import EmbeddingError
 from .local import MAX_TOKENS
 
 CANDIDATES = 20
-RETRIEVAL_POLICY = "dense20-bm25-20-rrf60-exact-metadata-id-guidance-v2"
+RETRIEVAL_POLICY = "dense20-bm25-20-rrf60-exact-metadata-id-guidance-v3"
 STOP_WORDS = set("a an and are as at be by can do does for from how in into is it of on or our should that the their this to what when where which who with would".split())
+REFERENCE_LOOKUP = re.compile(
+    r"^\s*(?:(?:which|what)\s+|who\s+(?:are|were)\s+|"
+    r"(?:(?:can|could|would)\s+you\s+)?(?:list|show|find|give|provide)\s+"
+    r"(?:(?:me|the|all|some)\s+)*|"
+    r"where\s+can\s+i\s+find\s+(?:the\s+)?)"
+    r"(?:references?|bibliograph(?:y|ies)|further reading|reference links?|supporters|sponsors)\b",
+    re.IGNORECASE)
+
+
+def _reference_only(metadata: dict) -> bool:
+    body = metadata["body"].lstrip()
+    if body.startswith(("Mappings & References:", "References\n")):
+        return True
+    headings = metadata.get("headings", [])
+    if not headings or metadata.get("control_ids"):
+        return False
+    heading = headings[-1]
+    title = heading["text"]
+    if title not in {"Reference Links", "Appendix B. References", "Supporters"} or not heading["source_spans"]:
+        return False
+    heading_start = heading["source_spans"][0]
+    body_start = metadata["source_spans"][0]
+    # A mixed chunk can start before its final section heading.
+    if (body_start["pdf_page_number"], body_start["start"]) < (
+            heading_start["pdf_page_number"], heading_start["start"]):
+        return False
+    return title != "Supporters" or body.startswith("Supporters\n")
 
 
 class LexicalIndex:
@@ -26,9 +53,7 @@ class LexicalIndex:
     def __init__(self, entries: dict):
         self.ordinal = {cid: i for i, cid in enumerate(entries)}
         self.counts, self.identifiers = {}, {}
-        self.references = {cid for cid, entry in entries.items()
-                           if entry["metadata"]["body"].lstrip().startswith(
-                               ("Mappings & References:", "References\n"))}
+        self.references = {cid for cid, entry in entries.items() if _reference_only(entry["metadata"])}
         for cid, entry in entries.items():
             self.counts[cid] = Counter(self.terms(entry["text"]))
             metadata = entry["metadata"]
@@ -61,18 +86,29 @@ class LexicalIndex:
             exact.update(self.identifiers.get(token, ()))
         return lexical, exact
 
-    def select(self, dense: list[str], lexical: list[str], exact: set[str], scores: dict, k: int) -> list[str]:
+    def select(self, dense: list[str], lexical: list[str], exact: set[str], scores: dict, k: int, *,
+               question: str) -> list[str]:
+        demoted = () if REFERENCE_LOOKUP.match(question) else self.references
         if not lexical and not exact:
-            return dense[:k]
+            return sorted(dense, key=lambda cid: cid in demoted)[:k]
         fused = Counter({cid: 1 / (60 + rank) for rank, cid in enumerate(dense, 1)})
         fused.update({cid: 1 / (60 + rank) for rank, cid in enumerate(lexical, 1)})
         return sorted(set(fused) | exact,
-                      key=lambda cid: (cid not in exact, cid in self.references,
+                      key=lambda cid: (cid not in exact, cid in demoted,
                                        -fused[cid], -scores[cid], self.ordinal[cid]))[:k]
 
 
+class QueryTokenizer(Protocol):
+    """Count complete prepared input with the retriever's own tokenizer."""
+
+    def token_count(self, text: str, *, query: bool) -> int: ...
+
+
 class Retriever(Protocol):
-    """Return ranked original evidence in the existing retrieval response format."""
+    """Return ranked original evidence and expose the tokenizer for contextual queries."""
+
+    @property
+    def embedding(self) -> QueryTokenizer: ...
 
     def retrieve(self, question: str, k: int = 5) -> dict: ...
 
@@ -133,7 +169,8 @@ def _retrieve_in_memory(store: InMemoryVectorStore, question: str, k: int = 5) -
             results.append({"rank": rank, "score": float(score), "chunk_id": document.id,
                             "text": document.page_content, "metadata": deepcopy(document.metadata)})
         by_id = {result["chunk_id"]: result for result in results}
-        selected = index.select(dense, lexical, exact, {cid: r["score"] for cid, r in by_id.items()}, k)
+        selected = index.select(dense, lexical, exact, {cid: r["score"] for cid, r in by_id.items()}, k,
+                                question=question)
         results = [dict(by_id[cid], rank=rank) for rank, cid in enumerate(selected, 1)]
         if len(results) != min(k, len(store.store)):
             raise EmbeddingError("invalid_retrieval_result")
