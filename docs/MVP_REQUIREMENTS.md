@@ -23,7 +23,10 @@ Developers and AI engineers building LLM applications, RAG systems, AI agents an
 - Provide verifiable source citations.
 - Communicate uncertainty, assumptions and insufficient evidence.
 - Support follow-up questions using session-based conversation context, without persistent chat history.
-- Support English as the initial language.
+- Focus on AI security knowledge with approved evidence and citations, including contextual
+  follow-ups and best-effort multilingual answers. No general conversational answer channel.
+- Return an application-controlled notice when evidence is insufficient; keep privacy,
+  provider and validation errors distinct. Citation validity does not establish relevance.
 - Validate requests and prevent unauthorized sensitive-data transmission before calling Groq.
 
 ## Non-functional requirements

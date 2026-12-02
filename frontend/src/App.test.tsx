@@ -222,7 +222,7 @@ describe('chat interface', () => {
   });
   it.each([
     ['partial', 'Some requested information is not supported by the supplied evidence.', 'Partial answer'],
-    ['insufficient_evidence', 'The supplied evidence is insufficient to answer this question.', 'Insufficient evidence'],
+    ['insufficient_evidence', 'I answer AI security questions using the available sources. These sources do not provide enough evidence for this request. Try asking about a security risk, framework or control.', 'Insufficient evidence'],
   ])('displays %s responses accurately', async (status, notice, label) => {
     await ready();
     fetchMock.mockResolvedValueOnce(json({ ...answer, status, notice, claims: status === 'partial' ? answer.claims : [] }));
@@ -333,7 +333,7 @@ describe('API boundary', () => {
     { ...answer, claims: [{ text: 'Unsafe shape', citations: [] }] },
     { ...answer, claims: [{ text: 'Bad source', citations: [{ ...citation, pdf_pages: '2' }] }] },
     { ...answer, claims: [{ text: 'Bad span', citations: [{ ...citation, source_spans: [{}] }] }] },
-    { ...answer, status: 'insufficient_evidence', notice: 'The supplied evidence is insufficient to answer this question.' },
+    { ...answer, status: 'insufficient_evidence', notice: 'I answer AI security questions using the available sources. These sources do not provide enough evidence for this request. Try asking about a security risk, framework or control.' },
   ])('rejects malformed answer structure', data => { expect(() => parseAnswer(data)).toThrow(/unexpected response/); });
   it.each(['service_busy', 'generation_timeout', 'question_rejected', 'question_too_long', 'invalid_answer', 'generation_failed', 'request_timeout'])('maps %s to a controlled error', async code => {
     fetchMock.mockResolvedValueOnce(json({ error: { code } }, 503));
@@ -363,62 +363,22 @@ describe('API boundary', () => {
 });
 
 
-describe('conversational usability journeys', () => {
-  const welcome = { status: 'conversation', claims: [], notice: null, clarifications: [],
-    conversation: 'Good morning. What would you like to discuss?', evidence_limited: false };
-
-  it('renders generated conversation and retains it for referential follow-ups', async () => {
-    await ready();
-    fetchMock.mockResolvedValueOnce(json(welcome));
-    await send('Morning, glad to be here.');
-    await screen.findByText(welcome.conversation);
-    expect(screen.queryByText('Insufficient evidence')).toBeNull();
-    fetchMock.mockResolvedValueOnce(json({ ...answer, evidence_limited: true }));
-    await send('What does OWASP do?');
-    await screen.findByText('Use least privilege.');
-    const requests = fetchMock.mock.calls.filter(([path]) => path === '/api/v1/questions');
-    expect(JSON.parse(requests[1][1].body)).toEqual({ question: 'What does OWASP do?', history: [{ role: 'user', text: 'Morning, glad to be here.' }, { role: 'assistant', text: welcome.conversation }] });
-    expect(screen.getByText(/limited set of source passages/)).toBeTruthy();
-  });
-
-  it('retains a context-only correction across social turns and resolves a follow-up', () => {
-    const prior = parseAnswer(answer);
-    const corrected = parseAnswer({ ...welcome, conversation: 'Understood: invoices are allowed; deployment is forbidden.' });
-    const history = conversationHistory([
-      { question: 'No tools.', answer: prior },
-      { question: 'Correction: invoices allowed; deployment forbidden.', answer: corrected },
-      { question: 'Thanks a lot.', answer: parseAnswer({ ...welcome, conversation: 'Glad that helped.' }) },
-    ]);
-    expect(history.history.map(t => t.text)).toEqual(['No tools.', 'Use least privilege.', 'Correction: invoices allowed; deployment forbidden.', 'Understood: invoices are allowed; deployment is forbidden.', 'Thanks a lot.', 'Glad that helped.']);
-    expect(history.omittedQuestions).toBe(0);
-    expect(JSON.parse(questionBody('How should I test that boundary?', history.history)).history).toEqual(history.history);
-  });
-
-  it('keeps old reference context marked unconfirmed and never replays failed input', () => {
-    const selected = conversationHistory([
-      { question: 'No tools.', answer: parseAnswer(answer) },
-      { question: 'Correction: it can send invoices.', error: 'Rejected' },
-      { question: 'Hello again.', answer: parseAnswer(welcome) },
-    ]);
-    expect(selected.history).toEqual([
-      { role: 'user', text: 'No tools.', unconfirmed: true },
-      { role: 'assistant', text: 'Use least privilege.', grounded: true, unconfirmed: true },
-      { role: 'user', text: 'Hello again.' }, { role: 'assistant', text: welcome.conversation },
-    ]);
-    expect(selected.failureBoundary).toBe(true);
-  });
-
+describe('evidence-bound response contract', () => {
   it.each([
-    { ...welcome, claims: answer.claims },
-    { ...welcome, conversation: '' },
-    { ...welcome, conversation: 'x'.repeat(4097) },
-    { ...welcome, conversation: 42 },
-    { ...welcome, conversation_codes: ['welcome'] },
+    { status: 'conversation', claims: [], notice: null, clarifications: [], conversation: 'Hello!' },
     { ...answer, conversation: 'Uncited advice appended to claims.' },
-    { ...welcome, clarifications: ['data'] },
-    { ...welcome, notice: 'An uncited recommendation.' },
-  ])('rejects conversational responses that could bypass the verified response contract', value => {
+    { ...answer, conversation_codes: ['welcome'] },
+  ])('rejects removed uncited output channels', value => {
     expect(() => parseAnswer(value)).toThrow(ApiError);
+  });
+
+  it('retains a correction acknowledged with fixed context questions', () => {
+    const context = parseAnswer({ status: 'needs_context', claims: [], notice: null,
+      clarifications: ['capabilities'] });
+    const selected = conversationHistory([{ question: 'No tools.', answer: parseAnswer(answer) },
+      { question: 'Correction: invoices allowed; deployment forbidden.', answer: context }]);
+    expect(selected.history).toContainEqual({ role: 'user', text: 'Correction: invoices allowed; deployment forbidden.' });
+    expect(selected.history.at(-1)?.text).toBe(clarificationQuestions.capabilities);
   });
 
   it('shows assembled-budget failures accurately without blaming a short question', async () => {
@@ -428,26 +388,6 @@ describe('conversational usability journeys', () => {
     await screen.findByText(/assembled request exceeds the available context budget/);
     expect(screen.queryByText(/Shorten the question/)).toBeNull();
   });
-});
-
-
-it('never discards a misclassified correction to restore obsolete context', () => {
-  const misclassified = parseAnswer({ status: 'conversation', claims: [], notice: null,
-    clarifications: [], conversation: 'Thanks for clarifying.' });
-  const selected = conversationHistory([{ question: 'No tools.', answer: parseAnswer(answer) },
-    { question: 'Correction: it can send invoices now.', answer: misclassified }]);
-  expect(selected.history).toContainEqual({ role: 'user', text: 'Correction: it can send invoices now.' });
-  expect(selected.history.at(-1)).toEqual({ role: 'assistant', text: 'Thanks for clarifying.' });
-});
-
-
-it('renders generated conversation as plain text without executing HTML or creating links', () => {
-  const reply = '<img src=x onerror=alert(1)> [click](javascript:alert(1))';
-  const { container } = render(<AnswerView answer={parseAnswer({ status: 'conversation',
-    claims: [], notice: null, clarifications: [], conversation: reply })} />);
-  expect(screen.getByText(reply)).toBeTruthy();
-  expect(container.querySelector('img')).toBeNull();
-  expect(container.querySelector('a')).toBeNull();
 });
 
 

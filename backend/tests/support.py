@@ -160,7 +160,7 @@ def response_for(data):
         {"passage_id": first["id"]}]}], "gaps": []}
 
 
-def invoke(demo, response_factory=response_for, *, question=QUESTION, authorized=True, transport=True, history=None):
+def invoke(demo, response_factory=response_for, *, question=QUESTION, authorized=True, transport=True, history=None, interactive=False):
     store, records, pages, policy = demo
     calls = []
     def handler(request):
@@ -173,7 +173,7 @@ def invoke(demo, response_factory=response_for, *, question=QUESTION, authorized
     result = asyncio.run(rag.answer_question(
         store, question, SETTINGS, records, pages,
         authorized_sources=policy if authorized else frozenset(),
-        mock_transport=httpx.MockTransport(handler) if transport else None, history=history))
+        mock_transport=httpx.MockTransport(handler) if transport else None, history=history, interactive=interactive))
     return result, calls
 
 

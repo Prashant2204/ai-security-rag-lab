@@ -2,7 +2,7 @@
 
 Explore AI security risks and implementation controls with answers linked to OWASP source evidence. This local RAG application combines a React chat interface, FastAPI and pgvector retrieval so developers can inspect both a response and its supporting passages.
 
-**Status:** Phase 6 implementation milestone complete and independently reviewed; AI quality acceptance remains unresolved. The final live assessment stopped at reset output validation after four calls; concrete-test formatting improved, but contextual guidance and valid clarification remain insufficient. Quality gaps are recorded for Phase 7. Private interactive inference requires explicit backend opt-in and is disabled by default. Public hosting remains planned.
+**Status:** Dedicated AI security knowledge assistant: one evidence-bound generation call after hybrid retrieval, with application-controlled insufficient-evidence notices. Phase 7.5 is independently approved as a local portfolio MVP checkpoint, with limited successful manual checks; comprehensive quality/security acceptance remains unresolved. Private inference requires backend opt-in and is disabled by default. Public hosting remains planned.
 
 ## Application preview
 
@@ -26,13 +26,14 @@ Explore AI security risks and implementation controls with answers linked to OWA
 ## Implemented features
 
 - Responsive React chat with editable example questions, privacy guidance and clear connection/error states.
+- Security-focused answers and contextual follow-ups with citations; requested-language answers are best effort. No general-answer or uncited conversational channel.
 - Structured claims with expandable source citations, original excerpts, editions and PDF pages.
 - Explicit partial-answer and insufficient-evidence responses.
 - Fixed clarification questions for missing application context, distinct from missing source evidence.
 - Bounded recent conversation context in frontend memory, with clear/reload reset and stateless backend requests.
 - Local PDF extraction/chunking, pinned BGE embeddings and PostgreSQL/pgvector retrieval.
 - Stateless FastAPI endpoints with bounded requests and independently checked citation provenance.
-- Controlled private Groq inference: default-off opt-in, exact source authorization, bounded conversational routing, conditional RAG and actual provider cooldown handling; no artificial interactive session cap.
+- Controlled private Groq inference: default-off opt-in, exact source authorization, single-call evidence-bound RAG and actual provider cooldown handling; no artificial interactive session cap.
 
 Up to ten recent successful exchanges supply bounded text context. Long replies and oversized/older messages may be omitted; the UI shows how many prior questions fit. Earlier assistant answers are untrusted context, not source evidence. Clear or reload removes the conversation.
 
@@ -42,7 +43,7 @@ Up to ten recent successful exchanges supply bounded text context. Long replies 
 flowchart LR
     UI[React chat] --> API[FastAPI]
     API --> INPUT[Question validation and privacy checks]
-    INPUT --> RET[Local BGE retrieval]
+    INPUT --> RET[Local BGE and BM25 hybrid retrieval]
     RET <--> DB[(PostgreSQL / pgvector)]
     RET --> OUT[Source authorization and outbound validation]
     OUT --> LLM[Groq: explicit private opt-in]
@@ -51,7 +52,7 @@ flowchart LR
     API --> UI
 ```
 
-Question/context privacy checks run before retrieval. Prior user text joins the current retrieval query; assistant text does not. Evidence privacy, independent provenance and request budgets are checked before inference. Ingestion and corpus import are separate local setup steps. [Detailed architecture](docs/SYSTEM_DESIGN.md).
+Original questions and confirmed user context drive retrieval; bounded original history remains in generation. Earlier answers are never evidence. Privacy, source authorization, provenance and budgets are checked before the single model call. Ingestion and corpus import are separate local setup steps. [Detailed architecture](docs/SYSTEM_DESIGN.md).
 
 ## Technology stack
 
@@ -64,7 +65,7 @@ Question/context privacy checks run before retrieval. Prior user text joins the 
 
 ## Verification
 
-Recorded verification: **2026-11-30** (automated checks and final live findings are distinct evidence).
+Dated verification below distinguishes historical full suites, focused offline checks and live findings.
 
 | Evidence | Recorded result |
 | --- | --- |
@@ -75,6 +76,8 @@ Recorded verification: **2026-11-30** (automated checks and final live findings 
 | Phase 6.5 offline verification | Revised natural draft/review flow: 335 focused backend and 66 frontend checks; TypeScript/build passed. Mocked decisions verify gates, not semantic quality; manual acceptance remains unresolved |
 | Final Phase 6 live assessment | Four calls, three verified replies then reset rejection; S5 not run. Limited test-format improvement, unresolved contextual/clarification quality; 12,296 actual tokens |
 | Phase 7.2 local retrieval (2026-12-01) | Pilot Hit@5 57.14% → 71.43%; held-out Hit@5 93.33% unchanged, MRR 0.6333 → 0.6222. 314 affected checks passed; no live LLM inference. [Results and limits](backend/evaluation/README.md#phase-72-retrieval-evaluation-and-improvement) |
+| Phase 7.5 offline checks (2026-12-01) | 514 focused backend and 68 frontend tests passed; TypeScript/build passed. Mocked routing verifies contracts, not live behaviour. [Scope and limitations](docs/PROGRESS.md#phase-75--ai-behaviour-and-simplification--2026-12-01) |
+| Single-call RAG checks (2026-12-02) | 868 backend and 59 frontend tests passed; TypeScript/build passed. Offline mocks verify release controls, not semantic answer quality. [Record](docs/PROGRESS.md#phase-75--single-call-evidence-bound-rag--2026-12-02) |
 | Manual live smoke tests | Three user-reported successful local tests; not an independent accuracy benchmark |
 
 MRR@5 is below the 0.75 target. Labels omit some equivalent evidence; the benchmark does not measure answer quality or security resistance. See [methodology](backend/evaluation/README.md), [technical results](docs/TECHNICAL_REFERENCE.md#current-limitations-and-historical-evaluation) and [review history](docs/PROGRESS.md).
@@ -155,6 +158,7 @@ OWASP source prose is governed by **CC BY-SA 4.0**, NCSC text by **OGL v3.0**, a
 - Treat questions, source documents and model output as untrusted. Application checks enforce privacy/source boundaries and validate provenance/output; prompts alone are not the security boundary.
 - Privacy/injection checks are heuristic and may miss sensitive data or reject legitimate questions. Do not submit secrets, personal data or confidential material.
 - Citation provenance does not prove semantic support, factual correctness or compliance. The advisor is not a compliance assessment or security certification.
+- Every generated answer claim requires verified citations. Citation validity does not prove relevance or entailment; [release boundary](docs/SECURITY_AND_EVALUATION.md#evidence-bound-output--phase-75).
 - Local development only: no authentication, streaming, persistent conversations or public deployment controls. Never expose the dev servers through public binds or tunnels.
 - Quota/session controls are process-local; restarting does not reset shared Groq quotas. Global ZDR/account state is operator-confirmed, not verified by readiness.
 - PDF processing has no OCR/table reconstruction and is not an OS sandbox. [Detailed trust boundaries and release requirements](docs/SECURITY_AND_EVALUATION.md).
@@ -165,7 +169,7 @@ OWASP source prose is governed by **CC BY-SA 4.0**, NCSC text by **OGL v3.0**, a
 
 **Phase 6.5:** The maintainer reports natural conversation, longer sessions, basic multilingual interaction and provider rate handling work. Final corrections for citation-required security follow-ups/translations and context continuity after failures are offline verified; final manual acceptance remains pending.
 
-**Phase 7.4 security correction:** Uncited conversation now uses bounded application-controlled English text; the fallible approval call is removed. Security guidance, translations and compliance answers use the existing cited path. Semantic quality and live security acceptance remain unresolved.
+**Phase 7.5:** The single-call security knowledge pipeline supersedes the four-mode experiment. [Current contract](docs/SYSTEM_DESIGN.md#question-answering-pipeline), [release boundary](docs/SECURITY_AND_EVALUATION.md#evidence-bound-output--phase-75) and [verification](docs/PROGRESS.md#phase-75--single-call-evidence-bound-rag--2026-12-02).
 
 **Quality acceptance unresolved:** Phase 6 implementation completion does not establish overall advisor-quality acceptance. The final approved assessment closed after reset output failed verification on call four; S5 was not run. No further Phase 6 optimization is planned. Phase 7 must address demonstrated source-coverage, contextual guidance, test-oracle support and valid clarification limitations before broader quality claims, followed by reproducible public deployment after security and source-rights requirements are resolved. See the [implementation plan](docs/IMPLEMENTATION_PLAN.md) and [Phase 6 evaluation record](docs/PHASE_6_EVALUATION_PLAN.md).
 

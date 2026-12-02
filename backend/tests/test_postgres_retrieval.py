@@ -221,3 +221,64 @@ def test_database_import_and_retrieval_do_not_construct_a_memory_store(db, corpu
         assert len(model.calls) == document_calls
     finally:
         db.execute("RESET ROLE")
+
+
+
+def test_source_scope_precedes_all_candidates_and_preserves_full_corpus(db, tmp_path, monkeypatch):
+    allowed, _ = fixture_snapshot(tmp_path, [
+        f"LLM{i:02}:2025 Test\nDescription\nCheck approved security boundary {i}." for i in range(1, 6)])
+    local, _ = fixture_snapshot(tmp_path, [
+        f"MEASURE 2.7: Synthetic controls\nAction ID Suggested Action GAI Risks\n"
+        f"MS-2.7-{i:03} specialneedle local-only control." for i in range(7, 12)],
+        source_id="nist-genai-profile")
+    sources = [allowed, local]
+    for source in sources:
+        chunk_document(source, tmp_path)
+    model = RetrievalModel()
+    with importer(db):
+        import_corpus(db, model, sources, tmp_path)
+    db.execute("SET ROLE rag_reader")
+    try:
+        full = PostgresRetriever(db, model, sources, tmp_path)
+        scope = frozenset({(allowed.source_id, allowed.version, allowed.sha256)})
+        scoped = PostgresRetriever(db, model, sources, tmp_path, source_scope=scope)
+        assert scoped._entries == full._entries and scoped.corpus_id == full.corpus_id
+        scoped.check_ready()  # Reference/readiness checks still bind the entire corpus.
+        local_id = next(cid for cid, entry in full._entries.items()
+                        if "MS-2.7-007" in entry["metadata"]["control_ids"])
+        vector = db.execute("SELECT embedding FROM knowledge.embeddings WHERE chunk_id = %s",
+                            (local_id,)).fetchone()["embedding"].to_list()
+        monkeypatch.setattr(model, "embed_query", lambda question: vector)
+        assert full._lexical.candidates("specialneedle")[0]
+        assert local_id in full._lexical.candidates("MS-2.7-007")[1]
+        assert scoped._lexical.candidates("specialneedle") == ([], set())
+        assert scoped._lexical.candidates("MS-2.7-007")[1] == set()
+        for question in ("zzzzzz", "specialneedle", "MS-2.7-007"):
+            # Excluded document wins dense, lexical and exact-ID searches offline.
+            assert retrieve(full, question)["results"][0]["chunk_id"] == local_id
+            results = retrieve(scoped, question)["results"]
+            assert len(results) == 5
+            assert all(r["metadata"]["source"]["source_id"] == allowed.source_id for r in results)
+        assert len(retrieve(full, "zzzzzz", k=20)["results"]) == len(full._entries)
+        records, pages = rag.load_references(sources, tmp_path)
+        def insufficient(data):
+            return {"status": "insufficient_evidence", "claims": [], "clarifications": [],
+                    "gaps": ["No supporting evidence."]}
+        demo = (scoped, records, pages, scope)
+        result, calls = invoke(demo, insufficient, question="How can I make an apple pie?", interactive=True)
+        assert len(calls) == 1 and result["status"] == "insufficient_evidence" and result["notice"]
+        # Retrieval scope never substitutes for the independent transmission check.
+        with pytest.raises(provider.GenerationError, match="^source_transmission_not_authorized$"):
+            invoke(demo, authorized=False)
+        for denied in (frozenset(), frozenset({(allowed.source_id, "wrong-edition", allowed.sha256)}),
+                       frozenset({(allowed.source_id, allowed.version, "b" * 64)})):
+            with pytest.raises(EmbeddingError, match="^empty_index$"):
+                PostgresRetriever(db, model, sources, tmp_path, source_scope=denied)
+        # A scoped view does not hide corruption/deletion in the complete corpus.
+        db.execute("RESET ROLE")
+        db.execute("DELETE FROM knowledge.embeddings WHERE chunk_id = %s", (local_id,))
+        db.execute("SET ROLE rag_reader")
+        with pytest.raises(EmbeddingError, match="^retrieval_corpus_changed$"):
+            scoped.check_ready()
+    finally:
+        db.execute("RESET ROLE")

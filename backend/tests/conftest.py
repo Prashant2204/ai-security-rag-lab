@@ -33,6 +33,18 @@ def local_generation_tokenizer(monkeypatch):
 
 
 @pytest.fixture
+def synthetic_rag_tokenizer(monkeypatch):
+    # Retain the former conversational journey fixture for semantic RAG tests.
+    # A byte counter falsely exhausts full prompts; this is not a cost estimate.
+    # Budget tests keep the conservative fixture above; opt-in runs use real assets.
+    if os.environ.get("RUN_LOCAL_GENERATION_TESTS") != "1":
+        from app.generation import budget
+
+        monkeypatch.setattr(budget, "load_tokenizer", lambda: SimpleNamespace(
+            encode=lambda text, **kwargs: SimpleNamespace(ids=text.split())))
+
+
+@pytest.fixture
 def deny_network(monkeypatch):
     """Opted-in unit modules deny sockets; SQL integration modules retain DB access."""
     def deny(*args, **kwargs):

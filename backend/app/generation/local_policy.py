@@ -85,7 +85,7 @@ class LiveSession:
                 pass
             for kind in ("tokens", "requests"):
                 try:
-                    if _remaining(headers.get(f"x-ratelimit-remaining-{kind}")) == 0:
+                    if kind == "tokens" or _remaining(headers.get(f"x-ratelimit-remaining-{kind}")) == 0:
                         delays.append(_delay(headers.get(f"x-ratelimit-reset-{kind}")))
                 except (ValueError, OverflowError):
                     pass

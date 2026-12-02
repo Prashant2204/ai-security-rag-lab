@@ -97,7 +97,10 @@ automatic continuation is planned. Existing conversation evidence is reused. Ove
 quality acceptance remains unresolved. Inference is off; additional implementation,
 live evaluation or public hosting requires separate approval.
 
-## Phase 6.5 — Conversational usability and UX corrections (implementation checkpoint; live acceptance unresolved)
+## Phase 6.5 — Conversational usability and UX corrections (historical checkpoint)
+
+The following records the earlier design. Phase 7.5 supersedes its routing/direct-reply
+and two-call behaviour; [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md#question-answering-pipeline) owns the current contract.
 
 **2026-12-01 decision:** retain Groq / `openai/gpt-oss-120b` and the current
 implementation for local development. Stop inference architecture optimization and
@@ -186,6 +189,18 @@ fallible approval with bounded application-controlled response codes; retain the
 path and all guards for substantive answers. Add false-approval/multilingual/compliance
 regressions and private content-free output rejection reasons. No additional calls,
 dependencies or architectural layers; broader live acceptance remains outstanding.
+
+**Phase 7.5 — Dedicated security knowledge assistant (local MVP checkpoint complete):**
+Independently reviewed and approved, with limited manual observations recorded in the
+[checkpoint](PROGRESS.md#phase-75--local-portfolio-mvp-checkpoint--2026-12-02). Comprehensive quality/security acceptance and
+public-service readiness remain unresolved. The single-call evidence-bound
+pipeline supersedes the four-mode experiment after failed live scope refusals. Removed
+router/search-hint/general/free-refusal channels; retained hybrid retrieval, bounded original
+context, authorized passage packing and citation/privacy verification. Fixed application
+notices represent valid insufficient-evidence output; real failures remain errors.
+No thresholds, models, dependencies or extra calls. [Current contract](SYSTEM_DESIGN.md#question-answering-pipeline)
+and [release boundary](SECURITY_AND_EVALUATION.md#evidence-bound-output--phase-75) are canonical;
+earlier Phase 6/6.5/7 records remain historical, not current runtime specifications.
 
 Evaluate the retained implementation with the unresolved
 Phase 6.5 limitations visible. Prioritize retrieval relevance/corpus coverage, semantic

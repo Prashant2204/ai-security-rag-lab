@@ -23,41 +23,6 @@ INTERACTIVE_REQUEST_TOKENS = 8000  # User-confirmed TPM; sizing estimate, not qu
 FRAMING_RESERVE = 1024  # Provider chat/schema framing is not exposed by the API.
 
 
-class TurnBudget:
-    """At most two independently bounded calls; no duplicate TPM/turn quota ledger."""
-
-    def __init__(self, completion_limit: int):
-        if type(completion_limit) is not int or not 1 <= completion_limit <= 2048:
-            raise GenerationError("invalid_generation_input")
-        self.completion_limit = completion_limit
-        self.budgets = []
-        self.results = []
-
-    def check(self, candidate):
-        if (len(self.budgets) >= 2
-                or candidate["reserved_total_tokens"] > INTERACTIVE_REQUEST_TOKENS
-                or candidate["request_bytes"] > MAX_REQUEST_BYTES
-                or candidate["reserved_completion_tokens"] > self.completion_limit):
-            raise GenerationError("generation_input_budget_exceeded")
-
-    def charge(self, candidate):
-        self.check(candidate)
-        self.budgets.append(deepcopy(candidate))
-
-    def record(self, metrics):
-        self.results.append(deepcopy(metrics))
-
-    def metrics(self):
-        if len(self.results) != len(self.budgets) or not self.results:
-            raise GenerationError("invalid_answer")
-        usage = {key: (sum(r["usage"][key] for r in self.results)
-                       if all(r["usage"][key] is not None for r in self.results) else None)
-                 for key in self.results[0]["usage"]}
-        return {"usage": usage, "budget": {k: sum(b[k] for b in self.budgets) for k in self.budgets[0]},
-                "provider_ms": round(sum(r["provider_ms"] for r in self.results), 3),
-                "model_calls": len(self.results)}
-
-
 def verified_tokenizer_bytes(directory: Path) -> bytes:
     try:
         data = read_bounded(checked_path(directory, "tokenizer.json"), TOKENIZER_SIZE)

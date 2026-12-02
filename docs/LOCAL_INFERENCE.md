@@ -8,9 +8,9 @@ default**. This authorization is not public deployment, corpus redistribution,
 training/fine-tuning or permission to send sensitive information.
 
 The Phase 7.1 NCSC/NIST corpus expansion authorizes local processing only. Neither
-new source is in the private provider allowlist; retrieving either for transmission
-continues to fail closed. Importing or restarting does not authorize new source
-transmission. No live inference was performed for this pilot.
+new source is in the private provider allowlist. Interactive retrieval excludes them
+before candidate selection; offline evaluation retains them. The independent outbound
+authorization check still fails closed. Importing or restarting grants no source permissions. No live inference was performed for this pilot.
 
 ## Enable and restart for manual testing
 
@@ -88,9 +88,10 @@ RPM/TPM/day ledger or interactive session-lifetime counter duplicates them. Rest
 or clearing chat does not replenish Groq quota. [Groq rate-limit documentation](https://console.groq.com/docs/rate-limits)
 describes organization scope and response headers; TPM is not the model context window.
 
-Only an **actual provider HTTP 429** establishes an interactive cooldown. Honor a
-bounded numeric/duration `Retry-After`, or a usable zero-remaining quota/reset pair
-from that 429. Positive responses/low remaining balances do not fabricate a wait.
+Only an **actual provider HTTP 429** establishes an interactive cooldown. Honor the
+longest valid bounded `Retry-After` or token-reset duration, including when remaining
+tokens are positive. Daily-request reset timing contributes only when remaining requests
+are zero. Successful responses/low balances alone do not create a wait.
 Missing/malformed cooldown headers supply no guessed delay and never permanently stop
 the interactive process. An explicit manual retry may receive another Groq rejection;
 there are no automatic retries, sleep queues or hidden additional calls.
@@ -107,7 +108,7 @@ Restart the backend after code changes. In its normal Uvicorn INFO terminal outp
 look for **`development_inference`** after each question finishes or fails. No extra
 flag, endpoint, provider call or log file is added. Each record contains:
 
-- Call index/purpose (`routing`, `rag_generation`), whether
+- Call index/purpose (`rag_generation`), whether
   HTTP dispatch occurred, provider status/allowlisted finish reason and stage duration in milliseconds.
 - Validated provider prompt/completion/total counts, optional reasoning/cache counts,
   and per-turn totals. Missing/invalid/unreported counts remain null, never zero.
@@ -121,6 +122,11 @@ flag, endpoint, provider call or log file is added. Each record contains:
   `output_validation_internal_error` in `answer_failure_reason`; no field/value is retained. A provider 200 followed by application rejection is distinct
   from a failed model call. A cached cooldown block has no provider status and dispatch
   false. Timing includes preflight/SDK parsing; it is not server compute time.
+- HTTP 400 adds a per-call `provider_error_category`: exact `json_validate_failed`,
+  `tool_use_failed` or `context_length_exceeded`, otherwise `unclassified_bad_request`.
+  Other calls retain null. Only the SDK's parsed `error.code` is inspected; messages,
+  failed generations, raw bodies and arbitrary codes are never copied into diagnostics.
+  This field does not change public errors or retries and cannot diagnose older logs.
 
 No prompt, question/history, passage, generated/rejected response, reasoning text,
 credential, personal data or raw exception is logged. Metadata is scoped to the worker
@@ -136,8 +142,8 @@ A completed worker record is not proof the caller received it after an API timeo
 A confirmed numeric Retry-After now displays a live countdown and disables send/retry
 until expiry, including after clearing chat. Expiry sends nothing automatically. No
 usable timing means no invented delay. Backend monotonic cooldown remains authoritative
-across tabs/reloads. Retry is still a new full turn: after second-stage failure it
-reruns routing before RAG, spending additional quota. No resume/cache was added.
+across tabs/reloads. Retry is a new retrieval and single-call RAG turn, spending additional
+quota. No resume/cache was added.
 
 ### Usage restriction audit — current interactive policy
 
@@ -149,12 +155,12 @@ reruns routing before RAG, spending additional quota. No resume/cache was added.
 | TPM safety deduction | 452 tokens below confirmed 8,000 | Removed | Arbitrary quota headroom |
 | Schema/framing accounting | One token/overhead byte plus 1,024 framing per call | Tokenize messages and overhead; no fabricated framing charge | Sizing estimate, not guaranteed provider count or rate ledger |
 | Per-call input/total sizing | 5,500 input / 7,548 total reserved | At most 8,000 estimated input + requested completion | Avoid predictably oversized single requests under confirmed TPM; not a model context-window claim |
-| Combined two-call quota | 7,548 tokens, 64 KiB, configured shared completion | Removed | Each call fits independently; estimates/usage still aggregate; no local minute/day admission |
-| Model calls per turn | At most two | Retained | One routing call for fixed conversation; routing plus RAG for security, no repair/agent loop |
-| Completion | Configured 1–2,048, evidence capped at 1,024; draft 256/review 128 | Configured 1–2,048 **per call**, evidence uses full configured allowance; routing up to 512; approval call removed | Resource/output bounds, not Groq maximum output; small structured-stage caps limit cost |
+| Combined two-call quota | 7,548 tokens, 64 KiB, configured shared completion | Removed | Single request sizing; no aggregate turn accounting or local minute/day admission |
+| Model calls per turn | At most two | One evidence call | Router/general/free-refusal paths removed; no repair/agent loop |
+| Completion | Configured 1–2,048, evidence capped at 1,024; draft 256/review 128 | Configured 1–2,048 for the single evidence call | Resource/output bounds, not Groq maximum output; small structured-stage caps limit cost |
 | Question | 4,096 code points | 8,192 code points | Bounded input/privacy processing, twofold increase |
 | History | Two exchanges / four turns, 1,500 each / 3,000 total code points | Ten exchanges / 20 turns, 8,192 each / 12,000 total | Bounded recent memory and repeated transmission cost, no conversation-lifetime limit |
-| Conversation | Historical generated draft | Six application-controlled response codes | No arbitrary uncited model prose; fixed English text |
+| Conversation | Historical generated draft/review, then fixed codes | Removed uncited channel | [Evidence-bound output](SECURITY_AND_EVALUATION.md#evidence-bound-output--phase-75) |
 | HTTP question body | 8 KiB | 64 KiB | Pre-parse allocation/UTF-8 bound, including malicious lengths/streaming |
 | Provider request/response | 64 KiB each | Retained per call | Bounded serialization/output/privacy work; schema drift independently checked |
 | Concurrent operations / intake | One active operation, four body handlers; Uvicorn eight connections | Retained; local busy is 503 | Protect local embedding/DB/memory and avoid duplicate dispatch; not rate quota |
@@ -244,18 +250,14 @@ Frontend checks remain `npm test`, `npm run typecheck` and `npm run build` from
 Do not run it in an enabled session. Live smoke testing remains an operator action.
 
 
-Phase 7.4 replaces the former natural draft/approval path with an enum selecting
-bounded application-controlled conversation text. The approval model/schema is removed.
-Conversation uses one routing call; substantive guidance, tests, compliance, summaries
-and security translations use routing plus the existing verified RAG call. No additional
-calls, repair or fallback is introduced. Privacy and source gates remain unchanged.
-Fixed conversational responses are currently English; a misroute can produce irrelevant
-fixed text but cannot authorize arbitrary uncited advice. Healthy local resources are
-still required. Restart the backend after changes; no new live acceptance is claimed.
+Phase 7.5 uses one evidence-bound call after hybrid retrieval; no initial router or
+uncited answer channel. [Pipeline](SYSTEM_DESIGN.md#question-answering-pipeline) and
+[release contract](SECURITY_AND_EVALUATION.md#evidence-bound-output--phase-75) are authoritative.
+Healthy resources, startup opt-in and existing source policy remain required.
+Restart the backend after changes; no new live acceptance is claimed.
 
-Security follow-ups and translations require fresh evidence/current citations. This removes
-the known free-prose conversational bypass mechanism; it does not establish semantic scope,
-source entailment or prompt-injection resistance. Generated claims may use the requested
+Security follow-ups and translations are instructed to use fresh evidence/current citations;
+semantic relevance and source entailment remain unproven. Generated claims may use the requested
 language; citation excerpts remain original text. Successful context survives temporary failures with earlier
 application facts explicitly marked unconfirmed. Failed input is never automatically replayed;
 current/later restatements take precedence, successful explicit retry resolves its failed
@@ -263,8 +265,8 @@ chain, and reset/reload clears context. These hints never grant source permissio
 privacy. Incomplete model output has a specific safe error; no settings/retry policy changed.
 
 Existing controlled evaluators call the preserved single-call RAG/provider interfaces.
-They must not be reused blindly for the two-stage conversational path: a new controlled
-run must explicitly pace and count each provider stage under fresh scope/quota approval.
+New controlled runs still require explicit scope/quota approval; historical results and
+conservative evaluator sizing/pacing are not recalculated by interactive changes.
 There is no automatic sleep, retry, repair or inference-enabled fallback in the API.
 
 

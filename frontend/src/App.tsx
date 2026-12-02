@@ -155,7 +155,7 @@ export default function App() {
         <div className={`safety-note${backend.generationEnabled ? ' live' : ''}`}>
           {backend.generationEnabled === true ? (
             <><strong>Local live inference is enabled.</strong> Questions, recent context and selected source excerpts
-              are sent to Groq. Up to two model calls per turn; Groq request and token limits apply.</>
+              are sent to Groq. One evidence-bound model call per turn; Groq request and token limits apply.</>
           ) : backend.generationEnabled === false ? (
             <><strong>Live inference is disabled.</strong> Enablement requires the explicit backend startup opt-in.</>
           ) : (

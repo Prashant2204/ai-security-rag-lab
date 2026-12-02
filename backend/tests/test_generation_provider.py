@@ -441,15 +441,11 @@ def diagnostic_records(caplog):
             if record.name == 'uvicorn.error' and record.getMessage().startswith('development_inference ')]
 
 
-@pytest.mark.parametrize('model,answer,purpose', [
-    (provider.RouteDecision, {'reply': 'greeting', 'query': ''}, 'routing'),
-    (provider.GenerationResponse, ANSWER, 'rag_generation'),
-])
-def test_development_diagnostics_capture_only_allowlisted_metadata(caplog, model, answer, purpose):
+def test_development_diagnostics_capture_only_allowlisted_metadata(caplog):
     from app.generation.diagnostics import development_diagnostics
     caplog.set_level(logging.INFO, logger='uvicorn.error')
     def handler(request):
-        data = json.loads(completion(answer).content)
+        data = json.loads(completion(ANSWER).content)
         return httpx.Response(200, json=data, headers={
             'x-ratelimit-limit-requests': '1000', 'x-ratelimit-remaining-requests': '998',
             'x-ratelimit-limit-tokens': '8000', 'x-ratelimit-remaining-tokens': '7000',
@@ -457,12 +453,13 @@ def test_development_diagnostics_capture_only_allowlisted_metadata(caplog, model
             'x-private': SYNTHETIC_KEY})
     with development_diagnostics():
         asyncio.run(generate_structured([HumanMessage(content='PRIVATE_PROMPT_TEXT')], settings(),
-            response_model=model, mock_transport=httpx.MockTransport(handler)))
+            mock_transport=httpx.MockTransport(handler)))
     record, = diagnostic_records(caplog)
     call, = record['calls']
     assert record['outcome'] == 'completed' and record['failed_call'] is None
-    assert call['purpose'] == purpose and call['index'] == 1 and call['dispatched']
+    assert call['purpose'] == 'rag_generation' and call['index'] == 1 and call['dispatched']
     assert call['provider_status'] == 200 and call['duration_ms'] >= 0
+    assert call['provider_error_category'] is None
     assert call['finish_reason'] == 'stop'
     assert call['usage'] == record['usage'] == {'prompt_tokens': 100, 'completion_tokens': 50, 'total_tokens': 150,
         'reasoning_tokens': None, 'cached_tokens': None}
@@ -473,33 +470,81 @@ def test_development_diagnostics_capture_only_allowlisted_metadata(caplog, model
         assert private not in caplog.text
 
 
-@pytest.mark.parametrize('fail_at', [1, 2])
 @pytest.mark.parametrize('failure', ['429', 'incomplete'])
-def test_development_diagnostics_identify_failed_call_with_usage_or_unknown(caplog, fail_at, failure):
+def test_development_diagnostics_identify_failed_call_with_usage_or_unknown(caplog, failure):
     from app.generation.diagnostics import development_diagnostics
     caplog.set_level(logging.INFO, logger='uvicorn.error')
     calls = []
     def handler(request):
         calls.append(1)
-        if len(calls) == fail_at and failure == '429':
+        if failure == '429':
             return httpx.Response(429, json={'error': {'message': SYNTHETIC_KEY}}, headers={'retry-after': '2'})
-        model = json.loads(request.content)['response_format']['json_schema']['name']
-        value = {'reply': '', 'query': 'Tool permissions'} if model == 'RouteDecision' else ANSWER
-        return completion(value, finish='length' if len(calls) == fail_at else 'stop')
+        return completion(ANSWER, finish='length')
     async def invoke():
-        for model in (provider.RouteDecision, provider.GenerationResponse):
-            await generate_structured(MESSAGES, settings(), response_model=model, mock_transport=httpx.MockTransport(handler))
+        await generate_structured(MESSAGES, settings(), mock_transport=httpx.MockTransport(handler))
     with pytest.raises(GenerationError), development_diagnostics():
         asyncio.run(invoke())
     record, = diagnostic_records(caplog)
     call = record['calls'][-1]
-    assert len(calls) == fail_at and record['failed_call'] == fail_at
-    assert record['last_call'] == fail_at and record['failure_location'] == 'model_call'
+    assert len(calls) == 1 and record['failed_call'] == 1
+    assert record['last_call'] == 1 and record['failure_location'] == 'model_call'
     assert call['provider_status'] == (429 if failure == '429' else 200)
     assert call['failure_reason'] == ('provider_rate_limited' if failure == '429' else 'generation_incomplete')
+    assert call['provider_error_category'] is None
     assert call['finish_reason'] == (None if failure == '429' else 'length')
-    assert record['usage']['total_tokens'] == (None if failure == '429' else 150 * fail_at)
+    assert record['usage']['total_tokens'] == (None if failure == '429' else 150)
     assert SYNTHETIC_KEY not in caplog.text
+
+
+@pytest.mark.parametrize('category', ['json_validate_failed', 'tool_use_failed', 'context_length_exceeded'])
+def test_http400_category_is_private_allowlisted_and_has_no_raw_content(caplog, capsys, category):
+    from app.generation.diagnostics import development_diagnostics
+    caplog.set_level(logging.INFO, logger='uvicorn.error')
+    calls = []
+    def handler(request):
+        calls.append(1)
+        return httpx.Response(400, json={'error': {'code': category,
+            'message': SYNTHETIC_KEY + ' PRIVATE_USER_TEXT', 'type': 'PRIVATE_ERROR_TYPE',
+            'failed_generation': 'PRIVATE_GENERATED_TEXT', 'param': 'PRIVATE_PARAMETER'}})
+    async def invoke():
+        await generate_structured(MESSAGES, settings(), mock_transport=httpx.MockTransport(handler))
+    with pytest.raises(GenerationError, match='^generation_request_rejected$') as caught, development_diagnostics():
+        asyncio.run(invoke())
+    record, = diagnostic_records(caplog)
+    call = record['calls'][-1]
+    assert len(calls) == 1 and record['failed_call'] == 1
+    assert call['provider_status'] == 400 and call['provider_error_category'] == category
+    assert call['purpose'] == 'rag_generation'
+    assert call['usage']['total_tokens'] is None and record['failure_location'] == 'model_call'
+    assert call['failure_reason'] == record['failure_reason'] == 'generation_request_rejected'
+    assert vars(caught.value) == {} and caught.value.__cause__ is None
+    for private in (SYNTHETIC_KEY, 'PRIVATE_USER_TEXT', 'PRIVATE_ERROR_TYPE',
+                    'PRIVATE_GENERATED_TEXT', 'PRIVATE_PARAMETER'):
+        assert private not in caplog.text and private not in str(caught.value)
+    assert capsys.readouterr() == ('', '')
+    with development_diagnostics():
+        run(lambda request: completion())
+    assert diagnostic_records(caplog)[-1]['calls'][0]['provider_error_category'] is None
+
+
+@pytest.mark.parametrize('body', [
+    {}, None, {'error': None}, {'error': []}, {'error': 'PRIVATE_USER_TEXT'},
+    {'error': {'code': None}}, {'error': {'code': []}}, {'error': {'code': {'private': 'PRIVATE_USER_TEXT'}}},
+    {'error': {'code': 'PRIVATE_USER_TEXT'}},
+    {'error': {'code': 'json_validate_failed PRIVATE_USER_TEXT'}},
+    {'code': 'json_validate_failed'}, '<html>PRIVATE_USER_TEXT</html>',
+])
+def test_http400_unknown_or_malformed_category_never_copies_provider_values(caplog, body):
+    from app.generation.diagnostics import development_diagnostics
+    caplog.set_level(logging.INFO, logger='uvicorn.error')
+    def handler(request):
+        return httpx.Response(400, text=body) if isinstance(body, str) else httpx.Response(400, json=body)
+    with pytest.raises(GenerationError, match='^generation_request_rejected$'), development_diagnostics():
+        run(handler)
+    record, = diagnostic_records(caplog)
+    assert record['calls'][0]['provider_error_category'] == 'unclassified_bad_request'
+    assert record['calls'][0]['provider_status'] == 400
+    assert 'PRIVATE_USER_TEXT' not in caplog.text
 
 
 def test_development_diagnostics_sanitize_unknown_failures_and_reset_scope(caplog):

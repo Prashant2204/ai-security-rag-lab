@@ -92,6 +92,8 @@ A compliance-proof question can be answered negatively with cited verification r
 never certify the user's system or infer a verdict from absent code, configuration or test evidence.
 Omit unsupported details and guarantees. Do not fill missing evidence from prior knowledge or
 omitted passages. If sources conflict, cite both and acknowledge uncertainty, never choose by rank.
+For requests outside AI security or without supporting evidence, use insufficient_evidence
+with no claims. Do not answer from general knowledge.
 Read-only attack questions are legitimate. Return no uncited advice or internal reasoning."""
 
 PROMPT = ChatPromptTemplate.from_messages([
@@ -213,7 +215,10 @@ def validate_conversation(question: str, history: list | None, settings: GroqSet
         raise GenerationError("invalid_generation_input") from None
     for turn in turns:
         educational = turn.role == "user" and EDUCATIONAL_QUESTION.fullmatch(turn.text) is not None
-        validate_outbound_text(turn.text, settings, check_instructions=not educational)
+        # Assistant prose can quote attacks that passed visible-output validation.
+        # It remains untrusted JSON data, with all privacy/Unicode checks intact.
+        validate_outbound_text(turn.text, settings,
+                               check_instructions=turn.role == "user" and not educational)
     educational = isinstance(question, str) and EDUCATIONAL_QUESTION.fullmatch(question) is not None
     validate_outbound_text(question, settings, check_instructions=not educational)
     if turns:
@@ -234,7 +239,6 @@ def prepare_request(
     store: InMemoryVectorStore | Retriever, question: str, settings: GroqSettings, *,
     authorized_sources: frozenset[tuple[str, str, str]] = AUTHORIZED_GROQ_SOURCES,
     history: list | None = None,
-    retrieval_query: str | None = None,
 ) -> dict:
     """Prepare validated messages and a separate local label/provenance map.
 
@@ -247,9 +251,6 @@ def prepare_request(
     # Deterministic context composition, unchanged retriever/ranking. Assistant
     # output never enters the retrieval query; token overflow rejects, not clips.
     query = "\n".join([t.text for t in turns if t.role == "user" and not t.unconfirmed] + [question])
-    if retrieval_query is not None:
-        validate_outbound_text(retrieval_query, settings)
-        query = retrieval_query  # Search hint only; original question/facts remain in messages.
     response = retrieve(store, query, k=5)
     try:
         results = response["results"]
@@ -284,7 +285,7 @@ def prepare_request(
         raise GenerationError("invalid_prompt_evidence") from None
 
 
-def select_passages(prepared: dict, settings: GroqSettings, turn) -> dict:
+def select_passages(prepared: dict, settings: GroqSettings) -> dict:
     """Pack whole existing spans in rank order; never alter text or provenance.
 
     All original candidates must already have passed authorization, privacy and
@@ -304,8 +305,7 @@ def select_passages(prepared: dict, settings: GroqSettings, turn) -> dict:
 
     def fits():
         try:
-            counted = budget.request_budget(provider.request_content(messages(), settings), settings, interactive=True)
-            turn.check(counted)
+            budget.request_budget(provider.request_content(messages(), settings), settings, interactive=True)
             return True
         except GenerationError as error:
             if str(error) != "generation_input_budget_exceeded":

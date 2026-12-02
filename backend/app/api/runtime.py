@@ -8,14 +8,14 @@ import httpx
 from pydantic import ValidationError
 
 from app.embeddings.assets import EmbeddingError
-from app.generation import conversation, prompts, rag
+from app.generation import prompts, rag
 from app.generation.provider import GenerationError, GroqSettings
 from app.generation.local_policy import LiveSession
 from app.generation.diagnostics import development_diagnostics, _turn_failure
 from app.storage import StorageError
 from .schemas import QuestionResponse
 
-QUESTION_DEADLINE_SECONDS = 65.0  # Shared by both calls; never wait/queue for quota.
+QUESTION_DEADLINE_SECONDS = 65.0  # Whole pipeline; never wait/queue for quota.
 READY_DEADLINE_SECONDS = 12.0
 
 
@@ -49,7 +49,7 @@ def generation_error(error: GenerationError) -> ApiError:
     if code == "generation_incomplete":
         return ApiError(502, "generation_incomplete")
     if code in {"invalid_citation", "invalid_answer", "invalid_generation_response",
-                "unsafe_generation_output", "generation_usage_budget_exceeded", "invalid_routing_response",
+                "unsafe_generation_output", "generation_usage_budget_exceeded",
                 "generation_budget_drift"}:
         return ApiError(502, "invalid_answer")
     if code in {"invalid_evidence_provenance", "invalid_prompt_evidence", "retrieval_failed",
@@ -93,13 +93,13 @@ class Resources:
     def answer(self, question, history=None):
         try:
             prompts.validate_conversation(question, history, self.settings)
-            self.ready()  # A routing call must not precede known dependency failure.
+            self.ready()
             if self.mock_transport is None and not self.generation_enabled:
                 raise GenerationError("external_transmission_not_approved")
-            result = asyncio.run(conversation.answer_turn(
+            result = asyncio.run(rag.answer_question(
                 self.retriever, question, self.settings, self.records, self.pages,
                 authorized_sources=self.authorized_sources, mock_transport=self.mock_transport,
-                live_session=self.live_session, history=history))
+                live_session=self.live_session, history=history, interactive=True))
             return QuestionResponse.model_validate(result, strict=True)
         except ApiError:
             raise
@@ -140,7 +140,8 @@ def load_resources() -> Resources:
         sources = load_sources(PROJECT_ROOT / "data/sources.json")
         root = PROJECT_ROOT / "data/processed"
         model = LocalEmbeddings()
-        retriever = PostgresRetriever(connection, model, sources, root)
+        retriever = PostgresRetriever(connection, model, sources, root, source_scope=(
+            prompts.LOCAL_INTERACTIVE_SOURCES if settings.local_live_inference_enabled else None))
         records, pages = rag.load_references(sources, root)
         _validate_reference_binding(retriever, records)
         load_tokenizer()

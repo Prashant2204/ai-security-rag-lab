@@ -86,13 +86,14 @@ _FAILURE_CODES = frozenset({
     'invalid_generation_response', 'invalid_generation_input', 'invalid_generation_request',
     'invalid_generation_endpoint', 'generation_input_budget_exceeded', 'generation_budget_drift',
     'generation_usage_budget_exceeded', 'external_transmission_not_approved',
-    'unsafe_generation_logging_configuration', 'invalid_routing_response', 'invalid_citation',
+    'unsafe_generation_logging_configuration', 'invalid_citation',
     'invalid_answer', 'unsafe_generation_output', 'outbound_sensitive_data',
     'outbound_suspicious_content', 'source_transmission_not_authorized',
     'dependencies_unavailable', 'invalid_evidence_provenance', 'invalid_prompt_evidence',
     'embedding_token_limit', 'retrieval_failed', 'invalid_transmission_policy', 'internal_error',
 })
 _TOKEN_FIELDS = ('prompt_tokens', 'completion_tokens', 'total_tokens', 'reasoning_tokens', 'cached_tokens')
+PROVIDER_ERROR_CATEGORIES = frozenset({'json_validate_failed', 'tool_use_failed', 'context_length_exceeded'})
 
 
 def _failure_code(value):
@@ -151,10 +152,9 @@ def diagnose_model_call(function):
         turn = _development_turn.get()
         if turn is None:
             return await function(*args, **kwargs)
-        purpose = {'RouteDecision': 'routing', 'GenerationResponse': 'rag_generation'}.get(
-                       getattr(kwargs.get('response_model'), '__name__', 'GenerationResponse'), 'unknown')
-        call = {'index': len(turn['calls']) + 1, 'purpose': purpose, 'dispatched': False,
-                'provider_status': None, 'finish_reason': None, 'rate_limits': {}, 'usage': dict.fromkeys(_TOKEN_FIELDS),
+        call = {'index': len(turn['calls']) + 1, 'purpose': 'rag_generation', 'dispatched': False,
+                'provider_status': None, 'provider_error_category': None,
+                'finish_reason': None, 'rate_limits': {}, 'usage': dict.fromkeys(_TOKEN_FIELDS),
                 'failure_reason': None, 'estimated_input_tokens': None, 'requested_completion_tokens': None}
         turn['calls'].append(call)
         token = _development_call.set(call)
@@ -177,6 +177,14 @@ def _call_dispatched(budget):
         call['dispatched'] = True
         call['estimated_input_tokens'] = budget['reserved_input_tokens']
         call['requested_completion_tokens'] = budget['reserved_completion_tokens']
+
+
+def _provider_bad_request(code):
+    """Only fixed categories enter diagnostics; no provider message/body is retained."""
+    call = _development_call.get()
+    if call is not None:
+        call['provider_error_category'] = (code if type(code) is str and code in PROVIDER_ERROR_CATEGORIES
+                                           else 'unclassified_bad_request')
 
 
 def _provider_response(status, headers):

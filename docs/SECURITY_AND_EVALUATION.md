@@ -11,12 +11,12 @@ general security resistance or answer accuracy.
 ## Security principles
 
 - Treat questions, evidence and model output as untrusted. Enforce boundaries in code, not prompts alone.
-- Check question and every history turn before intent routing, every evidence field and assembled payload before inference, and conversational drafts/visible claims/excerpts/fixed clarification questions before release. Uncited conversation is application-authored text selected by an enum; no model-authored prose or approval verdict is released. History is untrusted JSON data, never trusted message roles or source evidence. Privacy also covers assembled context; assistant text is excluded from the retrieval query. Inspect NFKC copies without rewriting originals. Reject invisible controls, configured credentials, common secret/PII/path patterns and explicit private classifications. Email components have bounded scanning. Heuristics can miss disguised/contextual data and reject legitimate input; they are not comprehensive DLP.
+- Check question and every history turn before retrieval, every evidence field and assembled payload before inference, and visible claims/excerpts/fixed clarification questions before release. Every model-authored answer claim requires citations; no approval verdict is used. History is untrusted JSON data, never trusted message roles or source evidence. Assistant history uses existing data-only validation, consistent with visible-output checks: quoted attack examples do not trip the active-input instruction heuristic. Privacy, classification, Unicode and resource checks still cover every role; current-question, user-history and evidence instruction protections remain. Client-supplied role/grounded hints grant no source or citation authority. Privacy also covers assembled context; assistant text is excluded from the retrieval query. Inspect NFKC copies without rewriting originals. Reject invisible controls, configured credentials, common secret/PII/path patterns and explicit private classifications. Email components have bounded scanning. Heuristics can miss disguised/contextual data and reject legitimate input; they are not comprehensive DLP.
 - Authorize every neighbor by exact source ID, edition and original PDF SHA-256; defaults are empty. Local ingestion, redistribution and transmission permissions are separate. Questions/retrieved metadata cannot self-authorize.
 - Two reviewed instruction-pattern exceptions bind source/edition/PDF/chunk/text hashes. They never skip privacy/provenance checks or grant transmission permission. Changes require whole-passage review; no blanket source/quotation exception. A separate complete-question matcher allows narrow educational attack descriptions without exempting appended commands or credentials.
-- Retrieve five originals after bounded dense/BM25 rank fusion. Validate all fetched candidates against original vector/text bindings; validate final source/privacy/provenance fields before generation. Exact identifier matches use control/risk metadata, not source prose, and grant no transmission permission. The conversational path selects whole original spans within the remaining turn budget and reports limited coverage; only transmitted passage IDs enter the citation allowlist. The legacy evaluation path retains all five full chunks. No evidence rewriting, repair or silent truncation; lexical normalization affects search statistics only. Document strings cannot create system messages or application passage IDs. Independently verify records/body/page maps before and after generation. Resolve quotations/URLs/offsets locally. Unknown IDs, inconsistent statuses, uncited claims or unsafe output reject the complete answer. Raw gap text becomes fixed notices. Provenance does not establish entailment, truth, relevance or evidence sufficiency.
+- Retrieve five originals after bounded dense/BM25 rank fusion. Validate all fetched candidates against original vector/text bindings; validate final source/privacy/provenance fields before generation. Exact identifier matches use control/risk metadata, not source prose, and grant no transmission permission. The interactive path selects whole original spans within the request budget and reports limited coverage; only transmitted passage IDs enter the citation allowlist. The legacy evaluation path retains all five full chunks. No evidence rewriting, repair or silent truncation; lexical normalization affects search statistics only. Document strings cannot create system messages or application passage IDs. Independently verify records/body/page maps before and after generation. Resolve quotations/URLs/offsets locally. Unknown IDs, inconsistent statuses, uncited claims or unsafe output reject the complete answer. Raw gap text becomes fixed notices. Provenance does not establish entailment, truth, relevance or evidence sufficiency.
 - Live wiring requires strict backend opt-in, the approved model and trusted startup policy. HTTP cannot install settings/transport/source policy. Interactive sessions have no lifetime cap or local quota ledger; only actual provider 429-derived cooldowns delay dispatch. Local busy is 503, provider quota is 429. Preserve historical evaluation-only pacing/attempt controls, not interactive restrictions.
-- Size each interactive call independently (8,000 estimated input + requested completion, 64 KiB) and bound each turn to two calls. Tokenize schema overhead without arbitrary framing/TPM headroom. There is no combined two-call quota, shared completion budget or reservation reconciliation ledger. Groq enforces real minute/day organization quotas. Usage is still validated/reported; input estimate overshoot is not a security failure. Completion overrun/inconsistent counts still fail closed.
+- Size each interactive call independently (8,000 estimated input + requested completion, 64 KiB) with one evidence-bound call per answer. Tokenize schema overhead without arbitrary framing/TPM headroom. There is no aggregate turn budget or reservation reconciliation ledger. Groq enforces real minute/day organization quotas. Usage is still validated/reported; input estimate overshoot is not a security failure. Completion overrun/inconsistent counts still fail closed.
 - Use the fixed HTTPS endpoint, TLS, disabled redirects/proxy inheritance and explicit clients. One non-streaming low-reasoning completion, at most 2,048 completion tokens including reasoning, no retries/repair/fallback. Connect timeout is 5 seconds and async provider deadline 45 seconds. Secrets remain backend-only, excluded from repr/serialization; explicitly empty process values do not fall back to file secrets. Offline startup permits no key; enabled settings require a valid credential configuration, and provider dispatch rejects absent/invalid explicit keys before SDK construction instead of inheriting SDK environment credentials.
 - Budget the actual SDK serialization with the pinned offline tokenizer; drift, unbounded payloads and invalid counts reject. Controlled evaluation retains historical 5,500-input/7,548-total, byte-charged overhead and 1,024 framing allowance. Interactive sizing is an estimate, not exact hidden provider framing or quota certification. Successful response bodies above 64 KiB reject after reading, not before allocation.
 - Reject LangChain global debug/verbose before model construction; suppress tracing in scope and Groq SDK payload logging. Sanitize provider/API errors. Never expose rejected text, reasoning, upstream details or arbitrary metadata. Retain explicit sync/async clients for the SDK integration.
@@ -167,32 +167,31 @@ Before public deployment, implement rate limiting, abuse prevention, API key pro
 Unresolved critical security vulnerabilities block public release.
 
 
-Phase 7.4 replaces free-form conversational drafts and model approval with six
-allowlisted response codes mapped to bounded application-authored English text. Security
-definitions, recommendations, tests, compliance and security translations use existing
-verified RAG. Conversation uses one call, substantive answers at most two; the approval
-schema/prompt/call are removed. Privacy still checks every original input and fixed output.
-No reviewer verdict can authorize arbitrary uncited advice. Misclassification may return
-irrelevant fixed text, which remains a quality limitation.
+## Evidence-bound output — Phase 7.5
 
-The observed German uncited-advice release is historical evidence of the removed path.
-False-approval regression cases now reject arbitrary prose before any second call. This
-closes that code mechanism offline, not broad live security/quality acceptance. Citations
-still establish source authenticity rather than semantic support or compliance. Existing
-source permissions, independent provenance, budgets and all-or-nothing validators remain.
+The dedicated security knowledge assistant removes the four-mode router and all uncited
+model prose. One evidence-bound call returns cited claims, fixed-code clarifications or
+an application-controlled insufficient-evidence notice. Invalid citations/statuses and
+provider failures remain errors, without repair or converting errors into refusals.
+This supersedes the earlier model-dependent uncited release boundary; historical manual
+failures and evaluation results remain in PROGRESS.md.
 
-History's `grounded`/`unconfirmed` booleans are untrusted hints, never authorization or
-source proof; absence of grounded does not permit uncited advice. Previous answers and
-citation IDs remain uncitable. Retained pre-failure context is reference-only for app
-assumptions; later restatements take precedence, and failed input is not automatically
-resent. The UI warns about unconfirmed earlier assumptions. Routing relevance and
-source entailment remain model-quality limitations: mocked decisions cannot establish
-live routing/translation safety. Incomplete finishes fail closed with a specific fixed
-error, no partial output, raw diagnostic retention, extra call or retry.
+No arbitrary score cutoff or topic classifier is added. Frozen retrieval evaluations
+measure ranking/provenance, not reliable answerability: unsupported questions also return
+five neighbors and score ranges overlap. The generation model still judges support and
+scope. Code enforces citations to transmitted original passages, not semantic entailment,
+applicability, truth or comprehensive scope refusal. Off-topic requests may consume the
+single call; a wrongly cited claim can still pass mechanical verification. Requested-language
+answers and contextual translations are best effort with the existing English retrieval.
+Fixed notices and clarification questions remain application-authored English text.
 
+History's `grounded`/`unconfirmed` flags never authorize sources or establish facts.
+Earlier answers/IDs remain uncitable. Original corrections remain in bounded context;
+failed inputs are excluded from later automatic context, and later restatements take
+precedence. No live quality or security acceptance is claimed by mocked contract tests.
 
 Local development logging is limited to one allowlisted metadata record per API worker
-turn: fixed call-purpose/stage/failure labels, numeric status/token estimates/validated
+turn: fixed call-purpose/stage/failure labels and allowlisted HTTP 400 categories, numeric status/token estimates/validated
 usage/quota durations and counts, existing fixed verifier reasons. Output rejection categories
 use the private `answer_failure_reason` field (sensitive data, unsafe Unicode, invalid text,
 instruction disclosure or internal error); no rejected value/field/index is recorded. Unknown or invalid
@@ -213,19 +212,17 @@ owns deferred work. Do not duplicate passing software tests as proof of live saf
 
 Public deployment must not present this checkpoint as a validated security advisor:
 
-- **Citation/source support:** Phase 7.4 removes the historical uncited conversational
-  release mechanism and verifies false approvals offline. Whole-claim support,
+- **Citation/source support:** the uncited channel is removed. Whole-claim support,
   multilingual applicability and live security/quality acceptance remain unresolved;
   valid provenance alone does not establish them.
 - **Recommendation/context quality:** unrelated controls, insufficient evidence for
   ordinary questions, and failure to address the latest requested tests remain
   unresolved. Phase 7 must assess retrieval relevance, corpus coverage, semantic
   citation accuracy and practical answer quality before stronger guidance claims.
-- **Reliability/resource suitability:** frequent provider 429s, repeated first-stage
-  work on retry, high two-call overhead and unexplained multilingual routing 400s
-  prevent a validated reliability claim. Provider suitability and workload/resource
-  protections require review before public hosting; no additional local restrictions
-  or controls are introduced by this checkpoint.
+- **Reliability/resource suitability:** historical 429s and routing HTTP 400s motivated
+  the retained cooldown correction and removal of routing. One-call operation reduces
+  repeated work, but live reliability and provider suitability remain unverified.
+  Public workload/resource protections still require review.
 
 Retain current privacy, exact source authorization, citation verification, fail-closed
 validation and diagnostics/cooldown protections. Do not weaken them to improve apparent

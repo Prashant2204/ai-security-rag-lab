@@ -81,53 +81,38 @@ class Usage(StrictModel):
 
 
 class Budget(StrictModel):
-    message_tokens: int = Field(ge=0, le=16000)
-    overhead_bytes: int = Field(ge=0, le=131072)
+    message_tokens: int = Field(ge=0, le=8000)
+    overhead_bytes: int = Field(ge=0, le=65536)
     framing_reserve: int = Field(ge=0, le=5500)
-    reserved_input_tokens: int = Field(ge=0, le=16000)
-    reserved_completion_tokens: int = Field(ge=1, le=4096)
-    reserved_total_tokens: int = Field(ge=1, le=16000)
-    request_bytes: int = Field(ge=1, le=131072)
+    reserved_input_tokens: int = Field(ge=0, le=8000)
+    reserved_completion_tokens: int = Field(ge=1, le=2048)
+    reserved_total_tokens: int = Field(ge=1, le=8000)
+    request_bytes: int = Field(ge=1, le=65536)
 
 
 class GenerationMetrics(StrictModel):
     usage: Usage
     budget: Budget
     provider_ms: float = Field(ge=0, allow_inf_nan=False)
-    model_calls: int = Field(default=1, ge=1, le=2)
+    model_calls: Literal[1] = 1
 
     @model_validator(mode="after")
-    def bounded_aggregate(self):
-        if self.model_calls == 1 and self.budget.reserved_input_tokens > 8000:
-            raise ValueError("invalid_generation_budget")
+    def consistent_budget(self):
         if self.budget.reserved_total_tokens != self.budget.reserved_input_tokens + self.budget.reserved_completion_tokens:
             raise ValueError("invalid_generation_budget")
         return self
 
 
 class QuestionResponse(StrictModel):
-    status: Literal["answered", "partial", "insufficient_evidence", "needs_context", "conversation"]
+    status: Literal["answered", "partial", "insufficient_evidence", "needs_context"]
     claims: list[VerifiedClaim]
     clarifications: list[ClarificationCode] = Field(default_factory=list, max_length=3)
     notice: Literal[
         "Some requested information is not supported by the supplied evidence.",
-        "The supplied evidence is insufficient to answer this question.",
+        "I answer AI security questions using the available sources. These sources do not provide enough evidence for this request. Try asking about a security risk, framework or control.",
     ] | None
     generation: GenerationMetrics
-    conversation: str | None = Field(default=None, min_length=1, max_length=4096)
     evidence_limited: bool = False
-
-    @model_validator(mode="after")
-    def conversation_shape(self):
-        if self.status == "conversation" and (
-            not self.conversation or not self.conversation.strip()
-            or self.claims or self.clarifications or self.notice is not None
-            or self.evidence_limited
-        ):
-            raise ValueError("invalid_answer")
-        if self.status != "conversation" and self.conversation is not None:
-            raise ValueError("invalid_answer")
-        return self
 
 
 class ErrorDetail(StrictModel):

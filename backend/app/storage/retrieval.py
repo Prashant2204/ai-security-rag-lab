@@ -29,7 +29,8 @@ class PostgresRetriever:
     """
 
     def __init__(self, connection, model, sources: list[Source], processed_root: Path, *,
-                 expected_chunks: int | None = None):
+                 expected_chunks: int | None = None,
+                 source_scope: frozenset[tuple[str, str, str]] | None = None):
         try:
             self.connection = connection
             self.embedding = model
@@ -69,7 +70,17 @@ class PostgresRetriever:
                     self._entries[cid] = {"ordinal": ordinal, "text": entry["text"],
                                           "metadata": entry["metadata"],
                                           "vector_sha256": vector_hash(entry["vector"])}
-            self._lexical = LexicalIndex(self._entries)
+            # Keep full-corpus bindings/readiness; scope only search eligibility.
+            # None preserves offline evaluation. An empty scope never means all.
+            if source_scope is not None and type(source_scope) is not frozenset:
+                raise EmbeddingError("invalid_retrieval_corpus")
+            eligible = {cid: entry for cid, entry in self._entries.items()
+                        if source_scope is None or tuple(entry["metadata"]["source"][key]
+                            for key in ("source_id", "version", "sha256")) in source_scope}
+            if not eligible:
+                raise EmbeddingError("empty_index")
+            self._eligible = frozenset(eligible)
+            self._lexical = LexicalIndex(eligible)
             self._check_configuration()
         except EmbeddingError:
             raise
@@ -126,7 +137,7 @@ class PostgresRetriever:
             self._check_connection()
             lexical, exact = self._lexical.candidates(question)
             extra = set(lexical) | exact
-            pool = min(max(k, CANDIDATES), len(self._entries))
+            pool = min(max(k, CANDIDATES), len(self._eligible))
             # The existing wrapper alone owns prefixing/token guards. Never re-embed documents.
             query, _ = _vector(self.embedding.embed_query(question))
             self._check_configuration()
@@ -138,7 +149,7 @@ class PostgresRetriever:
                     WITH dense AS (
                         SELECT e.chunk_id FROM knowledge.embeddings e
                         JOIN knowledge.chunks c USING (corpus_id, chunk_id)
-                        WHERE e.corpus_id = %s
+                        WHERE e.corpus_id = %s AND e.chunk_id = ANY(%s)
                         ORDER BY e.embedding <=> %s, c.ordinal LIMIT %s
                     )
                     SELECT c.chunk_id, c.ordinal, c.text, c.body, c.record,
@@ -146,15 +157,15 @@ class PostgresRetriever:
                            e.embedding_text_sha256, e.prepared_input_sha256, e.tokens, e.vector_sha256,
                            e.embedding <=> %s AS distance
                     FROM knowledge.embeddings e JOIN knowledge.chunks c USING (corpus_id, chunk_id)
-                    WHERE e.corpus_id = %s AND
+                    WHERE e.corpus_id = %s AND e.chunk_id = ANY(%s) AND
                         (e.chunk_id IN (SELECT chunk_id FROM dense) OR e.chunk_id = ANY(%s))
                     ORDER BY distance ASC, c.ordinal ASC
-                """, (self.corpus_id, Vector(list(query)), pool,
-                      Vector(list(query)), self.corpus_id, list(extra))).fetchall()
+                """, (self.corpus_id, list(self._eligible), Vector(list(query)), pool,
+                      Vector(list(query)), self.corpus_id, list(self._eligible), list(extra))).fetchall()
                 results, seen = [], set()
                 for rank, row in enumerate(rows, 1):
                     expected = self._entries.get(row["chunk_id"])
-                    if expected is None or row["chunk_id"] in seen:
+                    if expected is None or row["chunk_id"] not in self._eligible or row["chunk_id"] in seen:
                         raise EmbeddingError("invalid_retrieval_result")
                     original = {key: value for key, value in expected["metadata"].items() if key != "embedding"}
                     binding = expected["metadata"]["embedding"]
@@ -176,7 +187,7 @@ class PostgresRetriever:
                 selected = self._lexical.select([r["chunk_id"] for r in results[:pool]], lexical, exact,
                                                 {cid: r["score"] for cid, r in by_id.items()}, k)
                 results = [dict(by_id[cid], rank=rank) for rank, cid in enumerate(selected, 1)]
-                if len(results) != min(k, len(self._entries)):
+                if len(results) != min(k, len(self._eligible)):
                     raise EmbeddingError("invalid_retrieval_result")
             self._check_configuration()
             return {"k": k, "query_tokens": tokens, "configuration_fingerprint": self._fingerprint,

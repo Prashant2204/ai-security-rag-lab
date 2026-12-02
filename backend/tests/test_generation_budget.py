@@ -73,7 +73,7 @@ def test_interactive_actual_usage_is_not_rejected_for_exceeding_an_estimate():
         response['usage'] = {'prompt_tokens': 4000, 'completion_tokens': 50, 'total_tokens': 4050}
         return httpx.Response(200, json=response)
     result = asyncio.run(provider.generate_structured([HumanMessage(content='Synthetic')], settings(),
-        mock_transport=httpx.MockTransport(handler), turn=budget.TurnBudget(2048)))
+        mock_transport=httpx.MockTransport(handler), interactive=True))
     assert result.metrics['usage']['total_tokens'] == 4050
     assert result.metrics['usage']['prompt_tokens'] > result.metrics['budget']['reserved_input_tokens']
 
@@ -212,3 +212,16 @@ def test_real_pinned_tokenizer_compresses_without_truncation():
     literal = tokenizer.encode("<|endoftext|>", add_special_tokens=False)
     assert len(literal.ids) > 1
     assert tokenizer.decode(literal.ids, skip_special_tokens=False) == "<|endoftext|>"
+
+
+def test_sdk_budget_drift_cannot_dispatch_or_consume_a_call(monkeypatch):
+    original = provider.request_content
+    def drift(*args, **kwargs):
+        body = json.loads(original(*args, **kwargs))
+        body["response_format"]["json_schema"]["schema"]["description"] = "Synthetic SDK drift."
+        return json.dumps(body).encode()
+    monkeypatch.setattr(provider, "request_content", drift)
+    with pytest.raises(provider.GenerationError, match="generation_budget_drift"):
+        asyncio.run(provider.generate_structured(
+            [provider.SystemMessage(content="Synthetic"), provider.HumanMessage(content="Synthetic")], settings(),
+            interactive=True, mock_transport=httpx.MockTransport(lambda r: pytest.fail("drift reached HTTP"))))

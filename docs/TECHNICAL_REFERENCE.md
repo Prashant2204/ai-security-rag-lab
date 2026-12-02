@@ -14,8 +14,9 @@ PostgreSQL/pgvector. Controlled Groq inference requires a separate backend start
 opt-in and exact source authorization. Phase 6.3 sends bounded recent text context
 from frontend memory; the backend remains stateless. Fixed clarification codes and
 context/query limits are specified in [the API contract](API.md). Implementation
-has passed review; Phase 6.4 live evaluation stopped at an output-validation failure
-and partial results await review. No overall live-advice improvement is claimed.
+has passed earlier milestone reviews; Phase 7.5's current offline verification is in
+[PROGRESS.md](PROGRESS.md#phase-75--ai-behaviour-and-simplification--2026-12-01).
+Live advisor-quality acceptance remains unresolved.
 Current HTTP serving and persistence do not depend on rebuilding an in-memory
 index at every question; the separate legacy CLI workflows below still do so.
 `npm run preview` inspects the built frontend locally and inherits the Vite API proxy;
@@ -369,9 +370,9 @@ earlier milestones, not the current application.
 
 The [question-answering design](SYSTEM_DESIGN.md#question-answering-pipeline) owns
 `app.generation.rag.answer_question`, preparation, independent original references,
-request-local passage maps and the verifier. Phase 6.5 adds
-`app.generation.conversation.answer_turn` for one response-code/query call, followed by verified RAG only for substantive answers;
-legacy evaluation entry points remain single-call. [Security boundaries](SECURITY_AND_EVALUATION.md#security-principles)
+request-local passage maps and the verifier. Interactive requests now call this same
+single-call entry point with passage packing and interactive sizing; historical evaluators
+retain their default full-chunk/conservative-budget behaviour. The router is removed. [Security boundaries](SECURITY_AND_EVALUATION.md#security-principles)
 own privacy scans, educational-question exceptions, status consistency and output
 checks. [API.md](API.md#contracts) owns the public response schema and fixed notices.
 Important implementation details retained from the former README:
@@ -436,7 +437,11 @@ RUN_LOCAL_GENERATION_TESTS=1 RUN_LOCAL_EMBEDDING_TESTS=1 python -m pytest
 
 Acquisition downloads 27,868,174 bytes from the official `openai/gpt-oss-120b` repository at revision `b5c939de8f754692c1647ca79fbf85e8c1e70f8a`, verifies its pinned SHA-256 and publishes only the verified file under ignored `data/tokenizers/`. No weights, remote Python, API credentials or source text are involved. The tokenizer is from the [Apache-2.0 GPT-OSS repository](https://huggingface.co/openai/gpt-oss-120b); 20B has the same tokenizer hash. Runtime loads locally through the existing `tokenizers` package, with no download, padding, truncation or environment changes. Literal control-marker spellings are counted as ordinary text to avoid undercounting when providers escape them; outbound content is untouched. Default unit tests use a synthetic byte counter and need no downloaded tokenizer. Set both flags above for the complete offline artifact-backed suite.
 
-The evidence model retains cited claims and bounded clarification. Phase 7.4 restricts private routing `reply` to six enum codes selecting application-controlled English text; the old free-prose schema and boolean approval request are removed. Conversation needs one call, security guidance/compliance/translations need routing plus RAG. No reviewer can authorize arbitrary uncited prose. Misclassification may produce irrelevant fixed text; it cannot bypass this release boundary. Grounded/unconfirmed history remains untrusted and cannot authorize sources or establish facts. Citation provenance still does not establish entailment or compliance. The verified RAG result adds `generation`, containing numeric-only `usage` (prompt/completion/total/reasoning/cached counts, null when absent), `budget` reservations and monotonic `provider_ms`. Reasoning is included in completion, not added twice. Unknown provider metadata, identifiers, reasoning and raw errors are not copied. Malformed counts or requested-completion overruns reject the response; historical evaluation also rejects reservation overruns. Interactive input counts are estimates, and valid larger actual usage is recorded. Rejection occurs without retry or partial output. Metrics are returned in memory; local API worker diagnostics now log only allowlisted numeric usage/status/quota/timing and fixed stage/rejection codes to the existing terminal logger, never content. No log file is created by the app; provider timing excludes index setup and caller-side retrieval/citation verification.
+The evidence model retains cited claims and bounded clarification. The single-call pipeline
+is owned by [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md#question-answering-pipeline), and the
+evidence-bound release contract by [SECURITY_AND_EVALUATION.md](SECURITY_AND_EVALUATION.md#evidence-bound-output--phase-75).
+Grounded/unconfirmed history cannot authorize sources or establish facts; citation provenance
+does not establish entailment or compliance. The verified RAG result adds `generation`, containing numeric-only `usage` (prompt/completion/total/reasoning/cached counts, null when absent), `budget` reservations and monotonic `provider_ms`. Reasoning is included in completion, not added twice. Unknown provider metadata, identifiers, reasoning and raw errors are not copied. Malformed counts or requested-completion overruns reject the response; historical evaluation also rejects reservation overruns. Interactive input counts are estimates, and valid larger actual usage is recorded. Rejection occurs without retry or partial output. Metrics are returned in memory; local API worker diagnostics now log only allowlisted numeric usage/status/quota/timing and fixed stage/rejection codes to the existing terminal logger, never content. No log file is created by the app; provider timing excludes index setup and caller-side retrieval/citation verification.
 
 The conservative framing allowance is not exact provider accounting or a shared
 quota guarantee. A detected overrun rejects answer release but cannot undo a

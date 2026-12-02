@@ -23,11 +23,10 @@ export interface Citation {
   source_spans: { pdf_page_number: number; start: number; end: number; excerpt_start: number; excerpt_end: number }[];
 }
 export interface Answer {
-  status: 'answered' | 'partial' | 'insufficient_evidence' | 'needs_context' | 'conversation';
+  status: 'answered' | 'partial' | 'insufficient_evidence' | 'needs_context';
   claims: { text: string; citations: Citation[] }[];
   clarifications: ClarificationCode[];
   notice: string | null;
-  conversation?: string | null;
   evidence_limited?: boolean;
 }
 
@@ -90,7 +89,7 @@ export function conversationHistory(exchanges: { question: string; answer?: Answ
   // clip a turn or skip an oversized recent correction to revive older facts.
   for (const item of completed.slice(-10).reverse()) {
     const answer = item.answer!;
-    const reply = [...(answer.conversation ? [answer.conversation] : []), ...answer.claims.map(claim => claim.text),
+    const reply = [...answer.claims.map(claim => claim.text),
       ...answer.clarifications.map(code => clarificationQuestions[code]), ...(answer.notice ? [answer.notice] : [])].join('\n');
     const uncertainty = item.unconfirmed ? { unconfirmed: true } : {};
     const user: HistoryTurn = { role: 'user', text: item.question, ...uncertainty };
@@ -108,7 +107,7 @@ export function conversationHistory(exchanges: { question: string; answer?: Answ
     history,
     omittedQuestions: exchanges.filter(item => item.answer || item.error !== undefined).length
       - history.filter(turn => turn.role === 'user').length,
-    omittedReplies: exchanges.filter(item => item.answer && (item.answer.conversation || item.answer.claims.length || item.answer.clarifications.length || item.answer.notice)).length
+    omittedReplies: exchanges.filter(item => item.answer && (item.answer.claims.length || item.answer.clarifications.length || item.answer.notice)).length
       - history.filter(turn => turn.role === 'assistant').length,
     failureBoundary: lastFailure >= 0,
   };
@@ -143,21 +142,13 @@ export function parseAnswer(value: unknown): Answer {
     throw new ApiError('invalid_response');
   }
   if (value.status !== 'needs_context' && value.clarifications.length) throw new ApiError('invalid_response');
-  const conversation = value.conversation ?? null;
-  if ((conversation !== null && (typeof conversation !== 'string' || !conversation.trim()
-      || Array.from(conversation).length > 4096))
-    || Object.hasOwn(value, 'conversation_codes')
-    || (value.status !== 'conversation' && conversation !== null)
+  if (Object.hasOwn(value, 'conversation') || Object.hasOwn(value, 'conversation_codes')
     || (value.evidence_limited !== undefined && typeof value.evidence_limited !== 'boolean')) throw new ApiError('invalid_response');
   const notices = {
     partial: 'Some requested information is not supported by the supplied evidence.',
-    insufficient_evidence: 'The supplied evidence is insufficient to answer this question.',
+    insufficient_evidence: 'I answer AI security questions using the available sources. These sources do not provide enough evidence for this request. Try asking about a security risk, framework or control.',
   };
   switch (value.status) {
-    case 'conversation':
-      if (value.notice !== null || value.claims.length !== 0 || value.clarifications.length !== 0 || conversation === null
-        || value.evidence_limited === true) throw new ApiError('invalid_response');
-      break;
     case 'needs_context':
       if (value.notice !== null || value.clarifications.length === 0) throw new ApiError('invalid_response');
       break;
@@ -178,7 +169,6 @@ export function parseAnswer(value: unknown): Answer {
   // Generation metrics are intentionally not shown. Only validated display fields are returned.
   return { status: value.status as Answer['status'], notice: value.notice as string | null,
     claims: value.claims as Answer['claims'], clarifications: value.clarifications as ClarificationCode[],
-    ...(conversation !== null ? { conversation: conversation as string } : {}),
     ...(value.evidence_limited !== undefined ? { evidence_limited: value.evidence_limited as boolean } : {}) };
 }
 async function request(path: string, timeout: number, signal: AbortSignal, body?: string): Promise<unknown> {

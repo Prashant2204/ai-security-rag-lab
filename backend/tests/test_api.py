@@ -15,7 +15,7 @@ import pytest
 
 from app.api import runtime
 from app.embeddings import assets, local
-from app.generation import budget, provider, rag
+from app.generation import budget, prompts, provider, rag
 from app.ingestion import pdf
 from app.ingestion.chunking import chunk_document
 from app.main import create_app
@@ -52,9 +52,10 @@ def api_case(db, parameters, root, monkeypatch, model):
         return model
 
     original = retrieval.PostgresRetriever
-    def retriever(*args):
+    def retriever(*args, **kwargs):
+        case.retrieval_scope = kwargs.get("source_scope")
         case.counts["retriever"] += 1
-        return original(*args, expected_chunks=5)
+        return original(*args, expected_chunks=5, **kwargs)
 
     def respond(request):
         case.calls.append(json.loads(request.content))
@@ -66,13 +67,6 @@ def api_case(db, parameters, root, monkeypatch, model):
         if case.mode == "provider_error":
             return httpx.Response(503, json={"error": {"message": "private upstream details"}})
         data = json.loads(case.calls[-1]["messages"][1]["content"])
-        if case.calls[-1]["response_format"]["json_schema"]["name"] == "RouteDecision":
-            query = "\n".join([t["text"] for t in data.get("history", []) if t["role"] == "user"] + [data["question"]])
-            answer = {"reply": "", "query": query}
-            return httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": {
-                "role": "assistant", "content": json.dumps(answer)}}],
-                "usage": {"prompt_tokens": 100, "completion_tokens": 50, "total_tokens": 150}},
-                headers=getattr(case, "response_headers", {}))
         answer = response_for(data)
         if case.mode in {"partial", "insufficient_evidence"}:
             answer.update(status=case.mode, gaps=["UNCITED_PRIVATE_GAP"])
@@ -95,6 +89,8 @@ def api_case(db, parameters, root, monkeypatch, model):
     monkeypatch.setattr(local, "LocalEmbeddings", model_loader)
     monkeypatch.setattr(retrieval, "PostgresRetriever", retriever)
     monkeypatch.setattr(provider, "load_settings", lambda: SETTINGS)
+    monkeypatch.setattr(prompts, "LOCAL_INTERACTIVE_SOURCES",
+                        frozenset({(source.source_id, source.version, source.sha256)}))
     def deny(*args, **kwargs):
         pytest.fail("API integration test reached live HTTP transport")
     monkeypatch.setattr(httpx.HTTPTransport, "handle_request", deny)
@@ -127,15 +123,16 @@ def test_http_success_partial_abstention_reuse_and_shutdown(api, capfd, caplog):
             result = response.json()
             assert result["status"] == mode and response.headers["cache-control"] == "no-store"
             assert "UNCITED_PRIVATE_GAP" not in response.text
-            assert result["generation"]["usage"]["total_tokens"] == 300
+            assert result["generation"]["usage"]["total_tokens"] == 150
             for claim in result["claims"]:
                 for citation in claim["citations"]:
                     for span in citation["source_spans"]:
                         page = api.resources.pages[citation["source_id"], span["pdf_page_number"]]
                         assert page[span["start"]:span["end"]] == citation["excerpt"][span["excerpt_start"]:span["excerpt_end"]]
+        assert api.retrieval_scope is None
         assert api.counts == {"model": 1, "connection": 1, "retriever": 1}
         assert logging.getLogger("uvicorn.access").disabled is True
-        assert len(api.calls) == 6 and len(api.model.calls) == documents_before
+        assert len(api.calls) == 3 and len(api.model.calls) == documents_before
         assert api.opened[0].execute("SHOW statement_timeout").fetchone()["statement_timeout"] == "5s"
         schema = client.get("/openapi.json").json()
         assert schema["components"]["schemas"]["QuestionRequest"]["additionalProperties"] is False
@@ -214,7 +211,7 @@ def test_generation_failures_release_no_partial_or_private_output(api, mode, cod
     with TestClient(api.app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 50000)) as client:
         response = client.post("/api/v1/questions", json={"question": QUESTION})
         assert response.status_code == 502 and response.json() == {"error": {"code": code}}
-        assert len(api.calls) == (1 if mode == "provider_error" else 2)  # Route + answer only; no retry/repair/fallback.
+        assert len(api.calls) == 1  # No retry/repair/fallback.
     output = response.text + capfd.readouterr().out + caplog.text
     assert "synthetic-private-value" not in output and "private upstream details" not in output
 
@@ -338,19 +335,19 @@ def test_explicit_local_startup_has_no_artificial_session_limit_and_preserves_pr
     monkeypatch.setattr(provider, "load_settings", lambda: SETTINGS.model_copy(
         update={"local_live_inference_enabled": True}))
     with TestClient(api.app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 50000)) as client:
-        assert api.startup_authorized_sources == prompts.LOCAL_INTERACTIVE_SOURCES
+        assert api.startup_authorized_sources == api.retrieval_scope == prompts.LOCAL_INTERACTIVE_SOURCES
         assert client.get("/ready").json() == {"status": "ready", "generation_enabled": True}
         assert api.resources.live_session.attempts == 0
         assert client.post("/api/v1/questions", json={"question": QUESTION}).status_code == 200
-        assert api.resources.live_session.attempts == 2 and len(api.calls) == 2
+        assert api.resources.live_session.attempts == 1 and len(api.calls) == 1
         assert client.post("/api/v1/questions", json={"question": QUESTION}).status_code == 200
-        assert api.resources.live_session.attempts == 4 and len(api.calls) == 4
+        assert api.resources.live_session.attempts == 2 and len(api.calls) == 2
         api.mode = "provider_rate_limit"
         blocked = client.post("/api/v1/questions", json={"question": QUESTION})
         assert blocked.status_code == 429
         assert blocked.json() == {"error": {"code": "provider_rate_limited"}}
         assert 1 <= int(blocked.headers["retry-after"]) <= 30
-        assert api.resources.live_session.attempts == len(api.calls) == 5
+        assert api.resources.live_session.attempts == len(api.calls) == 3
 
 
 def test_offline_startup_without_key_preserves_privacy_and_default_source_gate(api, monkeypatch):

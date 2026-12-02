@@ -148,7 +148,7 @@ def verify_response(response: GenerationResponse, evidence: dict, records: dict,
         # notices; every model-authored answer claim must pass citation checks.
         notices = {"answered": None, "needs_context": None,
                    "partial": "Some requested information is not supported by the supplied evidence.",
-                   "insufficient_evidence": "The supplied evidence is insufficient to answer this question."}
+                   "insufficient_evidence": "I answer AI security questions using the available sources. These sources do not provide enough evidence for this request. Try asking about a security risk, framework or control."}
         return {"status": response.status, "claims": claims, "notice": notices[response.status],
                 "clarifications": response.clarifications}
     except GenerationError:
@@ -164,29 +164,30 @@ async def answer_question(
     mock_transport: httpx.MockTransport | None = None,
     live_session=None,
     history: list | None = None,
-    retrieval_query: str | None = None,
-    turn=None,
+    interactive: bool = False,
 ) -> dict:
     """Retrieve from the supplied backend, call the gated provider once, verify output.
 
+    interactive is trusted startup code: enable passage packing and per-request sizing;
+    the default preserves historical evaluator accounting, never an HTTP override.
     records/pages are trusted local references from load_references (or synthetic
     test/demo data), never model output. Default real-source approval remains empty.
     """
     from .diagnostics import _observe
     try:
         prepared = prompts.prepare_request(store, question, settings, authorized_sources=authorized_sources,
-                                          history=history, retrieval_query=retrieval_query)
+                                          history=history)
         validate_evidence(prepared["citations"], records, pages)
-        if turn is not None:
-            prepared = prompts.select_passages(prepared, settings, turn)
+        if interactive:
+            prepared = prompts.select_passages(prepared, settings)
         _observe("stage", "generation_failed")
         response = await provider.generate_structured(prepared["messages"], settings,
                                                       mock_transport=mock_transport,
-                                                      live_session=live_session, turn=turn)
+                                                      live_session=live_session, interactive=interactive)
         _observe("stage", "verification_failed")
         verified = verify_response(response, prepared["citations"], records, pages, settings,
                                    allowed_passages=prepared.get("manifest"))
-        if turn is not None:
+        if interactive:
             verified["evidence_limited"] = prepared["evidence_limited"]
         verified["generation"] = response.metrics
         _observe("stage", "verified")

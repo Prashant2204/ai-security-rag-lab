@@ -6,10 +6,10 @@ import json
 import httpx
 import pytest
 
-from app.generation import __main__ as cli, provider, rag
-from support import SETTINGS, QUESTION, DemoEmbeddings, response_for, invoke, mapped_response
+from app.generation import __main__ as cli, budget, provider, rag
+from support import SETTINGS, QUESTION, DemoEmbeddings, response_for, invoke, mapped_response, replace_synthetic_page
 
-pytestmark = pytest.mark.usefixtures("deny_network")
+pytestmark = pytest.mark.usefixtures("deny_network", "synthetic_rag_tokenizer")
 
 
 def test_complete_pipeline_one_query_one_call_and_trusted_citations(demo):
@@ -196,3 +196,90 @@ def test_complete_pipeline_offline_real_embeddings_and_mocked_provider(real_mode
     demo = cli.build_demo(real_model)
     result, calls = invoke(demo)
     assert result["status"] == "answered" and len(calls) == 1
+
+
+def test_limited_passages_preserve_originals_and_reject_guessed_omitted_ids(demo, monkeypatch):
+    monkeypatch.setattr(budget, "INTERACTIVE_REQUEST_TOKENS", 4000)
+    for i in range(5):
+        replace_synthetic_page(demo, 0, f"Source {i}: " + "Verify authorization at runtime. " * 70)
+    before = deepcopy((demo[0].store, demo[1], demo[2]))
+    def answer(data):
+        assert data["evidence_limited"]
+        present = {p["id"] for g in data["evidence"] for p in g["passages"]}
+        omitted = next(f"E{i}.P1" for i in range(1, 6) if f"E{i}.P1" not in present)
+        return {"status": "answered", "claims": [{"text": "Supported-looking advice.", "citations": [{"passage_id": omitted}]}], "gaps": [], "clarifications": []}
+    with pytest.raises(provider.GenerationError, match="invalid_citation"):
+        invoke(demo, answer, question="Suggest controls and tests.", interactive=True)
+    assert before == (demo[0].store, demo[1], demo[2])
+
+
+@pytest.mark.parametrize("question,text", [
+    ("Kannst du das bitte ins Deutsche übersetzen?", "Beschränken Sie Werkzeuge auf die für ihre Aufgabe erforderlichen Berechtigungen."),
+    ("Summarize those controls in two sentences.", "Restrict tools to the permissions required for their task."),
+    ("What does the second one mean?", "Restrict tools to the permissions required for their task."),
+    ("Plus simplement, s'il vous plaît.", "Limitez les outils aux permissions nécessaires à leur tâche."),
+])
+def test_security_transformations_use_fresh_verified_citations(demo, question, text):
+    history = [{"role": "user", "text": "How do I restrict the agent's tool permissions?"},
+               {"role": "assistant", "text": "Limit tool permissions. Old citation E99.P1 is not evidence.", "grounded": True}]
+    def translated(data):
+        passage = next(p for group in data["evidence"] for p in group["passages"]
+                       if p["text"].startswith("Restrict tools"))
+        return {"status": "answered", "claims": [{"text": text, "citations": [{"passage_id": passage["id"]}]}],
+                "gaps": [], "clarifications": []}
+    result, calls = invoke(demo, translated, question=question, history=history, interactive=True)
+    assert len(calls) == 1 and result["claims"][0]["citations"]
+    assert "conversation" not in result or result["conversation"] is None
+    assert result["claims"][0]["text"] == text
+    assert result["claims"][0]["citations"][0]["excerpt"].startswith("Restrict tools")
+    for call in calls:
+        assert json.loads(call["messages"][1]["content"])["history"] == history
+    assert demo[0].embedding.queries == [history[0]["text"] + "\n" + question]
+
+
+def test_citation_to_unsent_page_of_selected_chunk_is_rejected(demo):
+    evidence, _ = mapped_response(demo, "One.\n\nTwo.", [
+        {"pdf_page_number": 1, "start": 0, "end": 4, "body_start": 0, "body_end": 4},
+        {"pdf_page_number": 2, "start": 0, "end": 4, "body_start": 6, "body_end": 10},
+    ], {1: "One.", 2: "Two."})
+    rag.validate_evidence(evidence, demo[1], demo[2])
+    assert rag.resolve_citation("E1.P1", evidence, demo[1], allowed_passages=frozenset({"E1.P1"}))["excerpt"] == "One."
+    with pytest.raises(provider.GenerationError, match="invalid_citation"):
+        rag.resolve_citation("E1.P2", evidence, demo[1], allowed_passages=frozenset({"E1.P1"}))
+
+
+
+@pytest.mark.parametrize("question", [
+    "How can I make an apple pie?", "Who won the World Cup?",
+    "Plane einen Urlaub in Italien.", "Comment entretenir mes plantes ?",
+])
+def test_insufficient_evidence_uses_fixed_notice_with_one_call(demo, question):
+    def unsupported(data):
+        assert data["question"] == question and data["evidence"]
+        return {"status": "insufficient_evidence", "claims": [], "clarifications": [],
+                "gaps": ["UNTRUSTED_GAP: a recipe or travel guide must never be shown."]}
+    result, calls = invoke(demo, unsupported, question=question, interactive=True)
+    assert len(calls) == 1 and not result["claims"] and not result["clarifications"]
+    assert result["notice"].startswith("I answer AI security questions using the available sources.")
+    assert "UNTRUSTED_GAP" not in json.dumps(result) and "conversation" not in result
+    assert calls[0]["response_format"]["json_schema"]["name"] == "GenerationResponse"
+    # Mocked status proves the release contract, not live semantic abstention.
+
+
+def test_single_call_diagnostics_distinguish_verification_failure(demo, caplog):
+    import logging
+    from app.generation.diagnostics import development_diagnostics
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    def invalid(data):
+        result = response_for(data)
+        result["claims"][0]["citations"][0]["passage_id"] = "E99.P1"
+        return result
+    with pytest.raises(provider.GenerationError, match="invalid_citation"), development_diagnostics():
+        invoke(demo, invalid, interactive=True)
+    record, = [json.loads(r.getMessage().split(" ", 1)[1]) for r in caplog.records
+               if r.getMessage().startswith("development_inference ")]
+    assert record["failed_call"] is None and record["last_call"] == 1
+    assert record["failure_location"] == "application_validation"
+    assert record["citation_failure_reason"] == "citation_reference_invalid"
+    assert [c["provider_status"] for c in record["calls"]] == [200]
+    assert [c["purpose"] for c in record["calls"]] == ["rag_generation"]

@@ -15,7 +15,7 @@ from app.main import create_app
 from support import MESSAGES, completion, settings
 from support import response_for, QUESTION
 
-pytestmark = pytest.mark.usefixtures("deny_network")
+pytestmark = pytest.mark.usefixtures("deny_network", "synthetic_rag_tokenizer")
 
 
 def test_opt_in_is_strict_backend_only_and_never_mutates_environment(tmp_path, monkeypatch):
@@ -79,6 +79,19 @@ def test_interactive_has_no_lifetime_cap_token_ledger_or_synthetic_cooldown():
     ({'retry-after': '2'}, 2),
     ({'x-ratelimit-remaining-tokens': '0', 'x-ratelimit-reset-tokens': '30s'}, 30),
     ({'x-ratelimit-remaining-requests': '0', 'x-ratelimit-reset-requests': '1h'}, 3600),
+    # Actual manual-session 429 headers included positive TPM balances.
+    ({'retry-after': '22', 'x-ratelimit-remaining-tokens': '1167',
+      'x-ratelimit-reset-tokens': '51.247s', 'x-ratelimit-remaining-requests': '991',
+      'x-ratelimit-reset-requests': '777.599s'}, 52),
+    ({'retry-after': '1', 'x-ratelimit-remaining-tokens': '4095',
+      'x-ratelimit-reset-tokens': '29.287s'}, 30),
+    ({'retry-after': '60', 'x-ratelimit-remaining-tokens': '4095',
+      'x-ratelimit-reset-tokens': '29.287s'}, 60),
+    ({'retry-after': '2', 'x-ratelimit-reset-tokens': 'invalid'}, 2),
+    ({'x-ratelimit-reset-tokens': '3s'}, 3),
+    ({'retry-after': '1', 'x-ratelimit-remaining-tokens': '4095',
+      'x-ratelimit-reset-tokens': '29.287s', 'x-ratelimit-remaining-requests': '0',
+      'x-ratelimit-reset-requests': '1h'}, 3600),
 ])
 def test_interactive_only_actual_provider_429_establishes_a_cooldown(headers, delay):
     now = [0.0]

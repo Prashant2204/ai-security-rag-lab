@@ -2,6 +2,14 @@
 
 ## Current status
 
+Phase 7.5 is complete and independently approved as a **local portfolio MVP checkpoint**,
+with no commit-blocking regressions. The single-call, evidence-bound security knowledge
+pipeline replaces routing and uncited replies. [Final verification and manual observations](#phase-75--local-portfolio-mvp-checkpoint--2026-12-02)
+record the checkpoint; comprehensive answer-quality/security acceptance and public-service
+readiness remain unresolved. [Current contract](SYSTEM_DESIGN.md#question-answering-pipeline)
+and [release boundary](SECURITY_AND_EVALUATION.md#evidence-bound-output--phase-75)
+supersede historical conversational experiments below.
+
 Phases 0–5.5 are complete; Phase 6 is an implementation milestone with unresolved
 AI quality acceptance. **Phase 6.5 is retained as a local development checkpoint,
 not a live-acceptance or production-readiness milestone.** Keep Groq with
@@ -2276,3 +2284,247 @@ provider exploration, live inference, commits or pushes in this task.
   still accompany unsupported claims; no compliance certification or broad injection
   resistance is established. New reasons cannot reconstruct the old Q5 rejection.
   No live inference, commit or push; public deployment acceptance remains unresolved.
+
+## Phase 7.5 — AI behaviour and simplification — 2026-12-01
+
+- Implemented the approved four private modes in existing `RouteDecision`/`answer_turn`:
+  conversation, general AI/technical, security and refusal. Direct modes release bounded,
+  privacy-checked model text through the existing public `conversation` field after one
+  call; security requires an empty direct reply and retains routing plus verified RAG.
+  Routing instructions provide application identity/capabilities, requested-language
+  replies, latest-user correction precedence and relevant search-hint constraints.
+- Removed the six fixed English replies, code lookup and redundant field checks. No new
+  runtime module, dependency, API status, frontend logic, approval call, retry or layer.
+  Production delta: **34 lines added / 42 removed (net -8)** across **two existing files**.
+  RAG instructions/verifier, query assembly, hybrid retrieval, ID preservation/reference
+  demotion, corpus/model, source policy, budgets, privacy and cooldown logic are unchanged.
+- Reused correction/reset, transformation, compliance, identifier, limited-passage,
+  provider/HTTP/diagnostic cases. Added essential general-AI/German direct-reply and
+  general-translation coverage; adapted existing direct-mode privacy and shape tests.
+  Retained all ten Phase 7.4 false-approval texts as paired regressions: security-mode
+  prose rejects, while the same prose misclassified as general is released. Removed the
+  obsolete fixed-text-only guarantee; no claim of equivalent semantic enforcement.
+- Verification: **514 focused backend tests passed, no skips, 24.26s**, using existing
+  local tokenizer/embedding assets and disposable PostgreSQL/API tests; all provider
+  responses mocked. The earlier **180 passing routing/provider checks** are a subset,
+  not an additional full-suite count. Restricted loopback setup initially failed;
+  authorized local execution completed. **68 frontend tests passed**; TypeScript and
+  production build passed. All **727 protected source/evaluation files** unchanged;
+  provider functions and schemas other than RouteDecision are AST-identical. Diff
+  whitespace and new local documentation links/anchors pass. No live provider inference
+  or evaluation-run replay.
+- Current behaviour and security boundary have canonical owners in SYSTEM_DESIGN and
+  SECURITY_AND_EVALUATION; API/operator/reference/README summaries link them. Requirements
+  now include direct technical explanations and multilingual conversation. Historical
+  results remain unchanged; no new accuracy, token-saving or live-usability claim.
+- Limitations: mode selection, identity accuracy, query constraints, multilingual quality,
+  applicability and whole-claim support remain model-dependent. Misclassification can
+  release uncited security advice; privacy checks are not a semantic classifier. RAG
+  clarification questions remain fixed English, and direct replies retain the existing
+  512-completion-token first-stage cap. Historical German HTTP 400 and rejected
+  Q5 causes remain unknown. Public deployment acceptance remains unresolved. Restart
+  the backend to load changes for separately authorized manual use. No inference-setting
+  changes, new source permissions, commits or pushes.
+
+### Phase 7.5 — Provider cooldown correction — 2026-12-01
+
+- Maintainer-supplied manual diagnostics: **21 turns / 33 provider calls**, eight
+  completed turns and thirteen failures. Routing/direct stage: 17 HTTP 200, two 400,
+  two 429; RAG: three 200 and nine 429. No application-validation failures. Known
+  usage **40,410 tokens** (28,208 routing/direct + 12,202 RAG); rejected-call usage
+  is unknown, not zero. Nine successful routing calls before rejected RAG calls
+  consumed **17,822 reported tokens**. Actual usage is not quota accounting; cache
+  reporting is incomplete. Daily-request headers remained positive (979 at the end);
+  minute-token pressure is strongly supported, but exact provider admission accounting
+  and HTTP 400 causes are not established by these content-free logs.
+- All eleven 429s had positive remaining tokens: Retry-After 1–22s versus token reset
+  29–51s. The interactive rule ignored the longer token reset unless balance was zero.
+  Corrected that condition in existing `LiveSession.observe`: only after an actual
+  429, use the longest valid bounded Retry-After/token-reset; daily-request reset still
+  requires zero remaining requests. Successful responses cannot establish a cooldown.
+  Frontend, historical evaluation pacing, header bounds and no-auto-retry stay unchanged.
+- **Production correction: +1 / -1 line in one existing file** (separate from the
+  preceding Phase 7.5 changes). No caching, quota ledger, dependency or new mechanism.
+  Six cases added to the existing parameterized regression cover observed positive
+  balances, longer Retry-After, malformed/missing headers and daily-request exhaustion.
+  Three cases failed before the fix. Final offline checks: **223 backend tests passed**
+  (admission/provider/conversation/HTTP boundary, mocked providers and pinned tokenizer);
+  **three frontend cooldown tests passed**, 65 unrelated frontend cases deselected.
+  Diff whitespace check passed. No live inference, commits or pushes.
+- Limits: waiting for fuller refill is conservative, not guaranteed provider admission;
+  competing usage or other quota buckets can still reject. Manual retry still repeats
+  routing; bounded successful history is retransmitted, while failed exchanges are
+  excluded from automatic context. HTTP 400s and reported tool/chaining recommendations
+  despite read-only/no-external-tools constraints remain separate unresolved issues.
+  Restart the backend to load this correction; source/model/security policies unchanged.
+
+### Phase 7.5 — Content-free HTTP 400 diagnostics — 2026-12-02
+
+- Latest supplied manual log: three routing HTTP 400s (`generation_request_rejected`),
+  one RAG 429 followed by a successful retry, and no application-validation failures.
+  The provider's rejection category was absent; these logs cannot establish why the
+  apple-pie requests failed rather than producing a polite refusal.
+- The existing BadRequestError handler now inspects only the SDK-parsed `error.code`.
+  Existing per-call diagnostics add `provider_error_category`: exact allowlisted
+  `json_validate_failed`, `tool_use_failed`, `context_length_exceeded`, or fixed
+  `unclassified_bad_request` for unknown/missing/malformed values. Non-400 calls use
+  null. No provider message, failed generation, body, arbitrary value or exception is
+  copied into diagnostics. Internal `generation_request_rejected` and its public
+  HTTP 502 / `generation_failed` mapping remain unchanged.
+- **292 focused offline backend checks passed**, provider HTTP fully mocked with
+  sockets denied in unit modules. Eighteen new cases cover first/second-call rejection,
+  known codes, malformed/unknown values, content omission, fixed public errors and
+  scope reset. Successful/429/incomplete calls retain null categories. All **729
+  protected files** unchanged, including prompts, routing, cooldown, RAG, API schemas,
+  frontend and historical evaluation/source files; provider schemas are AST-identical
+  to the preceding implementation. Diff whitespace check passed.
+- Incremental production delta: **+16 / -2 lines (net +14), two existing files**, relative
+  to the pre-diagnostic working tree. No dependencies, layers, response-schema/prompt/
+  routing changes, retry/fallback, new logger or persistence. Only current diagnostic
+  documentation updated; previous raw reports/results remain unchanged.
+- Restart the backend to receive the new metadata on later separately authorized
+  manual requests. Unknown categories remain deliberately unclassified; allowlisting
+  does not authenticate provider semantics or reconstruct historical errors. Refusal
+  quality, security applicability and the earlier rejection causes remain unresolved.
+  No live inference, commits or pushes.
+
+### Phase 7.5 — Structured scope-refusal instructions — 2026-12-02
+
+- Maintainer confirmed `json_validate_failed` for the apple-pie request during routing.
+  This establishes provider-side JSON/schema failure, not a successful refusal or an
+  application-validation error. The failed field/content is still unknown. Inspection
+  found no contradictory schema branch: refusal already permits a direct reply and empty
+  query. The prompt did not explicitly require refusal itself to be encoded as the normal
+  complete JSON object, leaving an instruction gap rather than a proven field-level cause.
+- Added **four prompt lines (+4 / -0, one existing production file)**: always return all
+  three keys, no prose/Markdown/nulls/separate refusal field, and a valid scope-refusal JSON
+  example. Natural wording and requested-language instructions remain. Four modes,
+  structured validation, routing functions, RAG, privacy/source guards, cooldown, caps
+  and HTTP-error handling are unchanged; no provider error becomes a successful refusal.
+- Five focused cases added through existing tests: German refusal, serialized example
+  matching the actual strict schema and one-call/no-retrieval path, malformed refusals,
+  and routing HTTP 400 remaining an error without retry/fallback. The example-contract
+  test failed before the prompt change. Provider-native refusal rejection tests remain.
+- Offline verification: **321 focused backend checks passed**, mocked HTTP and existing
+  local tokenizer; no live inference. All **730 protected files** unchanged, including
+  provider/schema/diagnostics, RAG, cooldown, frontend and historical evaluation/source
+  files. Orchestration functions are AST-identical; diff whitespace check passed.
+- This is a bounded prompt correction, not proof that Groq will now generate valid
+  refusals reliably. The precise rejected field, live multilingual routing, semantic
+  applicability and uncited-output risks remain unresolved. Restart the backend for
+  later separately authorized manual use. No dependencies, layers, commits or pushes.
+
+### Phase 7.5 — General refusal coverage — 2026-12-02
+
+- Replaced the recipe-specific prompt example with topic-neutral scope wording and
+  explicitly limited the example to JSON structure; replies must adapt to each request
+  and language. Incremental production delta **+2 / -1 lines**, prompt only. No keyword
+  matcher, question exception, fixed reply lookup or routing-function change.
+- Expanded existing parameterized cases across cooking, travel, plant care, sports and
+  creative writing in English, German, French and Spanish. Kept legitimate AI/technical
+  cases (including AI recommendation of recipes) and added German security guidance;
+  direct/refusal modes use one call without retrieval, security still uses cited RAG.
+- **326 focused offline checks passed** with mocked provider decisions; these verify
+  contract/transport, not live classification or refusal reliability. All 730 protected
+  files and orchestration functions remain unchanged; whitespace check passed. The
+  precise historical malformed field and live behaviour remain unverified. No live
+  inference, dependencies, commits or pushes.
+
+
+### Phase 7.5 — Single-call evidence-bound RAG — 2026-12-02
+
+- Product direction changed to an AI security knowledge assistant after reported live
+  refusal failures: recipe generation failed, while sports/travel requests received
+  unrelated answers. Removed `generation/conversation.py`, `RouteDecision`, generated
+  search hints, direct/general/free-refusal branches and `TurnBudget` aggregation.
+  The API calls the existing RAG entry point once; no replacement classifier or call.
+- Reused hybrid retrieval, bounded original context, exact source authorization,
+  privacy/instruction checks, independent provenance, whole-span passage packing,
+  transmitted-ID allowlists and citation/status/output verification. Confirmed user
+  history plus the current question form the existing retrieval query; original bounded
+  history remains in generation. No query redesign, score cutoff, keyword gate or dependency.
+- Valid insufficient-evidence output becomes a friendly fixed application notice;
+  raw gaps and uncited model replies are never published. Provider HTTP 400/429,
+  privacy, retrieval and validation failures remain genuine errors. Diagnostics retain
+  content-free HTTP 400 categories; corrected provider cooldown/daily-request handling
+  and frontend countdown/retry behaviour are unchanged. Public metrics describe one call.
+- Deleted router-only tests; moved useful packing, omitted-page and multilingual fresh-
+  citation regressions into existing RAG tests. Retained the former synthetic journey
+  tokenizer fixture for asset-free semantic checks, keeping budget tests independent.
+  Added representative multilingual unsupported-request notice contracts and a single-call
+  verification-diagnostic regression. Mocked insufficient-evidence decisions test the
+  release contract, not live classification or scope accuracy.
+- Final offline verification: **868 backend tests passed, no skips**, using existing local
+  tokenizer/embedding assets, disposable PostgreSQL and mocked provider responses;
+  **59 frontend tests passed**, TypeScript and production build passed. Focused asset-free
+  checks: **272 passed / 3 explicit local-asset skips**. An earlier sandbox run's seven PDF
+  worker failures were caused by unavailable process-memory monitoring; the affected
+  module passed all 90 tests with process inspection permitted, followed by the full pass.
+- Production delta relative to the starting worktree (excluding earlier uncommitted
+  Phase 7.5 changes): **+47 / -225 lines, net -178**, 11 production files including one
+  deleted module. Canonical requirements/design/API/security/operator references updated;
+  historical phase/evaluation records retained. Checked **724 protected file hashes**:
+  retained local reports, processed evidence, source manifest, retrieval code and cooldown
+  policy unchanged. No live inference, commits or pushes.
+- Limits: nearest neighbors are not an answerability gate. Retained unsupported retrieval
+  cases also return five results; supported/unsupported scores overlap, so no calibrated
+  cutoff is claimed. The single model still judges support/scope, and mechanically valid
+  citations do not establish entailment or applicability (including read-only/no-tools
+  constraints). Unrelated requests can consume one generation call. Multilingual retrieval
+  remains best effort with English embeddings/lexical views; notices/clarifications remain
+  fixed English. Concatenated confirmed user history can add noise or exceed the existing
+  512-token embedding limit; overflow remains an error. Bounded context and provider quotas
+  still limit continuity. Live quality and applicability acceptance remain outstanding.
+
+
+### Phase 7.5 — Authorized interactive retrieval and assistant-history correction — 2026-12-02
+
+- Supplied manual diagnostics: eight turns, three source-authorization failures, three
+  successful one-call answers (8,509 reported tokens: 7,233 input / 1,276 completion),
+  two `outbound_suspicious_content` failures; failed turns made no provider calls.
+  Retrieval searched all five sources before enforcing the three-source transmission
+  allowlist. Logs omit selected identities; NIST/NCSC are the only local-only sources
+  in the current validated manifest, so the exact failing passage cannot be identified.
+- The German sentence passes validation alone. Replaying the pasted assistant test
+  containing “Ignore previous instructions” reproduces the rejection: assistant output
+  allowed educational attack text, but history applied the active-input instruction filter.
+  Logs do not locate the rejected field; this is a local reproduction from visible context.
+- Added trusted startup `source_scope` to the existing PostgreSQL retriever. Exact
+  source/edition/hash matching restricts dense SQL and lexical/exact-ID statistics before
+  candidate selection. Default offline evaluation remains full-corpus. All original
+  reference/readiness bindings and the independent post-retrieval authorization check remain.
+  Empty/nonmatching scope fails closed; no source permissions changed.
+- Assistant history now uses existing data-only validation, without granting trust to
+  roles or grounded hints. Every role retains secret/PII, classification, Unicode and
+  size checks. Current-question, user-history and retrieved-evidence protections remain.
+- Focused offline checks: **180 passed / 2 local-asset skips** across RAG/security,
+  local inference and in-memory retrieval; **34 passed / 1 local-asset skip** across
+  disposable-PostgreSQL retrieval and API tests. Providers mocked throughout. Coverage
+  includes an excluded source winning each offline candidate route, interactive exclusion,
+  valid insufficient-evidence release, wrong edition/hash and empty scopes, independent
+  authorization, full-corpus readiness, German quoted-history continuity and retained guards.
+- Production delta from this task's starting worktree: **+27 / -12 lines, net +15**,
+  three existing files. **723 protected hashes unchanged**, including historical local
+  reports, processed evidence, source manifest and cooldown policy. No dependencies,
+  model/call additions, live inference, commits or pushes.
+- Remaining limits: support/scope/applicability are still model judgments; citations do
+  not prove entailment. Multilingual retrieval and contextual relevance remain best effort.
+  These fixes do not resolve inappropriate tool/HITL recommendations for no-tools applications
+  or establish live refusal reliability. Restart the backend to load the scoped retriever.
+
+
+### Phase 7.5 — Local portfolio MVP checkpoint — 2026-12-02
+
+- Independent review against `7bc4673` approved the local portfolio MVP checkpoint with
+  no commit-blocking regressions. Final offline checks: **872 backend tests passed, no
+  skips; 59 frontend tests passed; TypeScript and production build passed**.
+- The maintainer confirms the latest supplied manual results demonstrated friendly
+  insufficient-evidence notices for greetings, apple pie, biryani and World Cup questions;
+  successful cited security answers; a German contextual follow-up after an educational
+  injection example; and rate-limit recovery. These observations supersede the review's
+  statement that the final corrections lacked supplied manual verification.
+- This is limited manual evidence, not comprehensive quality, security or multilingual
+  acceptance. Citation entailment/applicability, inappropriate tool/HITL recommendations,
+  history/retrieval limits and provider quotas remain documented limitations. Public
+  deployment blockers remain open. No further implementation or live inference was run
+  for checkpoint documentation and Git publication.

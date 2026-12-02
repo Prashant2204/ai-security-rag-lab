@@ -16,7 +16,7 @@ application hosting remains planned. Live inference defaults off.
 | Embeddings | Pinned BGE-small-en-v1.5, local CPU/FP32, LangChain wrapper |
 | Serving retrieval | PostgreSQL/pgvector, direct Psycopg SQL, read-only role |
 | Baseline retrieval | LangChain InMemoryVectorStore, retained for CLI/evaluation |
-| Generation | One bounded intent request; optional second verified-evidence request |
+| Generation | One structured evidence-bound request |
 | Verification | Independent original references and request-local passage IDs |
 | Checks | pytest, Vitest, TypeScript and Vite build; GitHub Actions is deferred |
 
@@ -83,27 +83,28 @@ are not regenerated during serving. [Database setup and constraints](DATABASE_SE
 
 ## Question-answering pipeline
 
-Question/context → privacy and dependency checks → bounded response-code/search query
-→ application-authored conversation text, or local retrieval
+Question/context → privacy and dependency checks → local hybrid retrieval
 → source authorization/privacy/independent provenance → budgeted original passages
-→ cited answer → citation and visible-output verification.
+→ one structured evidence answer → citation and visible-output verification.
 
-`generation.conversation.answer_turn` uses one routing call, followed by verified RAG
-only for substantive answers. `reply` is an enum code selecting six fixed English
-responses (greeting, acknowledgement, capabilities, scope, unknown, reference); `query`
-selects evidence retrieval. Exactly one is nonempty. No router-authored prose is displayed,
-no arbitrary reviewer verdict can authorize it, and the obsolete approval call is removed.
-Misclassification can produce an irrelevant fixed response, but cannot create uncited advice.
+`generation.rag.answer_question` is the interactive and evaluation entry point. The
+interactive path packs passages and uses per-request sizing; historical evaluators
+retain their complete-chunk and conservative-budget defaults. There is no initial
+router, search-hint generation, general answer, free-form refusal or approval call.
+All model-authored claims require current citations, including translated follow-ups.
+Valid `insufficient_evidence` output becomes a friendly fixed application notice;
+provider, retrieval, privacy and validation failures remain errors.
+See the [release boundary](SECURITY_AND_EVALUATION.md#evidence-bound-output--phase-75).
 
-Security definitions, recommendations, tests, compliance and security transformations
-use the existing evidence path, including translations and mixed requests. Current source
-passages support generated claims in the requested language; earlier assistant text and IDs
-remain reference context, never evidence. Privacy covers the fixed responses as well.
-The existing RAG entry point/schema/verifier remain for controlled historical evaluators.
+Interactive startup restricts the existing retriever to exact source/edition/PDF-hash
+identities in the provider allowlist, before dense, BM25 and exact-ID candidate selection.
+Full-corpus startup validation and readiness bindings remain intact. Default offline
+retrieval/evaluation remains unrestricted; the corpus/database is not reduced. The
+independent post-retrieval transmission check still rejects unexpected unauthorized results.
 
 The Phase 7.2 retriever returns five ranked original candidates. All are authorized, privacy
 checked and independently validated before the evidence call. The interactive path
-selects whole existing source spans in rank order within the remaining turn allowance,
+selects whole existing source spans in rank order within the request allowance,
 retaining heading/context and original text. No paragraph rewrite, mid-span truncation,
 neighbor substitution, source expansion or relevance-confidence threshold is introduced.
 The final manifest allows only actually transmitted passage IDs, including when other
@@ -111,11 +112,16 @@ pages of the same chunk are omitted. Guessed IDs for unsent passages fail. The U
 reports limited evidence coverage; citations retain original page/offset provenance.
 The legacy default still sends five complete chunks for historical evaluator continuity.
 
-Both calls use fixed system and JSON human messages: history roles are untrusted data,
-not message roles. The router receives original bounded context; its query is only a
-privacy-checked search hint. Original question/history, including latest corrections,
-remain in the evidence request; assistant answers never become source evidence.
-No source, query or model string can install policy or create a citable ID.
+The single call uses fixed system and JSON human messages: history roles are untrusted
+JSON data, not message roles. Retrieval uses confirmed prior user turns followed by the
+original question; assistant answers are excluded. Original bounded history, including
+corrections and unconfirmed reference context, remains in generation. No rewriting,
+translation or extra search hint is generated. This preserves existing contextual query
+composition but may add noise or exceed the embedding's 512-token limit. The English
+embedding and lexical pipeline make multilingual retrieval best effort, not verified.
+No similarity cutoff is added: retained retrieval evaluations do not calibrate answerability.
+The model must select an insufficient-evidence status when applicable; code controls the
+notice and requires citations, but cannot prove semantic relevance or entailment.
 
 Models select supplied passage IDs, never quotations/URLs/offsets. The verifier
 rebuilds the map from independent originals and checks body/page correspondence.
@@ -177,13 +183,11 @@ context before temporary failures is retained but marked `unconfirmed`. The mark
 explicit warning against treating earlier application assumptions as current facts. The
 current request/later restatements take precedence. Explicit retries use original snapshots;
 a successful retry resolves its failed chain. `grounded` marks assistant text originating
-from verified claims only as a routing cue, never source evidence. Both optional strict
+from verified claims only as a reference cue, never source evidence. Both optional strict
 boolean hints are untrusted; no source/citation checks can be bypassed through them.
 The UI discloses uncertainty; reset/reload clears it with all tab state. Privacy/instruction
-checks cover every included turn and assembled context before
-routing; generated search hints receive the same checks. Fixed application-controlled conversational
-responses join the original user text as untrusted history for referential follow-ups.
-User facts survive omitted long replies; classification cannot restore obsolete facts. Query/provider/turn
+checks cover every included turn and assembled context before inference.
+User facts survive omitted long replies. Query/provider/request
 budgets reject overflow without clipping. No history is stored by the backend. Native fetch applies bounds, deadlines, no-store, omitted
 credentials and redirect rejection. Vite proxies the three existing API routes to
 loopback FastAPI; there is no backend CORS expansion. React escapes model/source
@@ -207,14 +211,12 @@ limits and conservative budget accounting, unreachable as an HTTP policy overrid
 
 Interactive calls individually use tokenized message/schema sizing, no 1,024 framing
 charge or TPM safety deduction, with at most 8,000 estimated input + requested completion
-and 64 KiB serialized bytes. No combined two-call quota or shared completion ceiling:
-TurnBudget enforces at most two independently bounded calls and aggregates metrics.
-Completion defaults/configuration remain at most 2,048 per call; evidence uses the
-configured allowance, routing at most 512; there is no conversational approval call. Actual usage can exceed
+and 64 KiB serialized bytes. One provider call per answer, with the configured completion
+allowance of at most 2,048 tokens; no aggregate turn accounting. Actual usage can exceed
 input estimates because provider framing differs; complete usage consistency and the
 requested completion cap remain enforced. Missing usage is unknown, not zero.
 No reservation ledger or refunds remain. Groq enforces actual organization quotas;
-the second request can receive a genuine 429. SDK serialization drift rejects before
+any request can receive a genuine 429. SDK serialization drift rejects before
 transmission; context is never silently clipped to force a call through.
 See [operator steps and exact scope](LOCAL_INFERENCE.md).
 

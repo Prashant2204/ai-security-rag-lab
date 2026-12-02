@@ -137,39 +137,13 @@ class GenerationResponse(BaseModel):
         return deepcopy(self._metrics)
 
 
-# Application-authored text only. Router output selects a code, never display prose.
-CONVERSATION_REPLIES = {
-    "greeting": "Hello. What would you like to discuss?",
-    "acknowledgement": "Understood. What would you like to examine next?",
-    "capabilities": "I can discuss AI application security using authorized documents and suggest supported tests. I cannot inspect your code, execute tests or change settings.",
-    "scope": "I can help with AI application security questions.",
-    "unknown": "I do not have access to that information.",
-    "reference": CLARIFICATION_QUESTIONS["reference"],
-}
-
-
-class RouteDecision(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True, hide_input_in_errors=True)
-    reply: Literal["", "greeting", "acknowledgement", "capabilities", "scope", "unknown", "reference"] = Field(
-        description="Application response code only; empty for any substantive security request.")
-    query: str = Field(max_length=512)
-    _metrics: dict = PrivateAttr(default_factory=dict)
-
-    @property
-    def metrics(self) -> dict:
-        from copy import deepcopy
-        return deepcopy(self._metrics)
-
-
-def request_content(messages, settings: GroqSettings, response_model=GenerationResponse) -> bytes:
+def request_content(messages, settings: GroqSettings) -> bytes:
     """Offline serialization for the pinned SDK; dispatch verifies budget equality.
 
     No client, credentials, transport, tokenizer acquisition or provider call.
     Tests compare this plan against actual SDK bytes/parameters. Drift fails closed.
     """
-    if response_model not in (GenerationResponse, RouteDecision):
-        raise GenerationError("invalid_generation_input")
-    schema = convert_to_json_schema(response_model, strict=True)
+    schema = convert_to_json_schema(GenerationResponse, strict=True)
     payload = {"messages": [{"role": "system" if type(m) is SystemMessage else "user", "content": m.content}
                              for m in messages],
                "model": settings.model, "max_tokens": settings.max_completion_tokens, "n": 1,
@@ -232,9 +206,8 @@ async def generate_structured(
     messages: list[SystemMessage | HumanMessage], settings: GroqSettings, *,
     mock_transport: httpx.MockTransport | None = None,
     live_session=None,
-    response_model=GenerationResponse,
-    turn=None,
-) -> GenerationResponse | RouteDecision:
+    interactive: bool = False,
+) -> GenerationResponse:
     """Use one structured SDK call, default-off or explicitly opted-in private local.
 
     The test seam is trusted Python code, never a request option. Real sources
@@ -255,13 +228,10 @@ async def generate_structured(
         raise GenerationError("invalid_generation_input")
     _observe("request", messages)
 
-    if response_model not in (GenerationResponse, RouteDecision):
-        raise GenerationError("invalid_generation_input")
     planned = None
-    if turn is not None:
+    if interactive:
         from .budget import request_budget
-        planned = request_budget(request_content(messages, settings, response_model), settings, interactive=True)
-        turn.check(planned)
+        planned = request_budget(request_content(messages, settings), settings, interactive=True)
 
     budget, usage = {}, {}
 
@@ -270,16 +240,12 @@ async def generate_structured(
 
         if str(request.url) != CHAT_COMPLETIONS_URL:
             raise GenerationError("invalid_generation_endpoint")
-        budget.update(request_budget(request.content, settings, interactive=turn is not None))
+        budget.update(request_budget(request.content, settings, interactive=interactive))
         if planned is not None and budget != planned:
             raise GenerationError("generation_budget_drift")
-        if turn is not None:
-            turn.check(budget)
         if live_session is not None:
             # After all RAG and actual serialized-budget checks, before HTTP dispatch.
             live_session.admit()
-        if turn is not None:
-            turn.charge(budget)
         _call_dispatched(budget)
 
     async def check_response(response: httpx.Response) -> None:
@@ -310,7 +276,7 @@ async def generate_structured(
                 raise GenerationError("generation_refused")
             if (usage["completion_tokens"] is not None
                     and usage["completion_tokens"] > settings.max_completion_tokens
-                    or turn is None and (usage["prompt_tokens"] is not None
+                    or not interactive and (usage["prompt_tokens"] is not None
                     and usage["prompt_tokens"] > budget["reserved_input_tokens"]
                     or usage["total_tokens"] is not None and usage["total_tokens"] > budget["reserved_total_tokens"])):
                 raise GenerationError("generation_usage_budget_exceeded")
@@ -339,7 +305,7 @@ async def generate_structured(
                             http_client=sync_client, http_async_client=async_client,
                         )
                         chain = model.with_structured_output(
-                            response_model, method="json_schema", strict=True, include_raw=True,
+                            GenerationResponse, method="json_schema", strict=True, include_raw=True,
                         )
                         started = time.monotonic()
                         result = await chain.ainvoke(messages, config={"callbacks": []})
@@ -350,12 +316,10 @@ async def generate_structured(
                         if raw.response_metadata.get("finish_reason") != "stop":
                             raise GenerationError("generation_incomplete")
                         if result["parsing_error"] is not None or not isinstance(
-                            result["parsed"], response_model
+                            result["parsed"], GenerationResponse
                         ):
                             raise GenerationError("invalid_generation_response")
                         result["parsed"]._metrics = {"usage": usage, "budget": budget, "provider_ms": elapsed_ms}
-                        if turn is not None:
-                            turn.record(result["parsed"].metrics)
                         return result["parsed"]
     except GenerationError:
         raise
@@ -367,7 +331,11 @@ async def generate_structured(
         raise GenerationError("provider_rate_limited") from None
     except groq.PermissionDeniedError:
         raise GenerationError("generation_permission_denied") from None
-    except groq.BadRequestError:
+    except groq.BadRequestError as error:
+        from .diagnostics import _provider_bad_request
+
+        detail = error.body.get("error") if type(error.body) is dict else None
+        _provider_bad_request(detail.get("code") if type(detail) is dict else None)
         raise GenerationError("generation_request_rejected") from None
     except groq.APIConnectionError as error:
         # SDK wraps failures raised by our HTTP hooks; preserve fixed public codes.
