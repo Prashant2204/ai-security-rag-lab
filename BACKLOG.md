@@ -1,0 +1,195 @@
+# Backlog
+
+This is the single list of unresolved problems and future improvements after the
+Phase 7.5 local portfolio MVP checkpoint (`7afab22`). Entries are not authorization
+to implement, run inference, transmit additional sources or deploy publicly.
+The current product is an evidence-bound AI security knowledge assistant, not a
+security certification service or general chatbot.
+
+Each entry states the evidence, remaining question and completion criterion. Current
+controls and accepted trust limitations belong in [SECURITY](docs/SECURITY.md);
+dated outcomes and reproducible methods belong in [EVALUATION](docs/EVALUATION.md).
+Close items with evidence and a short progress entry instead of maintaining parallel
+TODO lists in those documents. Preserve unsuccessful results when assessing a fix.
+
+## B1 — Contextual applicability and semantic citation support
+
+**Status: unresolved; highest local answer-quality priority.** Phase 6 S1/S3 and
+Phase 7.3 repeatedly transferred PR-bot, MCP, artifact-generation and tool workflows
+to read-only/no-tools applications. Valid citations sometimes supported only a
+reference list, a conditional source description or part of a bundled recommendation.
+Phase 7.5's removal of uncited replies closes that release path, not this semantic gap.
+Latest manual observations still do not establish comprehensive applicability.
+
+Completion requires claim-level review on independent cases showing that advice
+respects original user constraints, corrections and source conditions, including
+no uploads, no tools, read-only operation and human approval. A real passage ID,
+related topic or correct source title alone earns no semantic credit. Keep appropriate
+partial answers and insufficient evidence distinct from irrelevant complete answers.
+Avoid new architectural mechanisms without a separately demonstrated need.
+
+## B2 — Complete, grounded suggested tests
+
+**Status: partially improved, unresolved.** Phase 6's final S2 supplied concrete
+negative actions/outcomes after earlier omission, but added unsupported logging,
+alerting, artifact and approval requirements. S1 omitted requested tests. A blanket
+"all writes must fail" oracle contradicted policy-scoped allowed operations.
+
+Completion requires supported setup/preconditions, stimulus and observable pass/fail
+outcomes for the requested boundary. A positive control must satisfy all applicable
+gates; one necessary check does not guarantee success. Count fully supported tests
+separately from named checks or unsupported extensions. Proposed tests must never be
+presented as executed tests or evidence of deployed compliance.
+
+## B3 — Useful clarification, uncertainty and compliance-proof answers
+
+**Status: partly implemented; broader live quality unresolved.** Fixed clarification
+codes and strict status verification exist. Phase 6 S3 never asked necessary context
+questions; reset selected `needs_context` with an invalid shape. Phase 7.3 also exposed
+status-shape failures and a valid but uninformative compliance abstention.
+
+Completion requires useful fixed-code clarification when application facts/referents
+are missing, valid reset behaviour and appropriate partial/insufficient responses
+when source evidence is missing. Reassess the exact S5 proof-denial question separately:
+it succeeded substantively in the Phase 6 baseline but was not run in either later
+Phase 6 batch. Do not equate a generic notice with a supported explanation that
+citations and a system prompt cannot prove all AISVS requirements. Preserve fail-closed
+validation; no raw model gaps or free-form clarification advice should bypass citations.
+
+## B4 — Relevant-source coverage within the evidence budget
+
+**Status: partially improved; specific misses remain.** Hybrid retrieval and reference
+list demotion improved measured development/pilot results, but the held-out MRR target
+was not met. Some equivalent evidence is under-labelled; some misses are genuine.
+NIST conditions can span chunks, and a narrow reference-body prefix check cannot
+identify every reference-only section. Rank-order packing can omit useful spans.
+
+Completion requires a separately scoped comparison on fixed source-first development
+cases, retained legitimate PR-bot controls, original provenance and measured token/
+resource costs. Do not tune against inspected held-out cases and call them fresh blind
+results, amend frozen labels after seeing results, or interpret cosine scores as an
+answerability threshold. Distinguish the full five-source offline corpus from the
+three-source authorized interactive search. No new transmission permissions follow
+from this item; source rights and runtime authorization remain separate.
+
+## B5 — Context and multilingual reliability
+
+**Status: specific failures corrected; general behaviour best effort.** Bounded history,
+corrections, retry snapshots, failed-input exclusion and reset are implemented. The
+assistant-history attack-quotation rejection was corrected, and the maintainer reports
+a successful German contextual follow-up. Earlier uncited translations are prevented
+by the evidence-only output contract. These observations do not cover every language,
+long conversation or referent.
+
+Completion requires scoped evaluation of corrections, retained reference context after
+failures, explicit restatements, reset and multilingual security transformations with
+fresh citations. Preserve original user constraints and distinguish unconfirmed earlier
+assumptions from current facts. The English BGE/lexical pipeline and concatenated user
+history can add retrieval noise or exceed the 512-token embedding limit. Fixed notices
+and clarification questions remain English. Those are current limitations, not evidence
+for a particular replacement model or query redesign.
+
+## B6 — Broader security and privacy evaluation
+
+**Status: unresolved beyond narrow tested cases.** Heuristic privacy/instruction checks
+can miss obfuscated credentials, contextual private prose, unfamiliar classification
+labels and split/paraphrased leakage; they can also reject legitimate security text.
+One marker-absent abstention does not establish injection resistance. Mechanical
+citation checks cannot establish factual truth or detect every conflicting claim.
+
+Completion requires independently specified direct/indirect manipulation, conflicting
+evidence, obfuscation, privacy and legitimate-request cases, with explicit failure-stage
+and claim-level assessments. Preserve the exact reviewed-source exception bindings,
+output checks, authorization and untrusted JSON boundaries. Do not widen source
+exceptions automatically or retain rejected content merely to diagnose a past error.
+Historical discarded replies cannot be reconstructed; record that evidentiary limit.
+
+## B7 — Evaluation coverage and operational variability
+
+**Status: future validation, not a new inference run.** Current offline suites and limited
+manual successes support a local checkpoint, not percentage quality/security claims.
+The older proposed 50-case evaluation and 95%/98% targets were aspirations, not achieved
+results or current local-MVP release gates. An RAG/non-RAG baseline comparison remains
+unperformed. Any broader run needs its own cases, acceptance definitions and approved
+provider/source/quota scope; use simple existing deterministic/manual methods first.
+
+Assess token/latency variability, provider errors, context costs and shared-quota failure
+behaviour if justified by a concrete need. The positive-token-balance cooldown bug and
+duplicate routing work are resolved mechanisms, not reasons to build a quota ledger or
+retry cache. External limits, competing usage and absent quota buckets remain constraints;
+cooldown expiry is never a guarantee of admission. Provider exploration is not an approved
+implementation and is not required by the local checkpoint.
+
+## B8 — Extraction fidelity, publication recovery and retained data
+
+**Status: accepted local limitations and deferred maintenance.** Agentic image-only
+sponsor page 56, CFF/repair warnings, garbled LLM sponsor text, flattened tables and
+heuristic headings limit fidelity. Exact normalized-text coverage does not prove exact
+PDF recovery. NIST row recognition improves conditions/ID association but does not
+reconstruct arbitrary table geometry. macOS RSS sampling and audit hooks are not an
+OS sandbox; hostile local writers and parent-directory races remain outside the boundary.
+
+Define a reviewed retention/cleanup and backup policy before deleting old extraction,
+chunk or database corpus versions. Retain active readers and rollback/reproducibility
+requirements. Target any missing forced-parent-termination/recovery coverage precisely:
+malformed, escaping, nonregular, FIFO and symlink pointer tests already exist, so generic
+"add corrupt-pointer tests" is stale. Historical dependency warnings need current
+confirmation before being treated as an active defect. Broader platform/install checks
+must report the environment actually exercised.
+
+## B9 — Public service and source-release prerequisites
+
+**Status: future/public-only; does not block the approved local checkpoint.** Public
+hosting remains unimplemented and unapproved. Define and review authentication/access,
+abuse and cost controls, rate/resource limits, deployment/TLS/proxy configuration,
+credential handling and operating visibility before exposing a service. Readiness is
+not a provider/account/ZDR probe. Do not expose local dev servers through public binds
+or tunnels and do not infer multi-user readiness from process-local controls.
+
+[SOURCES](docs/SOURCES.md) owns current processing and publication permissions.
+NCSC/NIST remain local-only for normal interactive use; special past evaluation grants
+have closed. PDFs, corpus and transcripts are not approved for general publication.
+The Agentic publisher's intended attribution remains unclarified, although the documented
+screenshot-specific treatment was approved. Preserve that approved scope; do not silently
+expand it, invent a corrected notice or assume a source license is project authorization.
+
+## B10 — Agent Skills and Progressive Context Disclosure
+
+**Status: future exploration, not approved implementation.** Our existing AGENTS.md,
+project documentation, reusable scripts and independent review workflows already apply
+related principles. Explore only where repetition or product requirements establish value;
+this item does not add a skill, dependency, MCP connection or application capability.
+
+- Convert stable, repeated development workflows into reusable task-specific skills,
+  for example security reviews, RAG evaluation, technical debt reviews and release validation.
+- Use progressive disclosure: load a skill's instructions and supporting resources only
+  when the current task requires them, rather than loading every workflow into every prompt.
+- Reuse existing scripts instead of repeatedly generating equivalent code. Keep one
+  authoritative procedure and link to tested tools/resources rather than duplicating them.
+- Explore specialized application-level security skills only when justified by product
+  requirements; distinguish developer assistance from new runtime security enforcement.
+- Combine MCP connectivity with procedural expertise from skills: connectivity supplies
+  access, while skills explain a bounded, repeatable way to use that access.
+- Treat skills like software through testing, activation evaluation, versioning and
+  dependency management. Check both useful activation and inappropriate activation.
+- Consider skill trust boundaries, permissions, sandboxing and supply-chain security,
+  including untrusted instructions/resources and changes in connected tool capabilities.
+
+A future proposal should identify a repeated task, reuse opportunity, activation boundary,
+validation method and required permissions. It must not replace application-enforced
+security with procedural instructions or imply that adding skills is already approved.
+
+## B11 — GraphRAG and Knowledge Graph Exploration
+
+**Status: future exploration, not approved implementation.** Preserve the longer-term
+vision of knowledge graph integration for relationships between security risks,
+controls, frameworks and supporting evidence. The current local MVP retains its
+existing hybrid retrieval and single-call evidence-bound pipeline.
+
+A future assessment should identify relationship-based questions that existing retrieval
+does not adequately answer, then compare graph-assisted retrieval with the retained
+baseline using source-grounded cases. Assess extraction accuracy, provenance, source
+permissions, update/versioning needs, complexity and resource/token costs. Graph edges
+must not turn inferred relationships into verified source facts or compliance claims.
+Any implementation, graph database, dependency or additional model call requires a
+separately approved scope supported by demonstrated product value.

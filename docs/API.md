@@ -1,43 +1,25 @@
 # Local RAG API
 
 The API reuses the accepted database retriever and RAG pipeline. There is no
-authentication, server-side conversation history or upload endpoint. Phase 5 adds a local React frontend.
+authentication, server-side conversation history or upload endpoint. A local React frontend uses these endpoints.
 Live inference defaults disabled and source-transmission authorization empty.
-Explicit private interactive opt-in is documented in [LOCAL_INFERENCE.md](LOCAL_INFERENCE.md).
+Explicit private interactive opt-in is documented in [private inference](TECHNICAL_REFERENCE.md#private-interactive-inference).
 Requests cannot enable transmission, set policy or install a mock transport.
 
-## Setup
+## Setup and lifecycle
 
-Complete the ordered [corpus/model/tokenizer preparation](TECHNICAL_REFERENCE.md#first-time-corpus-and-asset-preparation)
-and [database setup/import](DATABASE_SETUP.md) first. Preserve the ignored `backend/.env`, including
-the reader password and backend-only settings. With inference disabled, `GROQ_API_KEY`
-may be absent or empty. Enabling inference requires a nonempty, valid credential
-configuration; this is a local syntax/configuration check, not authentication
-against Groq or a check of provider availability, quota or account settings.
+Complete [first-time preparation](TECHNICAL_REFERENCE.md#first-time-corpus-and-asset-preparation)
+and [database setup](TECHNICAL_REFERENCE.md#database-setup), then start the application
+from the README. Preserve backend-only credentials; no Groq key is needed while offline.
+Private enable/disable/restart procedures are in the [operator handbook](TECHNICAL_REFERENCE.md#private-interactive-inference),
+with exact permissions in [SOURCES](SOURCES.md).
 
-From the repository root:
-
-```sh
-docker compose --env-file backend/.env up -d --wait db
-```
-
-From `backend/`, with its virtual environment active:
-
-```sh
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 8 --no-access-log --no-proxy-headers
-```
-
-Use one process to avoid multiple model copies. Stop with Ctrl+C: active work drains
-before the connection/executor close and application model references are released.
-Stop Docker separately with `docker compose --env-file backend/.env stop db` from
-the root; the volume remains intact. Public deployment is outside this milestone.
-
-Startup validates and reuses one model, generation tokenizer, read-only retriever
-and independently loaded citation references. It never downloads, migrates, imports
-or generates document embeddings. Failed startup still permits process health once
-the startup attempt completes. Dependency failure is sticky: correct configuration/
-data and restart. Requests never trigger resource reload/reconnection. Reinitialize
-explicitly to switch the pinned corpus or settings; avoid reload mode for measurements.
+Startup initializes/reuses one model, generation tokenizer, scoped read-only retriever and
+independent original references. It never acquires assets, migrates, imports or generates
+document vectors. Dependency failure is sticky: correct configuration/data and restart;
+requests never auto-reload/reconnect. Stop with Ctrl+C to drain active work and close resources.
+Readiness does not contact Groq or authenticate credentials. [Design](SYSTEM_DESIGN.md) and
+[security boundaries](SECURITY.md) define the local trust scope.
 
 ## Contracts
 
@@ -72,7 +54,7 @@ untrusted context metadata, not citations, source authorization or verified fact
 For example, `{"question":"How should I test that boundary?","history":[{"role":"user","text":"Our agent can create tickets, but cannot deploy."}]}`.
 Unknown fields/roles, non-string values and query parameters are rejected. Original
 included text is preserved; it is not trimmed, redacted or truncated. The unchanged
-512-token BGE limit includes its query instruction, prior user text and current
+512-token BGE limit includes its query instruction, confirmed prior user text and current
 question. Prior assistant text is excluded from that search query. No session ID,
 evidence, model, source-permission or retrieval-tuning fields are accepted.
 
@@ -80,7 +62,7 @@ With the default disabled configuration, real-corpus calls return
 `503 {"error":{"code":"generation_not_enabled"}}`, even with local readiness:
 credentials alone cannot enable live generation or authorize sources. Explicit backend
 startup opt-in selects only the three separately approved exact source tuples; see
-[interactive local setup](LOCAL_INFERENCE.md). Synthetic
+[interactive local setup](TECHNICAL_REFERENCE.md#private-interactive-inference). Synthetic
 success tests use trusted Python loader seams and HTTPX MockTransport only.
 
 Successful responses contain `status`, `claims`, `clarifications`, `notice`, `generation`,
@@ -108,7 +90,8 @@ Successful responses contain `status`, `claims`, `clarifications`, `notice`, `ge
 Nested response schemas forbid unknown fields. Invalid structure, provenance,
 citations or unsafe output reject the whole answer before release, with no partial
 claims, repair or retries. Citation provenance does not prove semantic support;
-existing heuristic/privacy and Phase 7 limitations remain.
+the [documented heuristic/semantic limitations](SECURITY.md) remain. Open work belongs
+in [BACKLOG](../BACKLOG.md), not the response contract.
 
 ## Bounds and errors
 
@@ -137,13 +120,13 @@ estimates. Actual usage remains validated/reported but need not equal or fall be
 Configured completion stays at most 2,048 for the single evidence call. Historical evaluation
 budgets/pacing stay isolated. No queued waiting or automatic retries. Shared Groq quotas
 remain authoritative and can reject a request. The 65-second deadline covers the full pipeline.
-See [operator setup](LOCAL_INFERENCE.md) for enable/disable/restart steps and source/license scope.
+See [operator setup](TECHNICAL_REFERENCE.md#private-interactive-inference) for enable/disable/restart steps and source/license scope.
 
 
 Development diagnostics use the existing backend terminal logger, not an API data/debug
 endpoint. `development_inference` records contain only per-stage purpose/index, dispatch,
 provider status, validated numeric usage/quota headers/duration, turn totals and fixed
 failure/verification reasons. Unknown usage stays null. No content, credentials, IDs or
-raw errors. See [operator details](LOCAL_INFERENCE.md#content-free-development-diagnostics).
+raw errors. See [operator details](TECHNICAL_REFERENCE.md#content-free-development-diagnostics).
 Manual retry repeats retrieval and the single evidence call; there is no intermediate-result
 resume or additional automatic provider call.
