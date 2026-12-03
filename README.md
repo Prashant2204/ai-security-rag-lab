@@ -68,9 +68,14 @@ flowchart LR
     VERIFY --> UI
 ```
 
-The full local corpus has **five PDFs / 912 chunks**: OWASP LLM Top 10 2025,
-AISVS 1.01, Agentic Top 10 2026, NCSC secure AI development 1.0 and NIST AI 600-1
-July 2024. Private interactive RAG can use **909 chunks across all five pinned documents**.
+Private interactive RAG can use **909 chunks across five publications**.
+
+- OWASP Top 10 for LLM Applications (2025)
+- OWASP Artificial Intelligence Security Verification Standard (AISVS 1.01)
+- OWASP Top 10 for Agentic Applications (2026)
+- NCSC Guidelines for Secure AI System Development (v1.0)
+- NIST AI 600-1, Generative Artificial Intelligence Profile (July 2024)
+
 Two NCSC chunks with branding and one NIST contact block containing a publisher email stay
 local. Offline retrieval retains all 912 chunks.
 Only explicit trusted startup enables provider processing. [Design](docs/SYSTEM_DESIGN.md)
