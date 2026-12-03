@@ -9,7 +9,7 @@ Investigate whether a specialized, evidence-based AI security knowledge system c
 
 ## Method
 
-The same question was submitted to Claude with web research and the AI Security RAG Lab application:
+The same question was submitted to Claude with web research enabled, Google AI Mode in an incognito browser session, and the AI Security RAG Lab application.
 
 > I am developing a RAG-based AI application that retrieves information from uploaded documents and uses an external LLM API to generate answers.
 >
@@ -21,11 +21,19 @@ At the time of the experiment, RAG Lab contained five authoritative security pub
 
 ## Findings
 
-Claude provided broader security recommendations covering areas such as prompt injection, access controls, external LLM providers, document processing, output validation and infrastructure security.
+### Claude
 
-However, its initial response omitted OWASP AISVS 1.01 and several granular security requirements identified by RAG Lab.
+Claude covered prompt injection, access controls, external LLM providers, document processing, output validation and infrastructure security.
 
-Examples include:
+Its initial response omitted OWASP AISVS 1.01 and several requirements that RAG Lab surfaced. Claude said its initial research involved one search about the latest OWASP LLM Top 10 version, with no direct consultation of AISVS or several other frameworks it referenced. In the follow-up, Claude reported consulting AISVS and identified relevant omitted requirements, applicability limits and overlap with its original recommendations.
+
+### Google AI Mode
+
+Google AI Mode gave broad architectural security guidance and referenced the OWASP LLM Top 10, OWASP RAG Security Cheat Sheet, NIST AI RMF, AWS and Cloud Security Alliance guidance. Its initial answer contained no explicit references to OWASP AISVS 1.01 or its individual verification requirements.
+
+After being asked to consult the original AISVS specification, Google AI Mode reported four requirements it had omitted entirely (C8.1.2, C8.2.2, C8.2.5 and C8.3.1) and two it had addressed in part (C8.1.1 and C8.3.3). It described its original recommendations as incomplete and reported generating its initial answer without live web searches, external document retrieval or direct consultation of AISVS.
+
+### AISVS requirements surfaced by RAG Lab
 
 | AISVS control | Security requirement |
 | --- | --- |
@@ -39,39 +47,17 @@ Examples include:
 | C8.3.3 | Separation of quarantined vectors |
 | C7.4.1–C7.4.3 | Source attribution and retrieval metadata |
 
-Source: OWASP Artificial Intelligence Security Verification Standard (AISVS), version 1.01, pages 63–64.
-
-These are summarized control descriptions. Their applicability depends on the system architecture and security context.
-
-## Follow-up investigation
-
-When challenged about the omitted requirements, Claude reported that its original research had involved only one search concerning the latest OWASP LLM Top 10 version.
-
-Claude acknowledged that it had not directly consulted AISVS or several other frameworks referenced in its initial response.
-
-After consulting the official AISVS material, Claude confirmed the relevance of several omitted requirements while identifying applicability limitations and areas of overlap with its original recommendations.
-
-This revealed a potential weakness in general-purpose LLM research: an apparently comprehensive answer can omit relevant authoritative sources and requirements without making those omissions visible.
+Control summaries from the OWASP Artificial Intelligence Security Verification Standard (AISVS), version 1.01, pages 63–64.
 
 ## Limitations
 
-- This was a single exploratory comparison, not a controlled benchmark.
-- Claude and RAG Lab operated with different knowledge sources and retrieval mechanisms.
-- Claude's research process was self-reported, not independently audited.
+- The two exploratory comparisons used a single question. The systems operated with different knowledge sources and retrieval mechanisms.
+- Claude and Google AI Mode self-reported their research processes. These accounts lack independent verification.
 - RAG Lab also omitted important security topics and produced some overly broad interpretations.
-- The results do not establish that either system provides superior overall security guidance.
+- Control applicability depends on the application architecture and required assurance level.
 
 ## Conclusion
 
-The experiment provides preliminary evidence that curated security knowledge can complement general-purpose LLM capabilities by surfacing specific requirements that might otherwise be overlooked.
+Both general-purpose tools gave useful security guidance and omitted specific verification requirements that RAG Lab surfaced. The observations support studying whether curated sources improve coverage of individual verification requirements and how that coverage relates to the breadth of general guidance. Establishing overall superiority would require a controlled benchmark.
 
-It supports further investigation into:
-
-- Security requirement coverage and applicability.
-- Authoritative source discovery and traceability.
-- Cross-framework reasoning.
-- Structured security requirement databases.
-- Knowledge Graphs and GraphRAG.
-- Evidence-based security tooling for AI-assisted development.
-
-The long-term research objective is to determine whether specialized security intelligence can measurably improve the completeness, correctness and transparency of AI security guidance.
+Further research could examine authoritative source discovery and traceability, cross-framework reasoning, structured security requirement databases, knowledge graphs, GraphRAG and evidence-based tooling for AI-assisted development. The long-term goal is to measure whether specialized security knowledge improves the completeness, correctness and transparency of AI security guidance.
