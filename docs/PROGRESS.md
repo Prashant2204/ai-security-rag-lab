@@ -104,3 +104,60 @@ Four lightweight lexical trials did not add complete packed coverage. The pinned
 BGE model stays in use. Multilingual optimization and alternative embeddings are
 deferred to production preparation. See the [Phase 7.6 evaluation](EVALUATION.md#phase-76--english-retrieval-and-context)
 for the comparison, resource observations and remaining gaps.
+
+## Phase 9.1 — Evaluation baseline
+
+Froze 14 private, source-first cases and reproduced rankings and packing across
+two offline runs. The interactive-scope holdout had complete packed evidence for
+four of seven supported cases. Both frozen benchmark files retained their original
+digests. See the [baseline method and results](EVALUATION.md#phase-91--offline-advisor-baseline).
+
+Backend verification with the pinned local assets and outbound sockets denied
+passed 858 tests, with 43 PostgreSQL-dependent tests skipped because Docker Desktop
+was paused. The frontend passed 59 tests, type checking and the build. No live
+provider calls were made. The maintainer accepted this offline checkpoint.
+
+## Phase 9.2 — Request tracing and observability
+
+The [development diagnostics](TECHNICAL_REFERENCE.md#content-free-development-diagnostics)
+join terminal HTTP outcomes to worker stage timings with a server-generated ID.
+Synthetic tests covered early rejections, verifier failures, log privacy and
+late completion after HTTP timeout or cancellation. The Phase 9.1 retrieval misses
+and PostgreSQL verification gap remain open.
+
+Four alternating local comparisons with INFO logs captured in memory measured
+paired median p50 increases of 0.019 ms for early rejections and 0.051 ms for
+mocked successes. The runs used 1,400 rejections and 720 successes per version.
+The backend passed 868 tests with 43 PostgreSQL-dependent skips. The frontend passed
+59 tests, type checking and build. The maintainer accepted Phase 9.2.
+
+## Phase 9.3 — Offline CI gate
+
+Added one GitHub Actions job using the existing pins and a shared synthetic
+contract for follow-up, correction and reset. The [test procedure](TECHNICAL_REFERENCE.md#tests-and-checks)
+distinguishes required synthetic checks from local asset and evaluation runs.
+
+The clean local export passed 854 backend and 59 frontend tests, plus type
+checking and build. The 58 expected backend skips comprised 42 PostgreSQL-only
+checks, 13 BGE-only checks, two tokenizer checks and one requiring PostgreSQL
+and BGE. Deliberate backend and frontend failures, and unexpected test and
+collection skips, returned nonzero.
+
+At this checkpoint the pinned-asset run passed 869 backend tests and skipped 43
+PostgreSQL checks because Docker Desktop was paused. The hosted job and merge
+enforcement remain pending review.
+
+## Phase 9 review follow-up
+
+The evaluator now requires exact guardrail stage and code matches, fingerprints
+working application sources and runtime pins, and shares the serving search
+exclusions and outbound evidence checks. The offline gate exits with status 5
+when no test executes.
+
+The full backend suite passed 919 tests with zero skips, including all 43
+PostgreSQL checks. The clean synthetic gate passed 861 tests with 58 expected
+skips. The SQL-to-memory comparison matched all 28 scope/case combinations and
+all 40 frozen retrieval-v1 cases. The three held-out coverage misses remain.
+
+The focused re-review passed 217 targeted tests and independently reproduced
+PostgreSQL parity. The maintainer approved Phase 9 after that review.

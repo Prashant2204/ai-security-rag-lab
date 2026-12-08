@@ -169,11 +169,8 @@ def test_fixed_clarification_copy_also_passes_output_privacy(demo, monkeypatch):
         invoke(demo, lambda data: {"status": "needs_context", "claims": [], "gaps": [], "clarifications": ["reference"]})
 
 
+@pytest.mark.usefixtures("real_generation_tokenizer")
 def test_five_full_chunks_survive_budgeting_with_original_citations_and_usage(demo):
-    import os
-
-    if os.environ.get("RUN_LOCAL_GENERATION_TESTS") != "1":
-        pytest.skip("requires explicitly acquired local GPT-OSS tokenizer")
     for index in range(5):
         replace_synthetic_page(demo, 0, f"Synthetic source {index}: " +
                                "Validate inputs and restrict tool permissions. " * 31)

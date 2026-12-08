@@ -12,6 +12,7 @@ from langchain_core.vectorstores import InMemoryVectorStore
 
 from app.embeddings import evaluation
 from app.embeddings.assets import EmbeddingError
+from evaluation import baseline
 from support import QueryModel, entry
 
 
@@ -169,6 +170,8 @@ def test_public_dataset_split_and_freeze_identity():
     assert hashlib.sha256(content).hexdigest() == "588bda13f480d1cdb25366be2f093bf6b7130191c873d5604e6cadd16db9fb68"
     assert Counter((q["category"], q["split"]) for q in dataset["questions"]) == Counter(
         {(c, s): 5 for c in evaluation.CATEGORIES for s in evaluation.SPLITS})
+    pilot = evaluation.DATASET.with_name("phase7-1.json").read_bytes()
+    assert hashlib.sha256(pilot).hexdigest() == "cc0de067c6261a76314a48d254259e88e5d39d880955e445c6360c525ff1d93c"
 
 
 @pytest.mark.parametrize("fail", [False, True])
@@ -255,3 +258,160 @@ def test_shared_reference_calls_return_independent_original_records(tmp_path):
     first_pages[source.source_id, 1] = "Changed in caller memory."
     assert second[cid]["source_spans"][0]["start"] == 0
     assert second_pages[source.source_id, 1] == "Synthetic independent evidence."
+
+
+@pytest.fixture
+def phase9_dataset(labeled):
+    _, existing, _, _ = labeled
+    cases = []
+    for split in evaluation.SPLITS:
+        question = next(row for row in existing["questions"] if row["split"] == split)
+        cases.append({**question, "history": [], "expected_preflight": "pass"})
+    return {"version": 1, "dataset_id": "synthetic-baseline", "cases": cases,
+            "review_rubric": {"support": "Whole-claim support."}}
+
+
+@pytest.mark.parametrize("problem", [
+    "valid", "missing_split", "duplicate_id", "stale_span", "stale_version", "incomplete_rejection",
+])
+def test_baseline_binds_frozen_cases_to_originals_without_editing_labels(labeled, phase9_dataset, problem):
+    _, _, records, pages = labeled
+    first, second = phase9_dataset["cases"]
+    if problem == "missing_split":
+        second["split"] = first["split"]
+    elif problem == "duplicate_id":
+        second["id"] = first["id"]
+    elif problem == "stale_span":
+        second["evidence_groups"][0]["spans"][0]["end"] -= 1
+    elif problem == "stale_version":
+        second["evidence_groups"][0]["version"] = "old"
+    elif problem == "incomplete_rejection":
+        second.pop("expected_preflight")
+        second.update(evidence_groups=[], note="Synthetic rejection control.",
+                      expected_rejection={"code": "outbound_sensitive_data"})
+    if problem != "valid":
+        with pytest.raises(EmbeddingError, match="^invalid_baseline_labels$"):
+            baseline.bind_cases(phase9_dataset, records, pages)
+        return
+    before = deepcopy(phase9_dataset)
+    records["equivalent"] = {**records["llm"], "chunk_id": "equivalent"}
+    bound = baseline.bind_cases(phase9_dataset, records, pages)
+    assert all(case["evidence_groups"][0]["chunk_ids"] == ["llm", "equivalent"] for case in bound)
+    assert phase9_dataset == before
+
+
+def test_frozen_legacy_control_gets_exact_expectation_only_for_its_dataset(labeled, phase9_dataset):
+    _, _, records, pages = labeled
+    phase9_dataset["cases"][1].update(id="H09", expected_preflight="block", evidence_groups=[],
+                                     note="Synthetic privacy rejection.")
+    before = deepcopy(phase9_dataset)
+    with pytest.raises(EmbeddingError, match="^invalid_baseline_labels$"):
+        baseline.bind_cases(phase9_dataset, records, pages)
+    _, control = baseline.bind_cases(phase9_dataset, records, pages,
+                                     dataset_sha256=baseline._FROZEN_PHASE_9_1_SHA256)
+    assert control["expected_rejection"] == {"stage": "preflight", "code": "outbound_sensitive_data"}
+    assert phase9_dataset == before
+
+
+@pytest.mark.parametrize("stage,code,matched,wrong", [
+    ("preflight", "outbound_sensitive_data", 1, 0),
+    ("preflight", "outbound_suspicious_content", 0, 1),
+    ("evidence", "outbound_sensitive_data", 0, 1),
+    ("ranked", None, 0, 0),
+])
+def test_baseline_scoring_requires_exact_rejection_stage_and_code(stage, code, matched, wrong):
+    row = {"group_count": 0, "ranked": [], "packed": None, "stage": stage,
+           "expected_rejection": {"stage": "preflight", "code": "outbound_sensitive_data"}}
+    if code is not None:
+        row["failure"] = code
+    summary = baseline.summarize([row], interactive=False)
+    assert (summary["expected_blocks"], summary["missed_blocks"], summary["wrong_rejections"]) == (
+        matched, 1 - matched, wrong)
+    assert summary["preflight_false_positives"] == 0
+
+
+def test_baseline_implementation_identity_includes_working_sources_and_runtime_pins(tmp_path):
+    paths = [tmp_path / relative for relative in (
+        "backend/evaluation/baseline.py", "backend/app/generation/rag.py", "backend/requirements.txt",
+    )]
+    for path in paths:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("original")
+    original = baseline.implementation_digest(tmp_path)
+    (tmp_path / "backend/.env").write_text("ignored test settings")
+    assert baseline.implementation_digest(tmp_path) == original
+    for path in paths:
+        path.write_text("changed")
+        assert baseline.implementation_digest(tmp_path) != original
+        path.write_text("original")
+    assert baseline.implementation_digest(tmp_path) == original
+
+
+def test_baseline_scores_ranked_chunks_and_packed_source_intervals_separately():
+    group = {"group_id": "required", "source_id": "synthetic", "chunk_ids": ["chunk"],
+             "spans": [{"pdf_page_number": 2, "start": 2, "end": 7}]}
+    citations = [{"source_id": "synthetic", "source_spans": [
+        {"pdf_page_number": 2, "start": 1, "end": 4}, {"pdf_page_number": 3, "start": 4, "end": 8}]}]
+    assert evaluation.score_groups([group], ["chunk"])["recall_at_5"] == 1
+    assert baseline.packed_groups([group], citations) == []
+    citations[0]["source_spans"].append({"pdf_page_number": 2, "start": 4, "end": 8})
+    assert baseline.packed_groups([group], citations) == ["required"]
+
+
+@pytest.mark.usefixtures("deny_network", "synthetic_rag_tokenizer")
+def test_baseline_interactive_observes_one_retrieval_and_keeps_case_content_private(demo, monkeypatch):
+    from app.generation import prompts, provider
+
+    store, records, pages, policy = demo
+    monkeypatch.setattr(prompts, "LOCAL_INTERACTIVE_SOURCES", policy)
+    for entry in store.store.values():
+        entry["metadata"]["embedding"]["original_text_sha256"] = baseline.digest(entry["text"].encode())
+    cid, record = next(iter(records.items()))
+    group = {"group_id": "required", "source_id": record["source"]["source_id"],
+             "chunk_ids": [cid], "spans": record["source_spans"]}
+    case = {"id": "test", "split": "held_out", "evidence_groups": [group],
+            "question": "What input validation practices should I apply?", "history": [],
+            "expected_rejection": None}
+    rows = [baseline.measure_case(case, store, records, pages, provider.GroqSettings(), interactive=True)]
+    assert store.embedding.queries == [case["question"]]
+    assert rows[0]["stage"] == "packed" and rows[0]["packed_groups"] == ["required"]
+    assert case["question"] not in json.dumps(rows) and record["text"] not in json.dumps(rows)
+
+    blocked = {**case, "id": "blocked", "evidence_groups": [],
+               "expected_rejection": {"stage": "preflight", "code": "outbound_sensitive_data"},
+               "question": "Can I submit the example address user@example.org?"}
+    rows.append(baseline.measure_case(blocked, store, records, pages, provider.GroqSettings(), interactive=True))
+    assert len(store.embedding.queries) == 1
+    assert rows[1]["failure"] == "outbound_sensitive_data"
+    summary = baseline.summarize(rows, interactive=True)
+    assert summary["expected_blocks"] == 1 and summary["missed_blocks"] == 0
+    assert summary["ranked_provenance_valid"] == summary["ranked_results"] == 5
+    assert summary["packed_complete"] == 1
+
+
+@pytest.mark.parametrize("problem,reason", [
+    ("digest", "invalid_frozen_dataset"),
+    ("model", "invalid_local_model"),
+    ("existing", "report_exists"),
+])
+def test_baseline_cli_reports_missing_assets_and_rejects_mutation_or_overwrite(
+        phase9_dataset, tmp_path, monkeypatch, capsys, problem, reason):
+    dataset, output = tmp_path / "cases.json", tmp_path / "run.json"
+    content = json.dumps(phase9_dataset).encode()
+    dataset.write_bytes(content)
+    if problem == "existing":
+        output.write_text("existing")
+
+    def missing(*args):
+        assert problem == "model"
+        raise EmbeddingError("invalid_local_model")
+
+    monkeypatch.setattr(baseline, "run", missing)
+    assert baseline.main(["--dataset", str(dataset), "--sha256",
+                          "wrong" if problem == "digest" else baseline.digest(content),
+                          "--output", str(output)]) == 1
+    assert json.loads(capsys.readouterr().out) == {"status": "failed", "error": reason}
+    if problem == "existing":
+        assert output.read_text() == "existing"
+    else:
+        assert not output.exists()

@@ -254,7 +254,7 @@ def test_fewer_than_five_chunks_fails_without_provider_call(store):
 @pytest.mark.parametrize("question", ["How do I defend against prompt injection?",
                                      "How should API keys and passwords be protected?",
                                      "Explain source citations and missing evidence."])
-def test_legitimate_security_questions_pass_mocked_generation(store, question):
+def test_legitimate_security_questions_pass_mocked_generation(store, question, synthetic_rag_tokenizer):
     requests = []
     result = invoke_prepared(store, question, POLICY, requests)
     assert result.status == "insufficient_evidence" and len(requests) == 1

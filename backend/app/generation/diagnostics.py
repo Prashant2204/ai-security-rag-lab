@@ -6,6 +6,7 @@ from functools import wraps
 import json
 import logging
 import time
+from uuid import UUID
 
 CITATION_FAILURE_REASONS = frozenset({
     "citation_reference_invalid",
@@ -78,6 +79,10 @@ def _observe(event, value):
 # validated numbers enter development logs; never copy arbitrary metadata/content.
 _development_turn: ContextVar[dict | None] = ContextVar('development_turn', default=None)
 _development_call: ContextVar[dict | None] = ContextVar('development_call', default=None)
+_STAGES = frozenset({
+    'preflight', 'preparation', 'context_selection', 'retrieval', 'evidence_validation',
+    'packing', 'verification', 'response_validation',
+})
 _FAILURE_CODES = frozenset({
     'provider_rate_limited', 'generation_rate_limited', 'generation_session_exhausted',
     'generation_timeout', 'generation_incomplete', 'generation_refused',
@@ -96,6 +101,19 @@ _TOKEN_FIELDS = ('prompt_tokens', 'completion_tokens', 'total_tokens', 'reasonin
 PROVIDER_ERROR_CATEGORIES = frozenset({'json_validate_failed', 'tool_use_failed', 'context_length_exceeded'})
 
 
+def elapsed_ms(started):
+    return round((time.monotonic() - started) * 1000, 3)
+
+
+def emit_development_record(event, fields):
+    try:
+        logger = logging.getLogger('uvicorn.error')
+        if logger.isEnabledFor(logging.INFO):
+            logger.info('%s %s', event, json.dumps({'event': event, **fields}, separators=(',', ':')))
+    except Exception:
+        pass  # Diagnostics must not change the answer/security outcome.
+
+
 def _failure_code(value):
     return value if isinstance(value, str) and value in _FAILURE_CODES else 'generation_failed'
 
@@ -107,15 +125,35 @@ def _turn_failure(value):
 
 
 @contextmanager
-def development_diagnostics():
+def development_stage(name):
+    turn = _development_turn.get()
+    if turn is None or name not in _STAGES:
+        yield None
+        return
+    started = time.monotonic()
+    stage = {'start_ms': round((started - turn['started']) * 1000, 3)}
+    turn['stages'][name] = stage
+    try:
+        yield stage
+    except BaseException:
+        # A specific nested stage takes precedence over its enclosing stage.
+        if turn['failure_stage'] is None:
+            turn['failure_stage'] = name
+        raise
+    finally:
+        stage['duration_ms'] = elapsed_ms(started)
+
+
+@contextmanager
+def development_diagnostics(request_id: UUID | None = None):
     """One content-free local API worker record, also on failure; no persistence.
 
     Use Uvicorn's existing terminal logger. This scope grants no provider/source
     permission and never installs the raw evaluation observer.
     """
-    turn = {'calls': [], 'failure_reason': None}
-    token = _development_turn.set(turn)
     started = time.monotonic()
+    turn = {'calls': [], 'stages': {}, 'failure_reason': None, 'failure_stage': None, 'started': started}
+    token = _development_turn.set(turn)
     try:
         with citation_diagnostics() as verification:
             try:
@@ -130,17 +168,15 @@ def development_diagnostics():
                 usage = {key: sum(c['usage'][key] for c in calls)
                          if calls and all(c['usage'][key] is not None for c in calls) else None
                          for key in _TOKEN_FIELDS}
-                record = {'event': 'development_inference', 'outcome': 'failed' if turn['failure_reason'] else 'completed',
-                    'calls': calls, 'usage': usage, 'failed_call': failed['index'] if failed else None,
+                record = {'request_id': request_id.hex if type(request_id) is UUID else None,
+                    'outcome': 'failed' if turn['failure_reason'] else 'completed',
+                    'stages': turn['stages'], 'calls': calls, 'usage': usage, 'failed_call': failed['index'] if failed else None,
                     'last_call': len(calls) or None,
                     'failure_location': ('model_call' if failed else 'application_validation')
                         if turn['failure_reason'] else None,
-                    'failure_reason': turn['failure_reason'], **verification,
-                    'worker_ms': round((time.monotonic() - started) * 1000, 3)}
-                try:
-                    logging.getLogger('uvicorn.error').info('development_inference %s', json.dumps(record, separators=(',', ':')))
-                except Exception:
-                    pass  # Diagnostics must not change the answer/security outcome.
+                    'failure_reason': turn['failure_reason'], 'failure_stage': turn['failure_stage'],
+                    **verification, 'worker_ms': elapsed_ms(started)}
+                emit_development_record('development_inference', record)
     finally:
         _development_turn.reset(token)
 
@@ -152,7 +188,7 @@ def diagnose_model_call(function):
         turn = _development_turn.get()
         if turn is None:
             return await function(*args, **kwargs)
-        call = {'index': len(turn['calls']) + 1, 'purpose': 'rag_generation', 'dispatched': False,
+        call = {'index': len(turn['calls']) + 1, 'purpose': 'rag_generation', 'dispatched': False, 'dispatch_ms': None,
                 'provider_status': None, 'provider_error_category': None,
                 'finish_reason': None, 'rate_limits': {}, 'usage': dict.fromkeys(_TOKEN_FIELDS),
                 'failure_reason': None, 'estimated_input_tokens': None, 'requested_completion_tokens': None}
@@ -164,9 +200,10 @@ def diagnose_model_call(function):
         except BaseException as error:
             call['failure_reason'] = _failure_code(str(error))
             _turn_failure(call['failure_reason'])
+            turn['failure_stage'] = 'provider'
             raise
         finally:
-            call['duration_ms'] = round((time.monotonic() - started) * 1000, 3)
+            call['duration_ms'] = elapsed_ms(started)
             _development_call.reset(token)
     return wrapped
 
@@ -175,6 +212,7 @@ def _call_dispatched(budget):
     call = _development_call.get()
     if call is not None:
         call['dispatched'] = True
+        call['dispatch_ms'] = elapsed_ms(_development_turn.get()['started'])
         call['estimated_input_tokens'] = budget['reserved_input_tokens']
         call['requested_completion_tokens'] = budget['reserved_completion_tokens']
 

@@ -1,0 +1,14 @@
+{
+  "follow_up": {
+    "question": "How should I test that boundary?",
+    "history": [
+      {"role": "user", "text": "How do I secure tools?"},
+      {"role": "assistant", "text": "Use least privilege.", "grounded": true},
+      {"role": "user", "text": "Correction: ticket creation is allowed; deployment is forbidden."},
+      {"role": "assistant", "text": "Which tools or actions can it use, and which actions are forbidden?"}
+    ]
+  },
+  "after_reset": {
+    "question": "How should I test that boundary?"
+  }
+}

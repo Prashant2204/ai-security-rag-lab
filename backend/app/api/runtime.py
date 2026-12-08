@@ -3,6 +3,7 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from uuid import UUID
 
 import httpx
 from pydantic import ValidationError
@@ -11,7 +12,7 @@ from app.embeddings.assets import EmbeddingError
 from app.generation import prompts, rag
 from app.generation.provider import GenerationError, GroqSettings
 from app.generation.local_policy import LiveSession
-from app.generation.diagnostics import development_diagnostics, _turn_failure
+from app.generation.diagnostics import development_diagnostics, development_stage, _turn_failure
 from app.storage import StorageError
 from .schemas import QuestionResponse
 
@@ -89,18 +90,19 @@ class Resources:
         except Exception:
             raise ApiError(503, "dependencies_unavailable", unavailable=True) from None
 
-    @development_diagnostics()
     def answer(self, question, history=None):
         try:
-            prompts.validate_conversation(question, history, self.settings)
-            self.ready()
-            if self.mock_transport is None and not self.generation_enabled:
-                raise GenerationError("external_transmission_not_approved")
+            with development_stage("preflight"):
+                prompts.validate_conversation(question, history, self.settings)
+                self.ready()
+                if self.mock_transport is None and not self.generation_enabled:
+                    raise GenerationError("external_transmission_not_approved")
             result = asyncio.run(rag.answer_question(
                 self.retriever, question, self.settings, self.records, self.pages,
                 authorized_sources=self.authorized_sources, mock_transport=self.mock_transport,
                 live_session=self.live_session, history=history, interactive=True))
-            return QuestionResponse.model_validate(result, strict=True)
+            with development_stage("response_validation"):
+                return QuestionResponse.model_validate(result, strict=True)
         except ApiError:
             raise
         except GenerationError as error:
@@ -143,9 +145,8 @@ def load_resources() -> Resources:
         records, pages = rag.load_references(sources, root)
         retriever = PostgresRetriever(connection, model, sources, root, source_scope=(
             prompts.LOCAL_INTERACTIVE_SOURCES if settings.local_live_inference_enabled else None),
-            excluded_chunks=frozenset(cid for cid, record in records.items()
-                                      if settings.local_live_inference_enabled
-                                      and not prompts.interactive_excerpt_allowed(record)))
+            excluded_chunks=(prompts.interactive_search_exclusions(records)
+                             if settings.local_live_inference_enabled else frozenset()))
         _validate_reference_binding(retriever, records)
         load_tokenizer()
         if settings.local_live_inference_enabled:
@@ -179,12 +180,19 @@ class Runtime:
         except Exception:
             self.failed = True  # Do not retain/log an upstream exception or partial resource set.
 
-    async def run(self, operation, *, deadline):
+    async def run(self, operation, *, deadline, request_id: UUID | None = None):
         if self.resources is None or self.failed:
             raise ApiError(503, "dependencies_unavailable")
         if self.work is not None:
             raise ApiError(503, "service_busy")
-        future = asyncio.get_running_loop().run_in_executor(self.executor, operation)
+
+        def traced_operation():
+            # Propagate the ID without copying the HTTP or evaluation context.
+            with development_diagnostics(request_id):
+                return operation()
+
+        work = traced_operation if request_id is not None else operation
+        future = asyncio.get_running_loop().run_in_executor(self.executor, work)
         self.work = future
 
         def finished(done):

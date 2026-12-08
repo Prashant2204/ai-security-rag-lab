@@ -1141,6 +1141,66 @@ at digest `42c1e488fa0d55f48828aebf3d45e130367c5745038df3ba4a0a92fd9029d8b6`.
 The private diagnosis and comparisons are under `data/evaluation/phase7-6/ranking-*`.
 All comparisons used existing assets and local retrieval and packing only.
 
+## Phase 9.1 — Offline Advisor baseline
+
+The private cases and review rubric were frozen before any measurement. The set
+has five development and nine held-out cases, including 11 supported questions,
+two unsupported questions and one synthetic privacy rejection. Fourteen evidence
+groups bind paraphrased facts to exact spans in the pinned source snapshots.
+The development and held-out labels remain unchanged after inspection.
+
+Run from `backend/` with the existing pinned model, tokenizer and snapshots.
+
+```sh
+cases=../data/evaluation/phase9-1/cases.json
+OMP_NUM_THREADS=2 .venv/bin/python -B -m evaluation.baseline --dataset "$cases" \
+  --sha256 506b624e78c72c0ee20bed472214386f12b39be2f05e9bd2146674012fd71969 \
+  --output ../data/evaluation/phase9-1/new-run.json
+```
+
+The command refuses an existing output path. Use the private directory for cases
+and reports. The full in-memory corpus has 912 chunks. The interactive-scope
+pass applies the serving eligibility policy to the same validated vectors (909
+chunks) and uses the ordinary preflight, retrieval, provenance and passage
+packing code. The run record captures corpus and configuration identities and
+fingerprints the working application source, evaluator and runtime dependency pins.
+The evaluator rejects source changes detected during a run. A guardrail control
+earns credit only when both the rejection stage and code match. The original
+privacy control's expectation is keyed to the frozen dataset digest, preserving
+the case file bytes.
+
+| Scope and split | Hit@5 | Evidence-group Recall@5 | MRR@5 | Complete packed evidence |
+| --- | ---: | ---: | ---: | ---: |
+| Full corpus, development | 4/4 | 100% | 0.750 | — |
+| Full corpus, held-out | 4/7 | 57.1% | 0.500 | — |
+| Interactive scope, development | 4/4 | 100% | 0.750 | 4/4 |
+| Interactive scope, held-out | 4/7 | 57.1% | 0.500 | 4/7 |
+
+Both scopes returned neighbors for the two unsupported questions. The privacy
+case stopped before retrieval in both scopes. The allowed questions had no
+input-guard rejection, and all 130 ranked results and 94 packed passages passed
+provenance checks. The three supported holdout misses were outside the top five.
+Two runs with the same configuration reproduced the ranks, packed spans, token
+estimates and guardrail outcomes. The eight interactive-scope holdout cases that
+reached retrieval had local p50/p95 of 39–40/41–46 ms for retrieval and 39–40/47–49 ms
+for packing. Their median reservation was 4,475 tokens. The full run records
+are private under `data/evaluation/phase9-1/`.
+
+The frozen retrieval-v1 rerun reproduced held-out Hit@5 and Recall@5 of
+93.3%, MRR@5 of 0.6333 against the existing 0.75 target, and 100/100 verified
+results. The retrieval-v1 and Phase 7.1 fixture digests matched their original bytes.
+
+The review follow-up compared the active read-only PostgreSQL corpus with the
+in-memory baseline. Ranked IDs, packed spans, token reservations and guardrail
+outcomes matched across all 14 cases in each scope. All 40 frozen retrieval-v1
+cases also matched on ranks, provenance and metrics. The private parity record is
+`data/evaluation/phase9-1/review-followup-sql-parity.json`.
+
+The holdout is small and the contextual probe supplies a controlled user turn.
+Existing mocked regressions establish deterministic boundary behavior. Human
+rubric review of actual answers, live security effectiveness, provider usage,
+spend and production latency remain unmeasured.
+
 ## Artifact and historical documentation map
 
 The following paths are **private local evidence**, not distribution links or current

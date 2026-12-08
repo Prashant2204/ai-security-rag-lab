@@ -515,18 +515,30 @@ retries; cancellation retains the single active worker until actual work ends.
 
 ### Content-free development diagnostics
 
-Restart the backend after code changes. In its normal Uvicorn INFO terminal output,
-look for **`development_inference`** after each question finishes or fails. No extra
-flag, endpoint, provider call or log file is added. Each record contains:
+The Uvicorn INFO terminal logger emits **`development_request`** at the end of
+each question's ASGI handling, including early rejections. An opaque, server-generated
+`request_id` joins it to **`development_inference`** if a worker starts. The HTTP
+record includes the final observed status, fixed error code, intake time and total
+ASGI time. Intake covers the local and body checks through handoff to parsing, or
+through the initial rejection. Completion reflects the server-side ASGI send.
+Client receipt remains unobserved. Disconnect, cancellation and send failure are
+recorded when observed.
 
-- Call index/purpose (`rag_generation`), whether
-  HTTP dispatch occurred, provider status/allowlisted finish reason and stage duration in milliseconds.
+The worker record measures preflight, preparation, context selection, retrieval,
+evidence validation, packing, verification and response validation. Stage offsets
+are relative to the worker start. Preparation includes context selection and
+retrieval. Context mode records whether one previous user turn was added.
+Retrieval and packing report counts. The provider fields retain their existing
+meaning.
+
+- Call index/purpose (`rag_generation`), local dispatch and its offset from worker
+  start, provider status/allowlisted finish reason and call duration in milliseconds.
 - Validated provider prompt/completion/total counts, optional reasoning/cache counts,
   and per-turn totals. Missing/invalid/unreported counts remain null, never zero.
   Reasoning is included in completion, not added to total a second time.
 - Only allowlisted quota headers, parsed as numbers: limit/remaining/reset for requests
   and tokens plus Retry-After. Reset/retry durations are seconds; absent fields are
-  omitted and malformed values are null. No raw header strings or request IDs.
+  omitted and malformed values are null. Raw header strings and client and provider IDs are excluded.
 - Failed call index, last call index, fixed failure code and existing private citation/
   answer rejection codes. Output failures use `output_sensitive_data`,
   `output_unsafe_unicode`, `output_invalid_text`, `output_instruction_disclosure` or
@@ -548,7 +560,8 @@ trusted evaluation observation is separate and is never connected to this logger
 [Groq documents](https://console.groq.com/docs/rate-limits) request headers as **RPD**,
 token headers as **TPM**. They do not expose every bucket (e.g. RPM/TPD remaining).
 Unknown usage on a rejected/transport-failed call cannot establish actual token cost.
-A completed worker record is not proof the caller received it after an API timeout.
+A timed-out or cancelled HTTP request can be followed by worker completion with the
+same ID. The worker keeps its slot until the operation finishes.
 
 A confirmed numeric Retry-After now displays a live countdown and disables send/retry
 until expiry, including after clearing chat. Expiry sends nothing automatically. No
@@ -558,39 +571,46 @@ quota. No resume/cache was added.
 
 ## Tests and checks
 
-From `frontend/`:
+### Required offline checks
+
+GitHub Actions runs the synthetic gate on pull requests and pushes to `main`
+using Python 3.12 and the Node version in `.nvmrc`. To reproduce the backend
+check, run from `backend/` with the virtual environment active.
 
 ```sh
-npm test
-npm run typecheck
-npm run build
-# With Vite, FastAPI and the existing database/corpus running; expects disabled inference:
-npm run test:integration
-```
-
-From `backend/`, with the virtual environment active:
-
-```sh
-python -m pytest
+python -m pip install --no-deps -r requirements-dev.txt
 python -m pip check
-# After explicit model acquisition; exercises real CPU inference with sockets denied:
-RUN_LOCAL_EMBEDDING_TESTS=1 python -m pytest
+HF_HUB_OFFLINE=1 LOCAL_LIVE_INFERENCE_ENABLED=false python -m pytest --offline-ci -ra
 ```
 
-For the artifact-backed complete suite, enable both local asset flags and use the
-[disposable PostgreSQL wrapper](#disposable-postgresql-tests).
-Without its DSN, database cases explicitly skip. Test providers remain mocked;
-no test count is a general security or answer-quality score. Shared fixtures live in
-`backend/tests/conftest.py`; plain synthetic builders live in `backend/tests/support.py`.
-Test modules do not import one another. Network-denial fixtures are explicitly
-enabled for unit modules; SQL cases use uniquely named disposable databases. Focused commands run from `backend/`. Additional security
-regressions are in `tests/test_rag_security.py`:
+From `frontend/`, run the existing scripts. The build already includes type checking.
 
 ```sh
-python -m pytest tests/test_generation_provider.py
-python -m pytest tests/test_generation_prompts.py tests/test_generation_provider.py
-python -m pytest tests/test_rag.py
+npm ci --no-audit --no-fund
+npm test
+npm run build
 ```
+
+The required Python tests use synthetic fixtures and mocked providers with
+outbound sockets denied. Tests that require PostgreSQL, pinned BGE weights or the
+pinned generation tokenizer report those reasons as expected skips. Unexpected
+collection or test skips and runs that execute zero tests fail the job. The
+frontend and API tests share a synthetic request fixture for correction, follow-up
+and reset.
+
+### Local asset and evaluation checks
+
+With the pinned model and tokenizer already present, run
+`RUN_LOCAL_EMBEDDING_TESTS=1 RUN_LOCAL_GENERATION_TESTS=1 python -m pytest -ra`.
+Use the [disposable PostgreSQL wrapper](#disposable-postgresql-tests) to cover
+database-backed cases. With the local app and corpus running and inference disabled,
+the existing Vite proxy smoke check runs with `npm run test:integration` in `frontend/`.
+
+Record the revision, commands, test mode, passed/skipped counts and reasons, asset
+identities and provider mode. Run private corpus evaluations using the
+[Phase 9.1 baseline procedure](EVALUATION.md#phase-91--offline-advisor-baseline).
+Report synthetic, pinned-asset and PostgreSQL evidence separately from retrieval
+metrics and live answer effectiveness.
 
 ### Disposable PostgreSQL tests
 
@@ -610,15 +630,15 @@ with connect(admin=True) as admin:
         host=info.host, port=info.port, dbname=info.dbname,
         user=info.user, password=info.password,
     )
-raise SystemExit(pytest.main(['tests/test_storage.py', 'tests/test_postgres_retrieval.py', '-q']))
+raise SystemExit(pytest.main(['tests/test_storage.py', 'tests/test_postgres_retrieval.py', 'tests/test_api.py', '-ra']))
 PY
 ```
 
 Coverage includes import rollback/reuse, vector/provenance checks, scoped versus full
 retrieval, API resource lifecycle and mock-provider failures. `TEST_DATABASE_ADMIN_DSN`
-is for disposable tests only, not a serving setting. Without it, integration cases
-skip explicitly. For the complete asset-backed suite, use the same wrapper with
-`pytest.main(['-q'])` and set `RUN_LOCAL_GENERATION_TESTS=1` plus
+is for disposable tests. Without it, integration cases skip explicitly. For the
+complete asset-backed suite, use the same wrapper with
+`pytest.main(['-ra'])` and set `RUN_LOCAL_GENERATION_TESTS=1` plus
 `RUN_LOCAL_EMBEDDING_TESTS=1` when the pinned assets are already present.
 Do not print the DSN or passwords. SQL tests create/drop a fresh uniquely named
 `test_storage_*` database and do not truncate the application corpus.

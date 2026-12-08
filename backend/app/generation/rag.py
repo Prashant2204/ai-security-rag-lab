@@ -8,6 +8,7 @@ from app.embeddings.assets import EmbeddingError
 from app.embeddings.preflight import load_references as _load_references
 from app.ingestion.models import ChunkSpan, Source
 from . import prompts, provider
+from .diagnostics import _observe, development_stage
 from .provider import CLARIFICATION_QUESTIONS, GenerationError, GenerationResponse, GroqSettings
 
 
@@ -21,8 +22,8 @@ def load_references(sources: list[Source], processed_root: Path) -> tuple[dict, 
         raise
 
 
-def validate_evidence(evidence: dict, records: dict, pages: dict) -> None:
-    """Compare retrieved records to independent originals, then check body/page maps."""
+def validate_evidence(evidence: dict, records: dict, pages: dict, *, interactive: bool = False) -> None:
+    """Check independent provenance and, for outbound interactive evidence, excerpt policy."""
     try:
         if set(evidence) != {f"E{i}" for i in range(1, 6)}:
             raise ValueError()
@@ -56,6 +57,9 @@ def validate_evidence(evidence: dict, records: dict, pages: dict) -> None:
                 raise ValueError()
     except Exception:
         raise GenerationError("invalid_evidence_provenance") from None
+    if interactive and any(not prompts.interactive_excerpt_allowed(records[result["chunk_id"]])
+                           for result in evidence.values()):
+        raise GenerationError("source_transmission_not_authorized")
 
 
 def resolve_citation(passage_id: str, evidence: dict, records: dict, *, allowed_passages=None) -> dict:
@@ -173,23 +177,25 @@ async def answer_question(
     records/pages are trusted local references from load_references (or synthetic
     test/demo data), never model output. Default real-source approval remains empty.
     """
-    from .diagnostics import _observe
     try:
-        prepared = prompts.prepare_request(store, question, settings, authorized_sources=authorized_sources,
-                                          history=history)
-        validate_evidence(prepared["citations"], records, pages)
+        with development_stage("preparation"):
+            prepared = prompts.prepare_request(store, question, settings, authorized_sources=authorized_sources,
+                                              history=history)
+        with development_stage("evidence_validation"):
+            validate_evidence(prepared["citations"], records, pages, interactive=interactive)
         if interactive:
-            if any(not prompts.interactive_excerpt_allowed(records[r["chunk_id"]])
-                   for r in prepared["citations"].values()):
-                raise GenerationError("source_transmission_not_authorized")
-            prepared = prompts.select_passages(prepared, settings)
+            with development_stage("packing") as stage:
+                prepared = prompts.select_passages(prepared, settings)
+                if stage is not None:
+                    stage["passage_count"] = len(prepared["manifest"])
         _observe("stage", "generation_failed")
         response = await provider.generate_structured(prepared["messages"], settings,
                                                       mock_transport=mock_transport,
                                                       live_session=live_session, interactive=interactive)
         _observe("stage", "verification_failed")
-        verified = verify_response(response, prepared["citations"], records, pages, settings,
-                                   allowed_passages=prepared.get("manifest"))
+        with development_stage("verification"):
+            verified = verify_response(response, prepared["citations"], records, pages, settings,
+                                       allowed_passages=prepared.get("manifest"))
         if interactive:
             verified["evidence_limited"] = prepared["evidence_limited"]
         verified["generation"] = response.metrics

@@ -15,6 +15,7 @@ from app.embeddings.assets import EmbeddingError
 from app.embeddings.local import MAX_TOKENS
 from app.embeddings.retrieval import Retriever, retrieve
 from app.ingestion.models import ChunkSpan
+from .diagnostics import development_stage
 from .provider import GenerationError, GroqSettings
 
 
@@ -60,6 +61,15 @@ def interactive_excerpt_allowed(record: dict) -> bool:
         span["pdf_page_number"] in (1, 2, 20)
         for heading in record["headings"] for span in heading["source_spans"]
     ))
+
+
+def interactive_search_exclusions(records: dict) -> frozenset[str]:
+    """Derive the interactive search exclusions from independent corpus records."""
+    return frozenset(
+        cid for cid, record in records.items()
+        if (tuple(record["source"][key] for key in ("source_id", "version", "sha256"))
+            not in LOCAL_INTERACTIVE_SOURCES or not interactive_excerpt_allowed(record))
+    )
 
 
 # Instruction-pattern exceptions ONLY; these never grant transmission permission.
@@ -310,8 +320,15 @@ def prepare_request(
     """
     turns = validate_conversation(question, history, settings)
     validate_source_policy(authorized_sources)
-    query = _retrieval_query(store, question, turns)
-    response = retrieve(store, query, k=5)
+    with development_stage("context_selection") as stage:
+        query = _retrieval_query(store, question, turns)
+        if stage is not None:
+            stage["mode"] = "question_only" if query == question else "history_augmented"
+    with development_stage("retrieval") as stage:
+        response = retrieve(store, query, k=5)
+        if stage is not None:
+            results = response.get("results") if type(response) is dict else None
+            stage["result_count"] = len(results) if type(results) is list and len(results) <= 5 else None
     try:
         results = response["results"]
         if len(results) != 5:

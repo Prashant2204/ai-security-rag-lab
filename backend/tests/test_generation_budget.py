@@ -200,11 +200,9 @@ def test_opted_in_transport_setup_error_is_sanitized_without_network(monkeypatch
     assert SYNTHETIC_KEY not in caplog.text
 
 
-def test_real_pinned_tokenizer_compresses_without_truncation():
-    if os.environ.get("RUN_LOCAL_GENERATION_TESTS") != "1":
-        pytest.skip("set RUN_LOCAL_GENERATION_TESTS=1 after explicit tokenizer acquisition")
+def test_real_pinned_tokenizer_compresses_without_truncation(real_generation_tokenizer):
     text = "Preserve all five original evidence chunks. " * 200
-    tokenizer = budget.load_tokenizer()
+    tokenizer = real_generation_tokenizer
     encoded = tokenizer.encode(text, add_special_tokens=False)
     assert tokenizer.decode(encoded.ids, skip_special_tokens=False) == text
     assert len(encoded.ids) < len(text.encode()) / 2

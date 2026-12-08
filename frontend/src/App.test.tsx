@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Profiler } from 'react';
+import contextRequests from '../../backend/tests/fixtures/context_requests.json';
 import App from './App';
 import { ApiError, askQuestion, checkBackend, clarificationQuestions, conversationHistory, parseAnswer, questionBody, safeSourceUrl } from './api';
 import { AnswerView } from './components/AnswerView';
@@ -373,12 +374,15 @@ describe('evidence-bound response contract', () => {
   });
 
   it('retains a correction acknowledged with fixed context questions', () => {
+    const { follow_up: followUp, after_reset: afterReset } = contextRequests;
     const context = parseAnswer({ status: 'needs_context', claims: [], notice: null,
       clarifications: ['capabilities'] });
-    const selected = conversationHistory([{ question: 'No tools.', answer: parseAnswer(answer) },
-      { question: 'Correction: invoices allowed; deployment forbidden.', answer: context }]);
-    expect(selected.history).toContainEqual({ role: 'user', text: 'Correction: invoices allowed; deployment forbidden.' });
-    expect(selected.history.at(-1)?.text).toBe(clarificationQuestions.capabilities);
+    const selected = conversationHistory([
+      { question: followUp.history[0].text, answer: parseAnswer(answer) },
+      { question: followUp.history[2].text, answer: context },
+    ]);
+    expect(JSON.parse(questionBody(followUp.question, selected.history))).toEqual(followUp);
+    expect(JSON.parse(questionBody(afterReset.question, conversationHistory([]).history))).toEqual(afterReset);
   });
 
   it('shows assembled-budget failures accurately without blaming a short question', async () => {

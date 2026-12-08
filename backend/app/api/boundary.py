@@ -1,17 +1,34 @@
 """Small ASGI boundary: bound question bodies before parsing and suppress raw errors."""
 
 import asyncio
+from contextvars import ContextVar
 import ipaddress
 import re
+import time
+from typing import get_args
+from uuid import uuid4
 
 from starlette.responses import JSONResponse
+
+from app.generation.diagnostics import elapsed_ms, emit_development_record
+
+from .schemas import ErrorDetail
 
 MAX_BODY_BYTES = 65536
 BODY_DEADLINE_SECONDS = 5.0
 MAX_QUESTION_REQUESTS = 4
+_HTTP_ERROR_CODES = frozenset(get_args(ErrorDetail.model_fields["code"].annotation))
+_question_trace: ContextVar[dict | None] = ContextVar("question_trace", default=None)
+
+
+def _is_question(scope):
+    return scope["method"] == "POST" and scope["path"].rstrip("/") == "/api/v1/questions"
 
 
 def error_response(status: int, code: str, *, retry_after: int | None = None):
+    trace = _question_trace.get()
+    if trace is not None:
+        trace["error_code"] = code if type(code) is str and code in _HTTP_ERROR_CODES else None
     headers = {"Cache-Control": "no-store"}
     if retry_after is not None:
         headers["Retry-After"] = str(retry_after)
@@ -21,6 +38,68 @@ def error_response(status: int, code: str, *, retry_after: int | None = None):
 LOCAL_HOSTS = frozenset(f"{host}:{port}" for host in ("127.0.0.1", "localhost", "[::1]")
                         for port in (8000, 5173, 4173))
 LOCAL_ORIGINS = frozenset("http://" + host for host in LOCAL_HOSTS)
+
+
+class QuestionTrace:
+    """Observe question intake and ASGI completion outside both request boundaries."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not _is_question(scope):
+            return await self.app(scope, receive, send)
+        started = time.monotonic()
+        request_id = uuid4()
+        scope = {**scope, "question_request_id": request_id}
+        trace = {"started": started, "intake_ms": None, "error_code": None}
+        token = _question_trace.set(trace)
+        status = None
+        response_complete = disconnected = cancelled = send_failed = False
+
+        async def traced_receive():
+            nonlocal disconnected
+            message = await receive()
+            disconnected |= message["type"] == "http.disconnect"
+            return message
+
+        async def traced_send(message):
+            nonlocal status, response_complete, send_failed
+            try:
+                await send(message)
+            except OSError:
+                send_failed = True
+                raise
+            if message["type"] == "http.response.start":
+                value = message["status"]
+                status = value if type(value) is int and 100 <= value <= 599 else None
+            if message["type"] == "http.response.body" and not message.get("more_body", False):
+                response_complete = True
+
+        try:
+            await self.app(scope, traced_receive, traced_send)
+        except asyncio.CancelledError:
+            cancelled = True
+            raise
+        finally:
+            _question_trace.reset(token)
+            if response_complete:
+                outcome = "response_complete"
+            elif disconnected:
+                outcome = "client_disconnect"
+            elif cancelled:
+                outcome = "cancelled"
+            elif send_failed:
+                outcome = "send_failed"
+            else:
+                outcome = "no_response"
+            http_ms = elapsed_ms(started)
+            intake_ms = trace["intake_ms"]
+            emit_development_record("development_request", {
+                "request_id": request_id.hex, "outcome": outcome, "http_status": status,
+                "error_code": trace["error_code"], "http_ms": http_ms,
+                "intake_ms": http_ms if intake_ms is None else intake_ms,
+            })
 
 
 class LocalOnly:
@@ -67,7 +146,7 @@ class RequestBoundary:
                 message = {**message, "headers": headers}
             await send(message)
 
-        question = scope["method"] == "POST" and scope["path"].rstrip("/") == "/api/v1/questions"
+        question = _is_question(scope)
         admitted = False
         try:
             if question:
@@ -115,6 +194,9 @@ class RequestBoundary:
                     return await original_receive()
 
                 receive = replay
+                trace = _question_trace.get()
+                if trace is not None:
+                    trace["intake_ms"] = elapsed_ms(trace["started"])
             await self.app(scope, receive, safe_send)
         except TimeoutError:
             if not started:

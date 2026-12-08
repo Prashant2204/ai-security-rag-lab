@@ -11,7 +11,7 @@ from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from starlette.exceptions import HTTPException
 
 from .api import runtime
-from .api.boundary import LocalOnly, RequestBoundary, error_response
+from .api.boundary import LocalOnly, QuestionTrace, RequestBoundary, error_response
 from .api.schemas import ErrorResponse, HealthResponse, QuestionRequest, QuestionResponse, ReadyResponse
 
 
@@ -35,6 +35,7 @@ def create_app(*, resource_loader=runtime.load_resources) -> FastAPI:
                           lifespan=lifespan, redirect_slashes=False)
     application.add_middleware(RequestBoundary)
     application.add_middleware(LocalOnly)
+    application.add_middleware(QuestionTrace)
 
     @application.exception_handler(RequestValidationError)
     async def invalid_request(request, error):
@@ -82,7 +83,8 @@ def create_app(*, resource_loader=runtime.load_resources) -> FastAPI:
         """Bounded question/context; only the verified RAG result can be released."""
         state = request.app.state.runtime
         return await state.run(lambda: state.resources.answer(payload.question, payload.history),
-                               deadline=runtime.QUESTION_DEADLINE_SECONDS)
+                               deadline=runtime.QUESTION_DEADLINE_SECONDS,
+                               request_id=request.scope.get("question_request_id"))
 
     return application
 

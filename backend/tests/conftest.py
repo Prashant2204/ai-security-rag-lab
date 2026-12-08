@@ -22,9 +22,76 @@ from app.storage.database import migrate
 from support import DemoEmbeddings, fixture_snapshot
 
 
+_ASSET_FIXTURES = {
+    "database_parameters": "disposable PostgreSQL",
+    "real_model": "pinned local BGE weights",
+    "real_generation_tokenizer": "pinned local generation tokenizer",
+}
+_expected_offline_skip = pytest.StashKey[bool]()
+_offline_test_executed = pytest.StashKey[bool]()
+
+
+def pytest_addoption(parser):
+    parser.addoption("--offline-ci", action="store_true",
+                     help="run the synthetic gate and fail any unexpected skip")
+
+
+def pytest_collection_modifyitems(config, items):
+    if not config.getoption("--offline-ci"):
+        return
+    for item in items:
+        fixtures = getattr(item, "fixturenames", ())
+        assets = [label for fixture, label in _ASSET_FIXTURES.items() if fixture in fixtures]
+        if assets:
+            item.stash[_expected_offline_skip] = True
+            item.add_marker(pytest.mark.skip(reason="requires " + " and ".join(assets)), append=False)
+
+
+def _fail_required_skip(report):
+    report.outcome = "failed"
+    report.longrepr = f"Unexpected skip in a required offline check: {report.longrepr}"
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_make_collect_report(collector):
+    report = yield
+    if collector.config.getoption("--offline-ci") and report.skipped:
+        _fail_required_skip(report)
+    return report
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtest_makereport(item, call):
+    report = yield
+    if item.config.getoption("--offline-ci"):
+        if report.skipped and not item.stash.get(_expected_offline_skip, False):
+            _fail_required_skip(report)
+        if report.when == "call" and not report.skipped:
+            item.session.stash[_offline_test_executed] = True
+    return report
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_sessionfinish(session, exitstatus):
+    if (session.config.getoption("--offline-ci") and exitstatus == pytest.ExitCode.OK
+            and not session.stash.get(_offline_test_executed, False)):
+        session.exitstatus = pytest.ExitCode.NO_TESTS_COLLECTED
+        terminal = session.config.pluginmanager.get_plugin("terminalreporter")
+        if terminal is not None:
+            terminal.write_line("Offline gate failed: zero tests ran.", red=True)
+
+
 @pytest.fixture(autouse=True)
-def local_generation_tokenizer(monkeypatch):
-    if os.environ.get("RUN_LOCAL_GENERATION_TESTS") != "1":
+def offline_ci(pytestconfig, monkeypatch, request):
+    if pytestconfig.getoption("--offline-ci"):
+        monkeypatch.delenv("GROQ_API_KEY", raising=False)
+        monkeypatch.setenv("LOCAL_LIVE_INFERENCE_ENABLED", "false")
+        request.getfixturevalue("deny_network")
+
+
+@pytest.fixture(autouse=True)
+def local_generation_tokenizer(monkeypatch, pytestconfig):
+    if pytestconfig.getoption("--offline-ci") or os.environ.get("RUN_LOCAL_GENERATION_TESTS") != "1":
         from app.generation import budget
 
         # Conservative synthetic byte counter, not a substitute production tokenizer.
@@ -33,11 +100,11 @@ def local_generation_tokenizer(monkeypatch):
 
 
 @pytest.fixture
-def synthetic_rag_tokenizer(monkeypatch):
+def synthetic_rag_tokenizer(monkeypatch, pytestconfig):
     # Retain the former conversational journey fixture for semantic RAG tests.
     # A byte counter falsely exhausts full prompts; this is not a cost estimate.
     # Budget tests keep the conservative fixture above; opt-in runs use real assets.
-    if os.environ.get("RUN_LOCAL_GENERATION_TESTS") != "1":
+    if pytestconfig.getoption("--offline-ci") or os.environ.get("RUN_LOCAL_GENERATION_TESTS") != "1":
         from app.generation import budget
 
         monkeypatch.setattr(budget, "load_tokenizer", lambda: SimpleNamespace(
@@ -52,6 +119,14 @@ def deny_network(monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", deny)
     monkeypatch.setattr(socket.socket, "connect_ex", deny)
     monkeypatch.setattr(socket, "getaddrinfo", deny)
+
+
+@pytest.fixture
+def real_generation_tokenizer():
+    if os.environ.get("RUN_LOCAL_GENERATION_TESTS") != "1":
+        pytest.skip("set RUN_LOCAL_GENERATION_TESTS=1 after explicit tokenizer acquisition")
+    from app.generation import budget
+    return budget.load_tokenizer()
 
 
 @pytest.fixture

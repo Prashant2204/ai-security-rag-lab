@@ -124,10 +124,9 @@ remain authoritative and can reject a request. The 65-second deadline covers the
 See [operator setup](TECHNICAL_REFERENCE.md#private-interactive-inference) for enable/disable/restart steps and source/license scope.
 
 
-Development diagnostics use the existing backend terminal logger, not an API data/debug
-endpoint. `development_inference` records contain only per-stage purpose/index, dispatch,
-provider status, validated numeric usage/quota headers/duration, turn totals and fixed
-failure/verification reasons. Unknown usage stays null. No content, credentials, IDs or
-raw errors. See [operator details](TECHNICAL_REFERENCE.md#content-free-development-diagnostics).
+Development diagnostics use the backend terminal logger. A server-generated ID
+correlates the terminal HTTP outcome with the worker's stage, dispatch, usage and
+verification record. The API response keeps its existing schema and headers.
+Unknown usage stays null. See [operator details](TECHNICAL_REFERENCE.md#content-free-development-diagnostics).
 Manual retry repeats retrieval and the single evidence call; there is no intermediate-result
 resume or additional automatic provider call.

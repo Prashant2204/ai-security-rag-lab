@@ -12,7 +12,7 @@ from app.generation import diagnostics, prompts, provider, rag
 from support import invoke, response_for, evidence_text, mapped_response, SETTINGS, QUESTION
 from support import replace_synthetic_page
 
-pytestmark = pytest.mark.usefixtures("deny_network")
+pytestmark = pytest.mark.usefixtures("deny_network", "synthetic_rag_tokenizer")
 
 
 @pytest.mark.parametrize("change,reason", [

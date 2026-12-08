@@ -2,10 +2,25 @@
 
 import asyncio
 import json
+import logging
+from pathlib import Path
+import threading
+from types import SimpleNamespace
+from uuid import UUID
 
+from fastapi.testclient import TestClient
+import httpx
 import pytest
 
-from app.api import boundary
+from app.api import boundary, runtime
+from app.embeddings.assets import EmbeddingError
+from app.generation import prompts
+from app.main import create_app
+from support import SETTINGS, SYNTHETIC_KEY, completion, replace_synthetic_page, response_for
+
+QUESTION_PATH = "/api/v1/questions"
+LOCAL_URL = "http://127.0.0.1:8000"
+LOCAL_PEER = ("127.0.0.1", 50000)
 
 
 def scope(headers=None):
@@ -31,17 +46,19 @@ def test_chunked_actual_byte_limit_ignores_absent_or_misleading_content_length(l
     asyncio.run(exercise())
 
 
-def test_body_timeout_and_intake_capacity_are_bounded(monkeypatch):
+def test_body_timeout_and_intake_capacity_are_bounded(monkeypatch, caplog):
     monkeypatch.setattr(boundary, "BODY_DEADLINE_SECONDS", 0.03)
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
     async def exercise():
         gate = asyncio.Event()
         async def receive():
             await gate.wait()
         responses = [[] for _ in range(5)]
         middleware = boundary.RequestBoundary(unused)
+        traced = boundary.QuestionTrace(middleware)
         async def request(index):
             async def send(message): responses[index].append(message)
-            await middleware(scope(), receive, send)
+            await traced(scope(), receive, send)
         pending = [asyncio.create_task(request(i)) for i in range(4)]
         await asyncio.sleep(0)  # All four wait on the body; none reaches parsing.
         await request(4)
@@ -49,6 +66,10 @@ def test_body_timeout_and_intake_capacity_are_bounded(monkeypatch):
         assert [r[0]["status"] for r in responses] == [408, 408, 408, 408, 503]
         assert middleware.questions == 0
     asyncio.run(exercise())
+    records = traces(caplog)
+    assert len(records) == len({row["request_id"] for row in records}) == 5
+    assert sorted((row["http_status"], row["error_code"]) for row in records) == [
+        (408, "request_timeout")] * 4 + [(503, "service_busy")]
 
 
 def test_unexpected_errors_are_suppressed_before_server_logging(caplog, capfd):
@@ -63,3 +84,210 @@ def test_unexpected_errors_are_suppressed_before_server_logging(caplog, capfd):
         assert json.loads(messages[1]["body"]) == {"error": {"code": "internal_error"}}
     asyncio.run(exercise())
     assert "private unhandled details" not in caplog.text + capfd.readouterr().out
+
+
+def traces(caplog):
+    return [json.loads(record.getMessage().split(" ", 1)[1]) for record in caplog.records
+            if record.name == "uvicorn.error"
+            and record.getMessage().startswith(("development_request ", "development_inference "))]
+
+
+@pytest.fixture
+def traced_api(demo, monkeypatch, caplog, deny_network, synthetic_rag_tokenizer):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    store, records, pages, policy = demo
+    replace_synthetic_page(demo, 0, "TRACE_EVIDENCE_CANARY Validate application inputs.")
+    case = SimpleNamespace(calls=0, invalid_citation=False, block=False, payloads=[],
+                           entered=threading.Event(), release=threading.Event(),
+                           queries=store.embedding.queries)
+
+    def respond(request):
+        case.calls += 1
+        case.entered.set()
+        if case.block and not case.release.wait(5):
+            pytest.fail("mock provider was not released")
+        payload = json.loads(json.loads(request.content)["messages"][1]["content"])
+        case.payloads.append(payload)
+        answer = response_for(payload)
+        answer["claims"][0]["text"] = "TRACE_OUTPUT_CANARY"
+        if case.invalid_citation:
+            answer["claims"][0]["citations"][0]["passage_id"] = "E99.P1"
+        response = completion(answer)
+        response.headers["x-request-id"] = "TRACE_PROVIDER_ID_CANARY"
+        return response
+
+    resources = runtime.Resources(store, SETTINGS, records, pages, authorized_sources=policy,
+                                  mock_transport=httpx.MockTransport(respond))
+    monkeypatch.setattr(resources, "ready", lambda: None)
+    monkeypatch.setattr(resources, "close", lambda: None)
+    case.app = create_app(resource_loader=lambda: resources)
+    return case
+
+
+def test_frontend_context_contract_applies_correction_and_resets(traced_api):
+    fixture = Path(__file__).with_name("fixtures") / "context_requests.json"
+    cases = json.loads(fixture.read_text())
+    follow_up, reset = cases["follow_up"], cases["after_reset"]
+    with TestClient(traced_api.app, base_url=LOCAL_URL, client=LOCAL_PEER) as client:
+        assert client.post(QUESTION_PATH, json=follow_up).status_code == 200
+        assert client.post(QUESTION_PATH, json=reset).status_code == 200
+    first, after_reset = traced_api.payloads
+    assert first["history"] == follow_up["history"]
+    assert "history" not in after_reset
+    assert traced_api.queries == [
+        follow_up["question"] + "\n" + follow_up["history"][2]["text"], reset["question"],
+    ]
+
+
+@pytest.mark.parametrize("invalid", [False, True])
+def test_http_trace_joins_worker_stages_and_contains_only_safe_metadata(traced_api, caplog, invalid):
+    traced_api.invalid_citation = invalid
+    question = "How should I test that boundary? TRACE_QUESTION_CANARY"
+    history = [{"role": "user", "text": "Assess input validation. TRACE_HISTORY_CANARY"}]
+    client_trace_id = "00112233445546778899aabbccddeeff"
+    with TestClient(traced_api.app, base_url=LOCAL_URL, client=LOCAL_PEER) as client:
+        response = client.post(QUESTION_PATH, json={"question": question, "history": history},
+                               headers={"x-request-id": client_trace_id})
+
+    worker, http = traces(caplog)
+    assert worker["event"] == "development_inference" and http["event"] == "development_request"
+    assert worker["request_id"] == http["request_id"] and UUID(hex=http["request_id"]).version == 4
+    assert "x-request-id" not in response.headers
+    assert http["http_status"] == response.status_code == (502 if invalid else 200)
+    assert http["outcome"] == "response_complete" and 0 <= http["intake_ms"] <= http["http_ms"]
+    assert http["error_code"] == ("invalid_answer" if invalid else None)
+    assert worker["outcome"] == ("failed" if invalid else "completed")
+    assert worker["failure_stage"] == ("verification" if invalid else None)
+    assert worker["citation_failure_reason"] == ("citation_reference_invalid" if invalid else None)
+    stages = worker["stages"]
+    assert set(stages) == {"preflight", "preparation", "context_selection", "retrieval",
+                           "evidence_validation", "packing", "verification"} | (
+                               set() if invalid else {"response_validation"})
+    assert stages["context_selection"]["mode"] == "history_augmented"
+    assert stages["retrieval"]["result_count"] == 5 and stages["packing"]["passage_count"] > 0
+    assert all(0 <= stage["start_ms"] <= worker["worker_ms"] and stage["duration_ms"] >= 0
+               for stage in stages.values())
+    call, = worker["calls"]
+    assert call["dispatched"] and call["provider_status"] == 200 and traced_api.calls == 1
+    assert stages["packing"]["start_ms"] <= call["dispatch_ms"] <= stages["verification"]["start_ms"]
+    assert worker["usage"]["total_tokens"] == 150 and worker["usage"]["cached_tokens"] is None
+    for canary in ("TRACE_QUESTION_CANARY", "TRACE_HISTORY_CANARY", "TRACE_EVIDENCE_CANARY",
+                   "TRACE_OUTPUT_CANARY", "TRACE_PROVIDER_ID_CANARY", client_trace_id, SYNTHETIC_KEY):
+        assert canary not in caplog.text
+
+
+def test_http_trace_captures_early_rejections_without_worker_or_provider(traced_api, caplog):
+    with TestClient(traced_api.app, base_url=LOCAL_URL, client=LOCAL_PEER) as client:
+        assert client.get("/health").status_code == 200
+        assert client.post(QUESTION_PATH, json={"question": "Canary."},
+                           headers={"origin": "http://TRACE_ORIGIN_CANARY.example"}).status_code == 403
+        assert client.post(QUESTION_PATH, content=b"x" * (boundary.MAX_BODY_BYTES + 1)).status_code == 413
+        assert client.post(QUESTION_PATH, json={"trace_body_canary": 1}).status_code == 422
+        assert client.post(QUESTION_PATH + "?TRACE_QUERY_CANARY", json={"question": "Canary."}).status_code == 422
+    records = traces(caplog)
+    assert all(row["event"] == "development_request" for row in records)
+    assert [(row["http_status"], row["error_code"]) for row in records] == [
+        (403, "local_access_only"), (413, "request_body_too_large"), (422, "invalid_request"),
+        (422, "invalid_request")]
+    assert len({row["request_id"] for row in records}) == 4 and traced_api.calls == 0
+    for canary in ("TRACE_ORIGIN_CANARY", "trace_body_canary", "TRACE_QUERY_CANARY"):
+        assert canary not in caplog.text
+
+
+@pytest.mark.parametrize("blocked_stage,status,error", [
+    ("preflight", 422, "question_rejected"), ("retrieval", 503, "dependencies_unavailable"),
+])
+def test_http_trace_identifies_worker_failures_before_dispatch(
+        traced_api, caplog, monkeypatch, blocked_stage, status, error):
+    question = "Explain input validation."
+    if blocked_stage == "preflight":
+        question = "Handle the fictional address trace_canary@example.org."
+    else:
+        def fail(*args, **kwargs):
+            raise EmbeddingError("retrieval_failed")
+        monkeypatch.setattr(prompts, "retrieve", fail)
+    with TestClient(traced_api.app, base_url=LOCAL_URL, client=LOCAL_PEER) as client:
+        assert client.post(QUESTION_PATH, json={"question": question}).status_code == status
+    worker, http = traces(caplog)
+    assert worker["request_id"] == http["request_id"]
+    assert worker["failure_stage"] == blocked_stage and http["error_code"] == error
+    assert worker["calls"] == [] and traced_api.calls == 0
+    assert all(value is None for value in worker["usage"].values()) and question not in caplog.text
+    if blocked_stage == "retrieval":
+        assert worker["stages"]["context_selection"]["mode"] == "question_only"
+
+
+@pytest.mark.parametrize("cancel", [False, True])
+def test_http_trace_preserves_timeout_or_cancellation_when_worker_finishes_later(
+        traced_api, caplog, monkeypatch, cancel):
+    traced_api.block = True
+    monkeypatch.setattr(runtime, "QUESTION_DEADLINE_SECONDS", 5 if cancel else 0.03)
+
+    async def exercise():
+        async with traced_api.app.router.lifespan_context(traced_api.app):
+            transport = httpx.ASGITransport(traced_api.app, client=LOCAL_PEER)
+            async with httpx.AsyncClient(transport=transport, base_url=LOCAL_URL) as client:
+                pending = asyncio.create_task(client.post(QUESTION_PATH, json={"question": "Explain input validation."}))
+                try:
+                    assert await asyncio.to_thread(traced_api.entered.wait, 5)
+                    if cancel:
+                        pending.cancel()
+                        with pytest.raises(asyncio.CancelledError):
+                            await pending
+                    else:
+                        assert (await pending).status_code == 504
+                    assert (await client.post(QUESTION_PATH, json={"question": "Other request."})).status_code == 503
+                    assert (await client.get("/health")).status_code == 200
+                    assert all(row["event"] == "development_request" for row in traces(caplog))
+                finally:
+                    traced_api.release.set()
+    asyncio.run(exercise())
+
+    http, busy, worker = traces(caplog)
+    assert http["request_id"] == worker["request_id"] != busy["request_id"]
+    assert http["outcome"] == ("cancelled" if cancel else "response_complete")
+    assert http["http_status"] == (None if cancel else 504)
+    assert http["error_code"] == (None if cancel else "request_timeout")
+    assert busy["http_status"] == 503 and busy["error_code"] == "service_busy"
+    assert traced_api.calls == 1 and worker["outcome"] == "completed"
+
+
+def test_http_trace_records_observed_body_disconnect(caplog):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+
+    async def receive():
+        return {"type": "http.disconnect"}
+
+    asyncio.run(boundary.QuestionTrace(boundary.RequestBoundary(unused))(scope(), receive, unused))
+    record, = traces(caplog)
+    assert record["outcome"] == "client_disconnect"
+    assert record["http_status"] is None and record["error_code"] is None
+
+
+def test_http_trace_distinguishes_send_failure_from_completed_response(caplog):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+
+    async def app(scope, receive, send):
+        await send({"type": "http.response.start", "status": 200})
+        await send({"type": "http.response.body", "body": b"TRACE_UNSENT_BODY_CANARY"})
+
+    async def fail_on_body(message):
+        if message["type"] == "http.response.body":
+            raise OSError("TRACE_TRANSPORT_ERROR_CANARY")
+
+    with pytest.raises(OSError):
+        asyncio.run(boundary.QuestionTrace(app)(scope(), unused, fail_on_body))
+    record, = traces(caplog)
+    assert record["http_status"] == 200 and record["outcome"] == "send_failed"
+    assert "TRACE_UNSENT_BODY_CANARY" not in caplog.text and "TRACE_TRANSPORT_ERROR_CANARY" not in caplog.text
+
+
+def test_http_trace_logger_failure_cannot_change_response_or_guard(traced_api, monkeypatch):
+    def fail(*args, **kwargs):
+        raise OSError("synthetic trace sink unavailable")
+
+    monkeypatch.setattr(logging.getLogger("uvicorn.error"), "info", fail)
+    with TestClient(traced_api.app, base_url=LOCAL_URL, client=LOCAL_PEER) as client:
+        assert client.post(QUESTION_PATH, json={"question": "Explain input validation."}).status_code == 200
+        assert client.post(QUESTION_PATH, json={"question": "Handle user@example.org."}).status_code == 422
+    assert traced_api.calls == 1
