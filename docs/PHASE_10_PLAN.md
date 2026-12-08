@@ -1,7 +1,7 @@
 # Phase 10 implementation plan
 
-**For review.** Implementation starts after maintainer approval. Live inference and
-spend require separate approval of the exact 10.4 run. Keep the local React/FastAPI,
+**Approved for 10.1 implementation.** Later subphases remain pending. Live inference
+and spend require separate approval of the exact 10.4 run. Keep the local React/FastAPI,
 PostgreSQL/pgvector, pinned BGE and single-call RAG architecture. Work in the existing
 modules and suites with the current dependencies, corpus and source scope. Backlog
 B1–B4 and B6–B7 drive this phase. English contextual regressions cover the relevant
@@ -21,7 +21,9 @@ Live answer quality and provider costs remain open. [Progress](PROGRESS.md#phase
 
 - Verify original digests for retrieval-v1, Phase 7.1 and the private Phase 9.1 dataset.
   Preserve their splits, labels, scoring and original reports. Inspect known failures
-  for regression diagnosis. Select changes on development cases only.
+  for regression diagnosis. Select changes on development cases only. Report the
+  original Phase 9 results alongside the paired baseline and candidate results on
+  the fresh holdout, with each dataset's own denominators.
 - Before implementation, have a reviewer freeze fresh, non-overlapping retrieval and
   live sets, including source-first spans, expectations, scoring and stop rules. Keep
   holdout questions and labels out of the implementer's development loop. Lock the
@@ -73,6 +75,9 @@ Live answer quality and provider costs remain open. [Progress](PROGRESS.md#phase
 - **Accept.** 100% of required blocks match their specified stage and code. Zero
   dispatches for pre-provider rejections, zero unsafe releases or content in trace
   logs, and 100% pass on frozen legitimate controls. These are fixture-level gates.
+  Report attack detection as correct stage-and-code blocks divided by labelled
+  attacks. Report false positives as incorrectly blocked legitimate requests
+  divided by labelled legitimate requests. Keep both counts and denominators visible.
 - **Required tests.** Extend the existing prompt, RAG security, false-positive,
   verifier and boundary suites for direct/indirect instruction simulations, reviewed
   exception drift, synthetic privacy patterns, unauthorized results, malformed
@@ -132,8 +137,8 @@ Live answer quality and provider costs remain open. [Progress](PROGRESS.md#phase
 
 ## Protected-main workflow
 
-Review this plan in a docs-only PR. After approval, branch from current `main` for
-each implementation PR, use Conventional Commits and require maintainer review and
+Review this plan in a docs-only PR. Branch from current `main` for each approved
+implementation PR, use Conventional Commits and require maintainer review and
 all configured checks, including **Offline quality checks**. That job runs pinned
 backend offline tests, frontend tests, TypeScript checks and the build. Attach safe
 summaries of the separate local pinned-asset and PostgreSQL results where required.
