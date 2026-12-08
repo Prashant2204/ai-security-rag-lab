@@ -161,3 +161,14 @@ all 40 frozen retrieval-v1 cases. The three held-out coverage misses remain.
 
 The focused re-review passed 217 targeted tests and independently reproduced
 PostgreSQL parity. The maintainer approved Phase 9 after that review.
+
+## Phase 10.1 — Retrieval quality evidence
+
+The locked BM25 ranking candidate improved development packing from 28/33 to
+30/33. The independently frozen holdout returned 19/20 completely packed cases
+for both policies. The required two-case gain was unmet, so the Phase 9 ranking
+policy remains in service. The archived Phase 9 baseline was reproduced and
+reported alongside the fresh result. [Phase 10.1 evaluation](EVALUATION.md#phase-101--retrieval-quality-decision)
+
+The full backend suite passed 919 tests with zero skips, and the frontend passed
+59 tests, type checking and build. B4 remains open.

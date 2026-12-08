@@ -1201,6 +1201,60 @@ Existing mocked regressions establish deterministic boundary behavior. Human
 rubric review of actual answers, live security effectiveness, provider usage,
 spend and production latency remain unmeasured.
 
+## Phase 10.1 — Retrieval quality decision
+
+The Phase 9 policy was retained. A development-only trace on 33 supported cases
+found three missed evidence groups inside the candidate pools and one outside
+both pools. Two in-pool misses were BM25 rank one and fused rank six because five
+hits appeared in both branches. A fifth group had all substantive text packed
+but its frozen label also required a whitespace-only span. Labels stayed frozen.
+
+Doubling both candidate pools recovered one complete case and lost one. Three
+ways to preserve a branch's top hit improved complete packing from 28/33 to
+30/33 without losses. The narrowest changed four ranked lists. It gave rank
+five to BM25's leading guidance when it fell outside a top five shared by both
+branches. Exact IDs, the PR-bot control and the explicit reference lookup held.
+This candidate and the acceptance rules were locked before scoring the
+independently authored holdout. The private patch was 15 lines added and five
+removed. The serving code kept the Phase 9 policy.
+
+| Interactive dataset | Policy | Hit@5 | Evidence-group Recall@5 | MRR@5 | Complete packed evidence |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Archived Phase 9.1 holdout | Phase 9 | 4/7 | 57.1% | 0.5000 | 4/7 |
+| Archived Phase 9.1 holdout rerun | Locked candidate | 4/7 | 57.1% | 0.5000 | 4/7 |
+| Fresh Phase 10.1 holdout | Phase 9 | 20/20 | 97.5% | 0.7708 | 19/20 |
+| Fresh Phase 10.1 holdout | Locked candidate | 20/20 | 97.5% | 0.7708 | 19/20 |
+
+The fresh candidate cleared the absolute ranking and packing targets. It added
+zero complete cases against the required two and lost none. The baseline already
+packed 19 of 20, so the two-case gain was unattainable on this sample. The sole
+incomplete case ranked one of two required groups. Both policies returned
+neighbors for all four unsupported controls. In each interactive pass, 120/120
+ranks and 159 packed spans passed provenance and eligibility checks. The full
+offline scope reproduced the supported ranking metrics. Each row uses its own
+frozen dataset and denominators.
+
+The Phase 9 baseline reproduced all 28 archived case/scope results. PostgreSQL
+and memory agreed on 280 frozen and 96 fresh case/scope/policy results. The frozen
+v1 held-out Hit@5 rose from 14/15 to 15/15 with the candidate, and MRR@5 rose from
+0.6333 to 0.6467. The historical 0.75 target remains open. The Phase 7.1 pilot
+improved from 11/14 to 13/14 completely packed and the original Phase 9 benchmark
+digests and reports were preserved.
+
+On 96 warmed interactive measurements per policy, PostgreSQL retrieval p50/p95
+was 60.7/71.6 ms for Phase 9 and 61.5/69.4 ms for the candidate. Packing p50/p95
+was 34.2/50.3 ms and 32.2/47.8 ms respectively. Median reservation was 4,446.5
+tokens for both policies, with a 5,032-token maximum and 13,807-byte largest
+request. Timings and reservations passed the 110% limits. Across two runs of 41
+development cases, CPU time was 3.42–3.58 s and 3.44–3.51 s respectively. Peak
+Python process RSS was 463–653 MiB and 634–714 MiB, excluding PostgreSQL. Reversing
+the run order reversed which policy recorded the lower peak.
+
+The local pinned-asset backend suite passed 919 tests with zero skips, including
+disposable PostgreSQL. All 59 frontend tests, TypeScript checking and build passed.
+The holdout and reproduction artifacts are in ignored `data/evaluation/phase10-1/`.
+This was an offline retrieval evaluation with zero provider calls.
+
 ## Artifact and historical documentation map
 
 The following paths are **private local evidence**, not distribution links or current

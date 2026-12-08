@@ -68,6 +68,8 @@ candidate pool or the final five. NIST conditions can span chunks, weak section
 metadata can hide reference-only content, and rank-order packing can omit useful spans.
 Reducing the rank-fusion offset improved existing benchmark scores but added no
 complete packed cases on a fresh set. The production offset remains 60.
+Phase 10.1's narrow BM25 ranking candidate also added zero complete cases on its
+fresh holdout. The Phase 9 ranking policy was retained. [Phase 10.1 evaluation](docs/EVALUATION.md#phase-101--retrieval-quality-decision)
 
 Completion requires a separately scoped comparison on fixed source-first development
 cases, retained legitimate PR-bot controls, original provenance and measured token/
