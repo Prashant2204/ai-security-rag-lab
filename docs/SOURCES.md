@@ -62,6 +62,14 @@ extraction fidelity, authenticity against a hostile local administrator or new r
 - 2026-12-08–09: the [bounded Phase 10.4 run](EVALUATION.md#phase-104--live-results-and-phase-10-decision)
   used the existing source scope and the maintainer's confirmation of Global ZDR
   and the Groq Free plan. That run granted no additional processing or publication rights.
+- 2026-12-09: the maintainer approved the locked six-pair Phase 11.3 comparison
+  within the existing private Groq Free scope. The [live run](EVALUATION.md#live-outcome-and-decision)
+  stopped after two dispatches and its evaluation authorization is closed.
+- 2026-12-09: the maintainer approved the locked Phase 11.4 comparison between
+  GPT-OSS-120B and GPT-OSS-20B on the existing Groq Free scope. The
+  [live run](EVALUATION.md#approved-live-model-comparison--2026-12-09) stopped
+  after three dispatches and its evaluation authorization is closed. Sustained
+  serving authorization remains unchanged.
 
 The default provider source policy is empty outside explicit trusted startup/evaluation
 policy. Questions, document text, metadata flags, credentials, imports and restarts cannot

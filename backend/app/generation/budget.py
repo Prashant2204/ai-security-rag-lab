@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 import tempfile
 
+from langchain_core.messages import HumanMessage, SystemMessage
+
 from app.ingestion.pdf import checked_path, read_bounded
 from .provider import GenerationError, GroqSettings
 
@@ -100,6 +102,28 @@ def request_budget(content: bytes, settings: GroqSettings, *, interactive: bool 
         raise
     except Exception:
         raise GenerationError("invalid_generation_request") from None
+
+
+def interactive_user_sizer(system: SystemMessage, settings: GroqSettings):
+    """Size two-message packing probes with a fixed system message and request envelope."""
+    from .provider import request_content
+
+    template = request_content([system, HumanMessage(content="")], settings)
+    fixed = request_budget(template, settings, interactive=True)
+    tokenizer = load_tokenizer()
+
+    def fits(text: str) -> bool:
+        # Replacing the empty JSON string adds its exact escaped UTF-8 byte delta.
+        extra_bytes = len(json.dumps(text, ensure_ascii=False).encode()) - 2
+        if fixed["request_bytes"] + extra_bytes > MAX_REQUEST_BYTES:
+            return False
+        try:
+            tokens = len(tokenizer.encode(text, add_special_tokens=False).ids)
+        except Exception:
+            raise GenerationError("invalid_generation_request") from None
+        return fixed["reserved_total_tokens"] + tokens <= INTERACTIVE_REQUEST_TOKENS
+
+    return fits
 
 
 def acquire_tokenizer() -> dict:

@@ -18,20 +18,21 @@ from app.embeddings.retrieval import CANDIDATES, RETRIEVAL_POLICY, LexicalIndex
 from app.ingestion.chunking import canonical
 from app.ingestion.models import Source
 from .corpus import _verify_saved, vector_hash
+from .query_cache import QueryEmbeddingCache
 
 
 class PostgresRetriever:
     """One validated corpus and one caller-owned connection for sequential local use.
 
     Startup validates all saved vectors against independent snapshots. Original
-    metadata, lexical statistics and vector hashes remain in memory; query/candidate vectors
-    are temporary. Corpus activation changes require opening a new retriever.
+    metadata, lexical statistics and vector hashes remain in memory. Serving can retain
+    bounded query vectors. Corpus activation changes require opening a new retriever.
     """
 
     def __init__(self, connection, model, sources: list[Source], processed_root: Path, *,
                  expected_chunks: int | None = None,
                  source_scope: frozenset[tuple[str, str, str]] | None = None,
-                 excluded_chunks: frozenset[str] = frozenset()):
+                 excluded_chunks: frozenset[str] = frozenset(), cache_queries: bool = False):
         try:
             self.connection = connection
             self.embedding = model
@@ -42,6 +43,7 @@ class PostgresRetriever:
                 raise EmbeddingError("invalid_retrieval_corpus")
             configuration = deepcopy(model.configuration)
             self._fingerprint = hashlib.sha256(canonical(configuration)).hexdigest()
+            self._query_cache = QueryEmbeddingCache(self._fingerprint) if cache_queries else None
             self._check_configuration()
             count, snapshots = load_corpus_manifest(sources, processed_root)
             if expected_chunks is None:
@@ -96,6 +98,8 @@ class PostgresRetriever:
 
     def _check_configuration(self):
         if self.embedding.configuration_fingerprint != self._fingerprint:
+            if self._query_cache is not None:
+                self._query_cache.clear()
             raise EmbeddingError("embedding_configuration_changed")
 
     def _check_corpus(self):
@@ -141,7 +145,9 @@ class PostgresRetriever:
             extra = set(lexical) | exact
             pool = min(max(k, CANDIDATES), len(self._eligible))
             # The existing wrapper alone owns prefixing/token guards. Never re-embed documents.
-            query, _ = _vector(self.embedding.embed_query(question))
+            cache = self._query_cache
+            cached = cache.get(question) if cache is not None else None
+            query, _ = _vector(self.embedding.embed_query(question) if cached is None else cached)
             self._check_configuration()
             with self.connection.transaction():
                 self.connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
@@ -193,6 +199,8 @@ class PostgresRetriever:
                 if len(results) != min(k, len(self._eligible)):
                     raise EmbeddingError("invalid_retrieval_result")
             self._check_configuration()
+            if cache is not None and cached is None:
+                cache.put(question, query)
             return {"k": k, "query_tokens": tokens, "configuration_fingerprint": self._fingerprint,
                     "query_seconds": time.perf_counter() - started, "retrieval_policy": RETRIEVAL_POLICY,
                     "results": results}

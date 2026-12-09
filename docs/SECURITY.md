@@ -58,6 +58,15 @@ Later/current corrections take precedence in generation instructions; semantic c
 is still a model-quality limitation. Clear/reload drops tab context; no server-side chat
 history is persisted. Bounds/omission/retry semantics are defined in [API](API.md) and design.
 
+The serving cache retains a bounded set of derived query vectors in worker memory.
+It uses keyed digests of exact selected retrieval text. Input and history checks run
+before lookup, and a hit still goes through retrieval, source authorization and answer
+verification. Clearing chat drops tab context. The process-local vectors follow the
+cache lifetime independently. Expiry prevents reuse. Removal happens on the
+next lookup, so expired vectors can remain in an idle worker's memory. A
+process with memory access can inspect derived data, and timing can reveal
+repeat work. [Cache limits](TECHNICAL_REFERENCE.md#serving-query-embedding-cache)
+
 ## Reviewed instruction exceptions
 
 Two complete original LLM 2025 chunks can bypass **only** the instruction-pattern matcher:

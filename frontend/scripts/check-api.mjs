@@ -7,7 +7,8 @@ for (const [path, body, status, value] of [
   ['/health', undefined, 200, 'ok'],
   ['/ready', undefined, 200, 'ready'],
   ['/api/v1/questions', { question: 'How can I restrict tool permissions?' }, 503, 'generation_not_enabled'],
-  ['/api/v1/questions', { question: 'Hello', history: [] }, 422, 'invalid_request'],
+  ['/api/v1/questions', { question: 'Hello', history: [] }, 503, 'generation_not_enabled'],
+  ['/api/v1/questions', { question: 'Hello', history: {} }, 422, 'invalid_request'],
 ]) {
   const response = await fetch(base + path, {
     method: body === undefined ? 'GET' : 'POST',

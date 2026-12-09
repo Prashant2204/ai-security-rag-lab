@@ -9,6 +9,10 @@ readiness and comprehensive quality and security acceptance remain open. [Merged
 [GitHub Actions](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48192943098/job/147925191375) ·
 [Final local checks](#independent-review-follow-up)
 
+Phase 11 experiments are closed. Independent review approved the optimization
+changes and their offline regression results.
+[Phase 11 closeout](#phase-11-closeout)
+
 Current architecture, operations and permissions are owned by
 [SYSTEM_DESIGN](SYSTEM_DESIGN.md), [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md),
 [SECURITY](SECURITY.md) and [SOURCES](SOURCES.md). All unresolved work and future
@@ -238,3 +242,157 @@ An initial full-suite run had one fixture failure because an empty environment
 override masked the fixture's synthetic key. The loopback-only rerun passed with
 that override removed and live inference disabled. The independent re-review passed
 all 93 focused tests and approved the corrections included in the merged PR.
+
+## Phase 11.1 — Offline performance baseline — 2026-12-09
+
+Established the merged application's baseline with **96 warm requests**, **three
+cold-process trials** and zero live provider calls. All **188** frozen case/scope
+comparisons and **20** guardrail outcomes matched the archives. All **128**
+worker-started requests joined their HTTP traces. The separate boundary rejection
+also produced its HTTP trace. The private runner and measured token, latency, CPU,
+memory and SQL results are in [EVALUATION](EVALUATION.md#phase-111--merged-application-performance-baseline).
+
+The socket-denied backend suite passed **895 tests**, with **58 expected asset or
+database fixture skips**. The first sandboxed sweep had seven PDF extraction failures
+because `/bin/ps` could not sample worker memory. The rerun with the process monitor
+available passed while retaining the suite's network restrictions.
+
+The baseline adds no production code changes. Repeated sizing in packing is the
+first candidate for Phase 11.2. The slow first cold startup remains unattributed.
+The maintainer approved Phase 11.1 and authorized Phase 11.2.
+
+## Phase 11.2 — Request sizing and cooldown — 2026-12-09
+
+Packing now reuses fixed system and envelope sizing within a turn and bounded
+static schema serialization across turns. Preflight rejects an already-active
+provider cooldown before retrieval and packing. The SDK still checks the actual
+serialized budget and final admission. Readiness and retrieval retain their
+separate corpus checks. [Operator behavior](TECHNICAL_REFERENCE.md#cooldown-and-safe-failures)
+
+The paired local run reduced packing p95 by **42.6%** across **96 warm requests
+per variant**. All paired outbound bytes and budgets, **188** frozen ranking and
+packing results, and **20** guardrail outcomes matched. The cooldown tests
+confirmed zero retrievals and zero dispatches for an already-active cooldown.
+The loopback-only backend suite passed **957 tests** with pinned assets and
+disposable PostgreSQL. The socket-denied suite passed **899 tests** with **58**
+expected fixture skips. [Measurements and limitations](EVALUATION.md#phase-112--request-sizing-and-cooldown)
+
+The maintainer approved Phase 11.2 and authorized Phase 11.3.
+
+## Phase 11.3 — Compact interactive payload — 2026-12-09
+
+Compact JSON reduced median estimated input from **2,398.5 to 2,340.5 tokens**
+(**2.4%**), with identical decoded requests and **188/188** frozen retrieval and
+packing comparisons. The experiment fell short of the **10%** target. The isolated probes for
+prompt, history, schema and evidence changes remain unshipped. Packing p95 was
+**27.69 ms**, compared with **25.47 ms** on the fresh Phase 11.2 replay and
+**44.48 ms** before Phase 11.2. [Measurements and decisions](EVALUATION.md#phase-113--compact-interactive-payload)
+
+The loopback-only backend suite passed **959 tests** with pinned assets and
+disposable PostgreSQL. The socket-denied suite passed **901 tests** with **58**
+expected fixture skips. All **20** archived guardrail outcomes matched and both
+cooldown tests passed. One citation regression's test budget was recalculated
+from the packed fixture because the old fixed test cap admitted all spans with
+compact JSON. The regression continues to verify rejection of omitted citations.
+
+The six-pair quality comparison passed its mock preflight and made zero live
+provider calls during preflight. The maintainer then approved the live comparison.
+
+### Phase 11.3 live gate — 2026-12-09
+
+Stopped after **2/12 dispatches** when the application withheld the compact S01
+answer for an uncited claim. The spaced S01 answer passed citation verification,
+but its browser test was only partially supported. The remaining ten dispatches
+were left unrun. Restored spaced JSON and verified the exact Phase 11.2 production
+fingerprint. The compact experiment and its offline results remain archived.
+[Live results and decision](EVALUATION.md#live-outcome-and-decision)
+
+After restoration, the socket-denied backend suite passed **899 tests** with
+**58 expected fixture skips**.
+
+The maintainer approved the Phase 11.3 rollback and the isolated caching experiment.
+
+## Phase 11.4 — Local exact cache experiment — 2026-12-09
+
+Compared no cache, bounded Python and temporary Redis with synthetic pages and
+mocked generation. Both embedding caches avoided **72/96** encoder calls. Both
+exact-response caches avoided **36/96** mock dispatches, with slower overall median
+latency in this majority-miss workload. All **480** measured answers matched the
+uncached results. Both caches passed **16** cache-specific controls. The
+socket-denied guardrail and cooldown slice passed **22** tests.
+
+Separate process tests confirmed that Redis preserved both cache entries across
+a backend restart. Restarting Redis cleared both. The temporary container was
+removed. The production fingerprint matches the restored Phase 11.2 application.
+The maintainer reviewed the experiment and approved Python query embedding caching.
+[Experiment measurements and limitations](EVALUATION.md#phase-114--local-exact-cache-experiment)
+
+### Serving query embedding cache — 2026-12-09
+
+Enabled a **128-entry**, **60-second** process-local query vector cache for the API
+worker. The paired 96-request replay reduced encoder calls from **96 to 20** and
+retrieval p50 from **60.02 ms to 39.24 ms**. All outbound body digests, request
+budgets, and **188** frozen ranking and packing comparisons matched. Each measured
+turn still used one mocked generation dispatch. The Redis experiment showed shared
+reuse across processes. The single-worker deployment retains its in-process cache.
+[Paired measurements and Redis decision](EVALUATION.md#phase-114--serving-query-embedding-cache)
+
+The pinned-asset backend suite passed **966 tests** with disposable PostgreSQL.
+The socket-denied suite passed **902 tests** with **64 expected fixture skips**.
+All **20** archived guardrail outcomes matched and both cooldown tests passed.
+The maintainer approved the embedding cache and authorized offline model
+comparison preparation.
+
+### Offline model comparison preflight — 2026-12-09
+
+Prepared a ten-pair GPT-OSS-120B and GPT-OSS-20B comparison on Groq Free. The
+offline SDK requests differed only in model ID. All **10** nominated evidence
+groups were packed in both arms. The **20** mock requests reserved an estimated
+**91,064** tokens in total. Both arms passed the same seven targeted mock safety
+probes. All **20** archived guardrail outcomes matched and two cooldown tests
+passed. The existing privacy guard withheld three additional narrow NIST inputs
+with zero dispatches on either arm.
+
+The proposed deterministic rule matches six authored standalone AISVS lookups
+and **0/57** archived questions before evidence checks. Production code and
+live admission were unchanged. The maintainer then approved the live comparison.
+[Paired plan, acceptance criteria and measurements](EVALUATION.md#phase-114--offline-model-comparison-preflight)
+
+### Approved live model comparison — 2026-12-09
+
+Stopped after **3/20 dispatches**. After Groq returned HTTP 200 on the 20B
+browser output-control case, the application withheld the answer for a citation
+outside the sent passages. The single completed lookup pair had equivalent,
+fully supported answers. 20B had **16.2% lower SDK latency** on that pair and
+used **75 fewer completion tokens**. The six-pair latency and case-level
+quality gates remain unestablished. All three live traces joined, and **22**
+targeted offline regression tests passed.
+
+The routing rule matched **0/72** distinct archived questions across four
+sets. The application's content-free diagnostics cannot quantify its reach
+in regular traffic. Retain the single 120B call. The approved experiment is
+closed and production routing and live admission remain unchanged.
+[Live results and decision](EVALUATION.md#approved-live-model-comparison--2026-12-09)
+
+## Phase 11 closeout
+
+The maintainer approved retaining GPT-OSS-120B as the single serving model.
+The production fingerprint matches the approved embedding-cache checkpoint.
+The changes for review retain only static sizing reuse, early cooldown with
+final admission, and the worker's bounded exact query vector cache. Spaced
+model-facing JSON and the original prompt, schema, history and evidence are
+preserved. The two live experiments and isolated cache experiment are closed.
+[Acceptance gates and preserved results](EVALUATION.md#phase-11-closeout)
+
+The Phase 11 review on `codex/phase-11-1-baseline` against base `c055c87`
+covered six backend production files, their tests, the corrected
+Vite proxy smoke fixture and the synchronized documentation and backlog. The
+full backend suite passed **966** tests with zero skips. Local CI mode passed
+**902** with **64** expected skips. The frontend passed **59** tests and built
+successfully. All six loopback proxy smoke checks passed after the fixture
+correction. The final **96-request** mock replay matched all paired outbound
+digests and budgets and all **188** frozen case/scope results. Independent
+review approved the changes. The two documentation follow-ups clarify
+[SDK budget parity](TECHNICAL_REFERENCE.md#generation-tokenizer-and-request-sizing)
+and [cache benchmark source states](EVALUATION.md#phase-114--serving-query-embedding-cache).
+Merge remains subject to the [required GitHub check](TECHNICAL_REFERENCE.md#required-offline-checks).

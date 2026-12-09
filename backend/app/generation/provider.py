@@ -1,6 +1,7 @@
 """Single-call ChatGroq integration; private local inference requires startup opt-in."""
 
 import asyncio
+from functools import lru_cache
 import json
 import logging
 import os
@@ -137,21 +138,25 @@ class GenerationResponse(BaseModel):
         return deepcopy(self._metrics)
 
 
-def request_content(messages, settings: GroqSettings) -> bytes:
-    """Offline serialization for the pinned SDK; dispatch verifies budget equality.
-
-    No client, credentials, transport, tokenizer acquisition or provider call.
-    Tests compare this plan against actual SDK bytes/parameters. Drift fails closed.
-    """
+@lru_cache(maxsize=8)
+def _request_parameters(model: str, max_completion_tokens: int) -> bytes:
+    """Serialize app-owned parameters once, without retaining any message data."""
     schema = convert_to_json_schema(GenerationResponse, strict=True)
-    payload = {"messages": [{"role": "system" if type(m) is SystemMessage else "user", "content": m.content}
-                             for m in messages],
-               "model": settings.model, "max_tokens": settings.max_completion_tokens, "n": 1,
+    payload = {"model": model, "max_tokens": max_completion_tokens, "n": 1,
                "reasoning_effort": "low", "reasoning_format": None, "service_tier": "on_demand",
                "stop": None, "stream": False, "temperature": 1e-8,
                "response_format": {"type": "json_schema", "json_schema": {
                    "name": schema.get("title", ""), "schema": schema, "strict": True}}}
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
+
+
+def request_content(messages, settings: GroqSettings) -> bytes:
+    """Offline serialization for the pinned SDK; dispatch verifies budget equality."""
+    message_data = [{"role": "system" if type(m) is SystemMessage else "user", "content": m.content}
+                    for m in messages]
+    serialized = json.dumps(message_data, ensure_ascii=False, separators=(",", ":")).encode()
+    parameters = _request_parameters(settings.model, settings.max_completion_tokens)
+    return b'{"messages":' + serialized + b"," + parameters[1:]
 
 
 def _transports(mock_transport, settings: GroqSettings, live_session=None):

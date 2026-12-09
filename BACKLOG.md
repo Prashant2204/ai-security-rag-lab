@@ -1,8 +1,9 @@
 # Backlog
 
-This is the single list of unresolved problems and future improvements following the
-[merged Phase 10 checkpoint](docs/PROGRESS.md#current-checkpoint). Entries are not authorization
-to implement, run inference, transmit additional sources or deploy publicly.
+This is the single list of unresolved problems and future improvements. Phase 10
+remains the merged checkpoint. The [Phase 11 closeout](docs/PROGRESS.md#phase-11-closeout)
+records the independent review approval. Entries are not authorization to
+implement, run inference, transmit additional sources or deploy publicly.
 The current product is an evidence-bound AI security knowledge assistant, not a
 security certification service or general chatbot.
 
@@ -127,11 +128,19 @@ Any broader run needs its own cases, acceptance definitions and approved
 provider, source and quota scope. Use the existing deterministic and manual methods.
 
 Assess token/latency variability, provider errors, context costs and shared-quota failure
-behaviour if justified by a concrete need. The positive-token-balance cooldown bug and
-duplicate routing work are resolved mechanisms, not reasons to build a quota ledger or
-retry cache. External limits, competing usage and absent quota buckets remain constraints;
-cooldown expiry is never a guarantee of admission. Provider exploration is not an approved
-implementation and is not required by the local checkpoint.
+behaviour if justified by a concrete need. Phase 11 retained early cooldown,
+request-sizing reuse and process-local query vectors. The first cold-start outlier
+remains unattributed, and repeated readiness and retrieval reads still check corpus
+integrity at separate boundaries. Attribute any startup delay before proposing a
+change. Require a paired integrity comparison before consolidating reads.
+
+Compact request JSON and the 20B comparison both stopped at citation verification.
+Redis and exact response caching remain experimental, and current evidence does
+not justify semantic caching or routing. Keep the preserved outcomes as comparison
+records. A future proposal needs an observed workload benefit and a quality and
+security gate. External limits, competing usage and unreported quota buckets still
+constrain the single 120B call. Cooldown expiry cannot guarantee provider admission.
+[Phase 11 decisions and limits](docs/EVALUATION.md#phase-11-closeout)
 
 ## B8 — Extraction fidelity, publication recovery and retained data
 
