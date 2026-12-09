@@ -32,6 +32,10 @@
 - Respect the assigned task and module boundaries.
 - Do not overwrite unrelated changes.
 - Update `docs/PROGRESS.md` after completing an implementation task.
+- At the end of each phase, synchronize affected documentation with the shipped
+  behavior, phase status, evaluation outcomes and remaining limitations. Update
+  each topic in its owning document, link to it elsewhere and preserve historical
+  results, failures, acceptance criteria and source attribution.
 - Report changes, test results, limitations and unresolved issues.
 
 ## Learning
@@ -41,6 +45,10 @@
 
 ## Repository standards
 
+- Branch from current `main` for approved work and open a PR against protected
+  `main`. Before merging, obtain explicit maintainer approval and wait for every
+  required GitHub check, including **Offline quality checks**. Use the PR merge
+  flow and preserve branch protection. [Workflow and checks](docs/TECHNICAL_REFERENCE.md#required-offline-checks)
 - Use descriptive Conventional Commit messages.
 - Keep documentation concise, accurate and synchronized with implementation.
 - Never commit secrets, private data, unauthorized third-party content or unnecessary generated artifacts.

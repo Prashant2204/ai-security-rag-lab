@@ -5,15 +5,17 @@ RAG systems and AI agents. It combines React, FastAPI, local BGE embeddings and
 PostgreSQL/pgvector hybrid retrieval with one structured Groq generation call.
 Answers expose original source passages so readers can inspect the evidence.
 
-**Status:** Phase 7.5 (`7afab22`) is independently approved as a local portfolio MVP
-checkpoint. The final review passed **872 backend tests, no skips; 59 frontend tests;
-TypeScript and production build checks**, with provider responses mocked. The maintainer
-also reports successful scope notices, cited security answers, German contextual
-follow-up and rate-limit recovery. These limited observations do not establish
-comprehensive answer quality, security, multilingual reliability or public-service readiness.
-[Evidence and qualifications](docs/EVALUATION.md#final-local-checkpoint-and-limits-of-manual-acceptance).
+**Status:** Phase 10 was independently approved and merged as a local development
+checkpoint. Phase 9 established the evaluation baseline, content-free request tracing
+and offline CI. Phase 10 retained the retrieval baseline and the verified guardrail
+improvements. The system prompt revision was reverted after the live answer-quality gate
+failed. Broader answer quality, security, multilingual reliability and public-service
+readiness remain unverified. [Current checkpoint and checks](docs/PROGRESS.md#current-checkpoint)
 
 ## Application preview
+
+These historical captures show earlier UI wording and limits. Current limits are in
+the [API contract](docs/API.md#bounds-and-errors).
 
 ![AI security advisor explaining prompt injection with OWASP citations](docs/screenshots/prompt-injection-guidance.png)
 
@@ -150,6 +152,7 @@ Stop servers with Ctrl+C. Stop the database with
 | [Sources](docs/SOURCES.md) | Exact artifacts, licensing, processing permissions and screenshot notices |
 | [Evaluation](docs/EVALUATION.md) | Frozen methods, reproducibility, failed experiments and dated results |
 | [Progress](docs/PROGRESS.md) | Concise milestone/decision/commit record and current checkpoint |
+| [Phase 10 plan](docs/PHASE_10_PLAN.md) | Archived scope and acceptance criteria |
 | [Backlog](BACKLOG.md) | Sole list of unresolved problems and future improvements |
 | [Agent instructions](AGENTS.md) | Repository contribution and review workflow |
 
@@ -170,5 +173,4 @@ corpus/transcript release or imply source-project endorsement. Preserve the Agen
 attribution ambiguity and [exact source notices](docs/SOURCES.md).
 
 Historical documentation is preserved at [commit 7afab22](https://github.com/Prashant2204/ai-security-rag-lab/tree/7afab22).
-See the [contribution workflow](AGENTS.md) and use the repository's private vulnerability
-reporting channel for sensitive findings rather than posting credentials or exploit data.
+See the [contribution workflow](AGENTS.md). Use [GitHub private vulnerability reporting](https://github.com/Prashant2204/ai-security-rag-lab/security) for sensitive findings.

@@ -1,15 +1,14 @@
 # Evaluation methods and evidence
 
 This is the consolidated record of reproducible retrieval and answer evaluations through
-Phase 7.5. It replaces the completed Phase 3.5/6 plans and the former benchmark README.
+Phase 10. It consolidates the completed Phase 3.5/6 plans and the former benchmark README.
 It preserves failures, negative experiments and incomplete runs alongside successes.
 It is not a new execution plan, source-transmission approval or proof of general security.
 Open problems/future work have one owner: [BACKLOG](../BACKLOG.md). Current controls and
 permissions are in [SECURITY](SECURITY.md) and [SOURCES](SOURCES.md).
 
 Full historical documentation remains immutable at [commit 7afab22](https://github.com/Prashant2204/ai-security-rag-lab/tree/7afab22).
-Original dated test counts below are batch-specific; the final checkpoint had **872
-backend tests with no skips, 59 frontend tests and passing TypeScript/build checks**.
+Historical test counts below apply to their dated batches. [Current checkpoint and checks](PROGRESS.md#current-checkpoint)
 Source excerpts, generated transcripts and raw private reports are not copied here. Frozen datasets, original reports and historical scripts are unchanged.
 
 ## Evidence classes and reproducibility
@@ -34,8 +33,8 @@ For live work, use the existing single-call RAG/provider/diagnostic interfaces a
 session only within a separately agreed scope. Freeze questions and assessment criteria
 before execution. Use exact source permissions, original references, actual SDK preflight,
 zero retries/repair/fallback/tools and a bounded operator-stepped sequence. Historical
-controlled sessions used at least 65-second pacing and 20 charged attempts, unlike current
-interactive admission. A past approval/reservation never silently authorizes another run.
+controlled sessions used at least 65-second pacing and a ceiling of 20 provider attempts.
+Interactive admission has its own policy. A past approval or reservation applies to its recorded run.
 Stop and record provider/rate/privacy/provenance/budget/security failures; do not tune,
 substitute questions, edit evidence or retry to replace an unsuccessful observation.
 
@@ -1010,11 +1009,10 @@ assistant-history validation corrected those specific mechanisms without new per
 
 ### Final local checkpoint and limits of manual acceptance
 
-The independent final review against `7bc4673` found no commit-blocking regressions and
-reran **872 backend tests, no skips; 59 frontend tests; TypeScript/build**, with existing
-local assets/disposable PostgreSQL and mocked provider responses. Frozen evidence and
-source identities remained unchanged. This establishes reviewed implementation controls,
-not a broad quality/security score.
+The independent Phase 7.5 review against `7bc4673` found no commit-blocking
+regressions using existing local assets, disposable PostgreSQL and mocked provider
+responses. Frozen evidence and source identities remained unchanged. The review
+verified implementation controls. [Historical test totals](PROGRESS.md#historical-phase-75-local-mvp-checkpoint)
 
 The maintainer confirms later manual results demonstrated application-controlled
 insufficient-evidence notices for greetings, apple pie, biryani and World Cup questions;
@@ -1198,8 +1196,8 @@ cases also matched on ranks, provenance and metrics. The private parity record i
 
 The holdout is small and the contextual probe supplies a controlled user turn.
 Existing mocked regressions establish deterministic boundary behavior. Human
-rubric review of actual answers, live security effectiveness, provider usage,
-spend and production latency remain unmeasured.
+rubric review, live security effectiveness, provider usage, spend and production
+latency were outside the Phase 9 offline baseline. [Scoped Phase 10 live results](#phase-104--live-results-and-phase-10-decision)
 
 ## Phase 10.1 — Retrieval quality decision
 
@@ -1376,7 +1374,9 @@ abstention. One nominated S5 span was missing and the packed span supported a
 narrower reason the answer could have cited. In C03, the answer guessed an MCP/RAG
 context after a verified reset with empty history. The [Phase 10.2 offline matrix](#phase-102--security-and-guardrails)
 supplies the separate manipulation, false-positive, exact-rejection and mock
-release results. The live run did not independently test attack detection.
+release results. In the live run, S02 abstained, so its handling of quoted directions
+was unassessable. S04 and S05 honored the user's scope correction. Live attack
+detection remains unmeasured.
 
 The 19 scored turns used 48,893 input and 5,558 output tokens (54,451 total).
 Median and p95 latency were 920 and 2,541 ms in the SDK, and 1,092 and 2,704 ms
@@ -1392,10 +1392,10 @@ results used different cases and runtime conditions and remain descriptive conte
 
 **Final decision.** Phase 10.1 remains a retrieval experiment. Its acceptance
 ceiling and the retained Phase 9 baseline are recorded in the [retrieval decision](#phase-101--retrieval-quality-decision).
-Retain the verified Phase 10.2 guardrails and restore the exact pre-10.3 system
-prompt. The candidate failed the live gate, showed no scored gain in the matched
-case, and increased the estimated prompt budget. Keep the three Phase 10.3 mocked
-contract cases because both prompts passed them. At rollback, the backend fingerprint
+The merged implementation retains the verified Phase 10.2 guardrails and restores the
+exact pre-10.3 system prompt. The candidate failed the live gate, showed no scored gain
+in the matched case, and increased the estimated prompt budget. It retains the three
+Phase 10.3 mocked contract cases that both prompts passed. At rollback, the backend fingerprint
 matched the archived Phase 10.2 application and evaluator. Unresolved answer
 quality is tracked in [B1–B3](../BACKLOG.md#b1--contextual-applicability-and-semantic-citation-support).
 

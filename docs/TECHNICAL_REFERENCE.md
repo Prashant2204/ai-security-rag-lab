@@ -1,7 +1,7 @@
 # Technical reference
 
 This is the current setup, operation, diagnostics and developer-check handbook for
-the Phase 7.5 local MVP. Run backend commands from `backend/` unless stated otherwise;
+the local application. Run backend commands from `backend/` unless stated otherwise;
 `data/` paths refer to the repository root. Examples use a POSIX shell. They are
 instructions for an operator, not authorization for an agent to run inference.
 
@@ -513,6 +513,11 @@ capacity uses **503 `service_busy`**, input/body sizing uses **422/413**, and ti
 use **504/408**. None is presented as Groq quota exhaustion. The SDK still has zero
 retries; cancellation retains the single active worker until actual work ends.
 
+A confirmed numeric `Retry-After` displays a countdown and disables send and retry
+until expiry, including after clearing chat. Expiry sends nothing automatically. The
+backend monotonic cooldown remains authoritative across tabs and reloads. A manual
+retry runs retrieval and makes a new single-call request when admitted.
+
 ### Content-free development diagnostics
 
 The Uvicorn INFO terminal logger emits **`development_request`** at the end of
@@ -563,19 +568,15 @@ Unknown usage on a rejected/transport-failed call cannot establish actual token 
 A timed-out or cancelled HTTP request can be followed by worker completion with the
 same ID. The worker keeps its slot until the operation finishes.
 
-A confirmed numeric Retry-After now displays a live countdown and disables send/retry
-until expiry, including after clearing chat. Expiry sends nothing automatically. No
-usable timing means no invented delay. Backend monotonic cooldown remains authoritative
-across tabs/reloads. Retry is a new retrieval and single-call RAG turn, spending additional
-quota. No resume/cache was added.
-
 ## Tests and checks
 
 ### Required offline checks
 
-GitHub Actions runs the synthetic gate on pull requests and pushes to `main`
-using Python 3.12 and the Node version in `.nvmrc`. To reproduce the backend
-check, run from `backend/` with the virtual environment active.
+GitHub Actions runs **Offline quality checks** on pull requests and pushes to `main`
+using Python 3.12 and the Node version in `.nvmrc`. Protected `main` requires this
+check. Maintainer approval is a separate project requirement in [AGENTS.md](../AGENTS.md#repository-standards).
+See [CI configuration](../.github/workflows/ci.yml) and [recorded results](PROGRESS.md#current-checkpoint).
+To reproduce the backend check, run from `backend/` with the virtual environment active.
 
 ```sh
 python -m pip install --no-deps -r requirements-dev.txt

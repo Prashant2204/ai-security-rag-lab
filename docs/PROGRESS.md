@@ -2,13 +2,21 @@
 
 ## Current checkpoint
 
-Phase 7.5 is complete and independently approved as a **local portfolio MVP checkpoint**,
-committed/pushed as `7afab22` on 2026-12-02. It is not production-ready or comprehensively
-quality/security accepted. Current architecture, operations and permissions are owned by
+Phase 10 is the current independently approved **local development checkpoint**.
+It merged on 2026-12-09 at `53603aca4ca87e58e01b317c97d910c1d2fc8f08` after the
+required **Offline quality checks** passed for the approved PR commit. Public-service
+readiness and comprehensive quality and security acceptance remain open. [Merged PR](https://github.com/Prashant2204/ai-security-rag-lab/pull/2) ·
+[GitHub Actions](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48192943098/job/147925191375) ·
+[Final local checks](#independent-review-follow-up)
+
+Current architecture, operations and permissions are owned by
 [SYSTEM_DESIGN](SYSTEM_DESIGN.md), [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md),
 [SECURITY](SECURITY.md) and [SOURCES](SOURCES.md). All unresolved work and future
 exploration is centralized in [BACKLOG](../BACKLOG.md).
 
+### Historical Phase 7.5 local MVP checkpoint
+
+Phase 7.5 received independent local portfolio MVP approval at `7afab22` on 2026-12-02.
 Final independent review against `7bc4673` found no commit-blocking regressions and
 passed **872 backend tests, no skips; 59 frontend tests; TypeScript/build checks** using
 existing local assets, disposable PostgreSQL and mocked providers. These counts are from
@@ -144,8 +152,9 @@ and BGE. Deliberate backend and frontend failures, and unexpected test and
 collection skips, returned nonzero.
 
 At this checkpoint the pinned-asset run passed 869 backend tests and skipped 43
-PostgreSQL checks because Docker Desktop was paused. The hosted job and merge
-enforcement remain pending review.
+PostgreSQL checks because Docker Desktop was paused. Hosted checks and merge
+enforcement were pending at that checkpoint. See the [current checkpoint](#current-checkpoint)
+for the subsequent hosted result.
 
 ## Phase 9 review follow-up
 
@@ -164,14 +173,9 @@ PostgreSQL parity. The maintainer approved Phase 9 after that review.
 
 ## Phase 10.1 — Retrieval quality evidence
 
-The locked BM25 ranking candidate improved development packing from 28/33 to
-30/33. The independently frozen holdout returned 19/20 completely packed cases
-for both policies. The required two-case gain was unmet, so the Phase 9 ranking
-policy remains in service. The archived Phase 9 baseline was reproduced and
-reported alongside the fresh result. [Phase 10.1 evaluation](EVALUATION.md#phase-101--retrieval-quality-decision)
-
-The maintainer accepted the completed experiment on 2026-12-08. With a 19/20
-baseline, the relative two-case gain required an impossible 21/20.
+The maintainer accepted the completed experiment on 2026-12-08. The fresh holdout
+showed no improvement, and the baseline left too little room to reach the original
+gain target. The Phase 9 ranking policy stays in service. [Phase 10.1 evaluation](EVALUATION.md#phase-101--retrieval-quality-decision)
 
 The full backend suite passed 919 tests with zero skips, and the frontend passed
 59 tests, type checking and build. B4 remains open.
@@ -180,14 +184,13 @@ The full backend suite passed 919 tests with zero skips, and the frontend passed
 
 Explicit bold classification labels and released citation metadata now use the
 existing privacy checks. A narrow, complete defensive question form passes the
-instruction matcher while retaining privacy validation. The offline matrix passed
-15/15 exact rejections, with 0/5 legitimate false positives and 0/6 unsafe mock
-releases. The Phase 9 replay matched all 28 archived case/scope results. Broader
-security validation remains in B6. [Phase 10.2 evaluation](EVALUATION.md#phase-102--security-and-guardrails)
+instruction matcher while retaining privacy validation. The offline fixture gates
+passed, and the Phase 9 replay matched the archived results. Broader security
+validation remains in B6. [Phase 10.2 evaluation](EVALUATION.md#phase-102--security-and-guardrails)
 
 Local checks passed with 943 full backend tests and zero skips, 885 synthetic
 tests with 58 expected asset/database skips, and 59 frontend tests plus type
-checking and build. The changes are in the local working tree for review.
+checking and build.
 
 The maintainer accepted Phase 10.2 as an offline security checkpoint.
 
@@ -195,7 +198,7 @@ The maintainer accepted Phase 10.2 as an offline security checkpoint.
 
 Evaluated a system prompt revision for applicable controls, complete deliverables,
 whole-claim citations, grounded tests, clarification and evidence-gap decisions.
-The locked comparison preserved all 56 offline results, including the independent
+The locked comparison preserved the offline results, including the independent
 retrieval holdout. Three new mocked contract cases passed with both prompts.
 [Phase 10.3 evaluation](EVALUATION.md#phase-103--offline-answer-quality-checks)
 
@@ -231,8 +234,7 @@ split over adjacent metadata fields.
 | Frontend (`npm test`, `npm run build`) | 59 tests passed, TypeScript and build passed |
 | Archived evidence and benchmark integrity | 800 existing files matched their starting SHA-256 digests |
 
-The first full-suite run before independent review had one fixture failure because an empty environment
+An initial full-suite run had one fixture failure because an empty environment
 override masked the fixture's synthetic key. The loopback-only rerun passed with
-that override removed and live inference disabled. The local review patch in
-`data/evaluation/phase10-final/phase10-review.patch` is based on `origin/main`
-at `1100df6` and includes all four subphases.
+that override removed and live inference disabled. The independent re-review passed
+all 93 focused tests and approved the corrections included in the merged PR.
