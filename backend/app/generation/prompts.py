@@ -372,35 +372,31 @@ def select_passages(prepared: dict, settings: GroqSettings) -> dict:
     All original candidates must already have passed authorization, privacy and
     independent provenance validation. The manifest contains only transmitted IDs.
     """
-    from . import budget, provider
+    from .budget import interactive_user_sizer
 
     data = json.loads(prepared["messages"][1].content)
     original = data["evidence"]
     data["evidence"] = []
     data["evidence_limited"] = True
 
-    def messages():
+    def checked_payload():
         payload = json.dumps(data, ensure_ascii=False)
         validate_outbound_text(payload, settings, check_instructions=False)
-        return PROMPT.format_messages(payload=payload)
+        return payload
 
-    def fits():
-        try:
-            budget.request_budget(provider.request_content(messages(), settings), settings, interactive=True)
-            return True
-        except GenerationError as error:
-            if str(error) != "generation_input_budget_exceeded":
-                raise
-            return False
-
-    if not fits():
+    last_fit = checked_payload()
+    fits = interactive_user_sizer(prepared["messages"][0], settings)
+    if not fits(last_fit):
         raise GenerationError("generation_input_budget_exceeded")
     for group in original:
         selected = {**group, "passages": []}
         data["evidence"].append(selected)
         for passage in group["passages"]:
             selected["passages"].append(passage)
-            if not fits():
+            payload = checked_payload()
+            if fits(payload):
+                last_fit = payload
+            else:
                 selected["passages"].pop()
         if not selected["passages"]:
             data["evidence"].pop()
@@ -408,9 +404,10 @@ def select_passages(prepared: dict, settings: GroqSettings) -> dict:
     if not manifest:
         raise GenerationError("generation_input_budget_exceeded")
     data["evidence_limited"] = len(manifest) < sum(len(g["passages"]) for g in original)
-    if not fits():
+    payload = checked_payload()
+    if payload != last_fit and not fits(payload):
         raise GenerationError("generation_input_budget_exceeded")
-    return {**prepared, "messages": messages(), "manifest": manifest,
+    return {**prepared, "messages": PROMPT.format_messages(payload=payload), "manifest": manifest,
             "evidence_limited": data["evidence_limited"]}
 
 

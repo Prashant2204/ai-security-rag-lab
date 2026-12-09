@@ -84,8 +84,29 @@ def test_invalid_k_query_overflow_and_configuration_drift_fail_before_inference(
     assert not pg.embedding.queries
 
 
+def test_query_embedding_cache_preserves_results_and_clears_on_model_drift(pg, corpus):
+    source, _, _, _, root = corpus
+    cached = PostgresRetriever(pg.connection, pg.embedding, [source], root, cache_queries=True)
+    expected = pg.retrieve(QUESTION)
+    assert cached.retrieve(QUESTION)["results"] == expected["results"]
+    hit = cached.retrieve(QUESTION)
+    assert hit["results"] == expected["results"] and hit["query_tokens"] == expected["query_tokens"]
+    assert len(pg.embedding.queries) == 2  # Uncached reference and the initial miss.
+    pg.embedding.configuration["revision"] = "different-model-revision"
+    with pytest.raises(EmbeddingError, match="^embedding_configuration_changed$"):
+        cached.retrieve(QUESTION)
+    assert len(pg.embedding.queries) == 2
+    del pg.embedding.configuration["revision"]
+    assert cached.retrieve(QUESTION)["results"] == expected["results"]
+    assert len(pg.embedding.queries) == 3
+
+
+@pytest.mark.parametrize("cache_queries", [False, True])
 @pytest.mark.parametrize("kind", ["provenance", "vector", "missing", "header"])
-def test_database_changes_after_initial_validation_fail_without_partial_results(pg, db, kind):
+def test_database_changes_after_initial_validation_fail_without_partial_results(pg, db, corpus, kind, cache_queries):
+    if cache_queries:
+        source, _, _, _, root = corpus
+        pg = PostgresRetriever(pg.connection, pg.embedding, [source], root, cache_queries=True)
     chosen = retrieve(pg, QUESTION)["results"][0]["chunk_id"]
     db.execute("RESET ROLE")
     if kind == "provenance":
@@ -106,6 +127,7 @@ def test_database_changes_after_initial_validation_fail_without_partial_results(
     expected = "invalid_retrieval_result" if kind in {"provenance", "vector"} else "retrieval_corpus_changed"
     with pytest.raises(EmbeddingError, match="^" + expected + "$"):
         retrieve(pg, QUESTION)
+    assert len(pg.embedding.queries) == (1 if cache_queries else 2)
 
 
 def test_added_lexical_candidate_is_verified_before_release(pg, db, monkeypatch):

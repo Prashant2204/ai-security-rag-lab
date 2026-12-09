@@ -66,6 +66,21 @@ def test_interactive_tokenizes_overhead_without_byte_charge_or_framing_margin():
     assert interactive['reserved_total_tokens'] < strict['reserved_total_tokens']
 
 
+@pytest.mark.parametrize(('limit', 'metric'), [
+    ('INTERACTIVE_REQUEST_TOKENS', 'reserved_total_tokens'),
+    ('MAX_REQUEST_BYTES', 'request_bytes'),
+])
+def test_packing_sizer_matches_exact_serialized_limits(monkeypatch, limit, metric):
+    config = settings(max_completion_tokens=1024)
+    system = provider.SystemMessage(content='Fixed system text.')
+    text = 'Café 🛡 with "quotes", a backslash \\ and a newline\n.'
+    wire = provider.request_content([system, HumanMessage(content=text)], config)
+    ceiling = budget.request_budget(wire, config, interactive=True)[metric]
+    for cap, expected in ((ceiling, True), (ceiling - 1, False)):
+        monkeypatch.setattr(budget, limit, cap)
+        assert budget.interactive_user_sizer(system, config)(text) is expected
+
+
 def test_interactive_actual_usage_is_not_rejected_for_exceeding_an_estimate():
     def handler(request):
         from support import completion

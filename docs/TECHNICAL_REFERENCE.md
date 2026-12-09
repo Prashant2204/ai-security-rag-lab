@@ -190,6 +190,24 @@ Original chunk text, IDs, metadata and citation spans are preserved. Corpus gene
 
 The report records `original_text_sha256`, `embedding_text_sha256` (after TOC replacement), and `prepared_input_sha256` (the newline-normalized string passed to LangChain, before Sentence Transformers strips/lowercases it). Replacement offsets refer only to original chunk/page text. The portable embedding configuration and its SHA-256 fingerprint include the policy version, full source scope, matching rule, replacement, model/tokenizer artifact hashes, runtime versions and encoding settings. Changing the policy changes the embedding identity; transformed offsets must never be used for citations.
 
+### Serving query embedding cache
+
+The API worker keeps up to **128** exact query vectors, capped at **384 KiB** of
+vector payload plus bounded key and entry overhead. It uses least-recently-used
+eviction and a **60-second** monotonic lifetime from insertion. Hits adjust the
+eviction order without extending expiration. Expired entries are ineligible and
+are removed at the next cache lookup. A new retriever starts with an empty cache.
+
+Keys are per-retriever keyed digests of the exact selected retrieval text and
+the pinned encoder configuration fingerprint. The cache holds immutable vectors
+in process memory only. If the running encoder fingerprint drifts, the retriever
+clears the cache and rejects the request through the existing configuration check.
+Hits still require query-token and vector validation, current SQL retrieval,
+source eligibility and provenance checks. An entry is written only after that
+retrieval finishes successfully. Offline evaluator constructors default to an
+uncached retriever. The [comparison and Redis decision](EVALUATION.md#phase-114--serving-query-embedding-cache)
+record the experimental and serving results.
+
 ## Generation tokenizer and request sizing
 
 From `backend/`, acquire only the pinned public tokenizer file during explicit setup:
@@ -210,8 +228,13 @@ budget fallback. See [model attribution](SOURCES.md#provider-processing-review).
 Runtime verifies the local file and loads it without padding, truncation or downloading.
 Literal control-marker spellings count as ordinary text to avoid optimistic special-token
 counts; outbound strings remain intact. Missing/corrupt/symlink/oversized assets fail closed.
-Actual SDK dispatch is independently sized and compared with the interactive serialization
-plan; schema/parameter drift rejects before HTTP transmission.
+Before dispatch, the SDK request is sized independently. Its computed budget must
+match the interactive serialization plan. Mock SDK replay separately checks exact
+outbound bytes.
+Packing reuses the fixed system and envelope counts for each turn. Each candidate
+still receives a privacy check and complete token and escaped UTF-8 byte sizing of
+its dynamic JSON. A bounded process-local cache holds serialized application parameters
+and schema bytes. Question, history and evidence bytes are outside that cache.
 
 | Policy | Input/completion sizing | Purpose |
 | --- | --- | --- |
@@ -508,8 +531,10 @@ the interactive process. An explicit manual retry may receive another Groq rejec
 there are no automatic retries, sleep queues or hidden additional calls.
 
 `provider_rate_limited` is HTTP 429, including an unexpired cooldown established by
-an earlier Groq rejection. `Retry-After` is returned only when known. Local worker/body
-capacity uses **503 `service_busy`**, input/body sizing uses **422/413**, and timeouts
+an earlier Groq rejection. Question preflight checks for an active cooldown after
+input and readiness validation, before retrieval and packing. The SDK request hook
+checks final admission before dispatch. `Retry-After` is returned only when known.
+Local worker/body capacity uses **503 `service_busy`**, input/body sizing uses **422/413**, and timeouts
 use **504/408**. None is presented as Groq quota exhaustion. The SDK still has zero
 retries; cancellation retains the single active worker until actual work ends.
 
@@ -548,8 +573,9 @@ meaning.
   answer rejection codes. Output failures use `output_sensitive_data`,
   `output_unsafe_unicode`, `output_invalid_text`, `output_instruction_disclosure` or
   `output_validation_internal_error` in `answer_failure_reason`; no field/value is retained. A provider 200 followed by application rejection is distinct
-  from a failed model call. A cached cooldown block has no provider status and dispatch
-  false. Timing includes preflight/SDK parsing; it is not server compute time.
+  from a failed model call. An already-active cooldown has a `preflight` failure
+  and an empty call list. A cooldown reached at final admission has dispatch false
+  and no provider status. Timing includes preflight/SDK parsing; it is not server compute time.
 - HTTP 400 adds a per-call `provider_error_category`: exact `json_validate_failed`,
   `tool_use_failed` or `context_length_exceeded`, otherwise `unclassified_bad_request`.
   Other calls retain null. Only the SDK's parsed `error.code` is inspected; messages,

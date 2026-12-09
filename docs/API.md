@@ -117,6 +117,8 @@ five-second connect / 45-second total, bounded tokens/bytes and zero retries.
 Interactive use has no local token ledger, 20-call lifetime cap or fixed dispatch gap.
 Only an actual Groq 429 establishes a provider cooldown; valid bounded retry/reset
 headers determine its duration. Missing quota headers never force a process restart.
+Question preflight returns an active cooldown before retrieval and packing, after
+input and readiness validation. Final admission is checked again before SDK dispatch.
 Each call is independently sized to 8,000 estimated input-plus-completion tokens and
 64 KiB. Tokenized schema overhead replaces byte charging/1,024 framing in interactive
 estimates. Actual usage remains validated/reported but need not equal or fall below the estimate.
@@ -130,5 +132,4 @@ Development diagnostics use the backend terminal logger. A server-generated ID
 correlates the terminal HTTP outcome with the worker's stage, dispatch, usage and
 verification record. The API response keeps its existing schema and headers.
 Unknown usage stays null. See [operator details](TECHNICAL_REFERENCE.md#content-free-development-diagnostics).
-Manual retry repeats retrieval and the single evidence call; there is no intermediate-result
-resume or additional automatic provider call.
+An admitted manual retry repeats retrieval and the single evidence call.

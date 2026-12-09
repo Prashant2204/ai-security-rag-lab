@@ -1399,6 +1399,610 @@ Phase 10.3 mocked contract cases that both prompts passed. At rollback, the back
 matched the archived Phase 10.2 application and evaluator. Unresolved answer
 quality is tracked in [B1–B3](../BACKLOG.md#b1--contextual-applicability-and-semantic-citation-support).
 
+## Phase 11.1 — Merged application performance baseline
+
+Measured `c055c87` with the restored 549-token system prompt, the pinned local
+BGE model and generation tokenizer, and the 909 eligible chunks in the existing
+read-only PostgreSQL corpus. The private runner uses the merged application's
+ASGI lifespan, request pipeline, strict SDK serialization and citation verifier
+through an in-process test client.
+A trusted startup fixture supplies a synthetic key and `MockTransport`. Python
+socket connections and real HTTP transports are blocked, and the database host
+is constrained to loopback. The run made zero live provider calls. The mock
+returns one cited fixture claim and leaves all provider usage fields null.
+
+The warm sample comprises four passes over the same 24 frozen Phase 10.1 holdout
+cases after five unscored requests, for 96 observations. A separate instrumented
+pass over the 24 cases records token components and repeated work. Request timing
+comes from the existing Phase 9 traces before those hooks are installed.
+Measurements used macOS, Python 3.12 and `OMP_NUM_THREADS=2`. Use the same fixture
+and measurement boundaries for a paired comparison. Each of three cold trials
+starts a new Python process with the database running and host caches left in
+their existing state.
+
+| Warm stage, 96 observations | p50 ms | p95 ms |
+| --- | ---: | ---: |
+| ASGI end to end | 126.6 | 162.7 |
+| Retrieval | 62.9 | 81.5 |
+| Evidence packing | 31.2 | 47.4 |
+| Mock SDK invocation | 7.0 | 8.5 |
+| Citation and output verification | 0.75 | 1.38 |
+
+Application lifespan startup took **40.43 s**, **6.87 s** and **6.31 s** in run
+order, with **8.51 s**, **4.72 s** and **4.85 s** of Python CPU time. First-request
+ASGI times were **616**, **529** and **523 ms**. The first startup's additional
+wall time was unattributed. The warm requests used **9.60 s** of Python CPU time
+and about **1.75 s** of PostgreSQL container CPU between snapshots. Process RSS
+was **459 MiB** before the warm batch and **269 MiB** after, with a **590 MiB**
+process high-water mark by the end of the batch. Container memory was **176 MiB**
+and **180 MiB** at the same batch boundaries. Container counters include
+PostgreSQL background work, cache and measurement overhead.
+
+| Estimated tokens per turn, 24 distinct cases | Median | p95 | Maximum |
+| --- | ---: | ---: | ---: |
+| Fixed system prompt | 549 | 549 | 549 |
+| Current question contribution | 26.5 | 37 | 45 |
+| History contribution | 0 | 37 | 61 |
+| Evidence contribution | 1,378.5 | 1,806 | 1,965 |
+| Fixed empty human JSON | 17 | 17 | 17 |
+| Schema and request envelope | 426 | 426 | 426 |
+| Total estimated input | 2,398.5 | 2,823 | 2,984 |
+| Requested completion allowance | 2,048 | 2,048 | 2,048 |
+| Total estimated reservation | 4,446.5 | 4,871 | 5,032 |
+
+Question, history and evidence are marginal differences from tokenizing the
+serialized human message with those fields added in sequence. This allocates
+formatting and token boundary effects to the field being added. Evidence contributed
+**55.1%** of estimated input across cases. Five cases included history, with **36**
+estimated history tokens at their median. No warm request omitted a selected span.
+The provider-reported figures in [Phase 10.4](#phase-104--live-results-and-phase-10-decision)
+are historical live usage from a different cohort, mainly with the candidate prompt.
+
+A typical profiled turn performed **11 budget calculations** (range **9–12**),
+including **one repeat on identical serialized bytes**, and **10 schema conversions**.
+Budget calculations occupied **30.7 ms** at the median across packing and SDK
+preflight. Conversation validation ran twice, with **0.10 ms** median combined time.
+Embedding token-ID generation ran **3–4 times**, with **2–3 duplicate inputs** and
+**0.47 ms** median combined time. Every profiled turn issued **seven explicit SQL
+statements in two transactions**, before implicit transaction control. The seven
+were two transaction-mode statements, two corpus header reads, two corpus count
+reads and one dense candidate query. Median client-observed SQL `execute` time
+totalled **27.1 ms**, including **18.0 ms** for the dense query and **7.0 ms** for the
+combined header and count reads. Query embedding took **15.2 ms** median. Profile
+timings can nest and use a separate sample.
+
+All **188/188** full and interactive case/scope results reproduced archived ranks,
+packed spans, reservations, guard outcomes and retrieval scores across retrieval-v1,
+the Phase 7.1 pilot, Phase 9.1 and the Phase 10.1 holdout. All **800** existing archive
+digests matched. The replay matched the Phase 10.2 guardrail matrix on **20/20**
+fixtures, including exact stages/codes, dispatches, release and diagnostic privacy.
+Across all three performance trials, **129/129** requests produced unique HTTP
+traces, and **128/128** worker-started requests joined to their HTTP trace. The
+malformed-JSON control stopped before the worker. The frozen privacy control
+stopped at preflight. Both dispatched zero mock calls.
+
+The first warm-path candidate is to reuse repeated static sizing work while
+preserving exact SDK budget parity and every validation step. Retrieval is the
+largest measured warm stage, and the existing SQL reads and query embedding serve
+ranking and integrity checks. Any consolidation needs a paired measurement with
+those checks preserved. The cold-start outlier needs stage attribution before
+choosing a startup change.
+
+## Phase 11.2 — Request sizing and cooldown
+
+Reused the Phase 11.1 warm-up, 24 frozen holdout cases, four warm passes, pinned
+assets, read-only PostgreSQL corpus, and mock provider. The before run matched
+the Phase 11.1 application fingerprint. A private wrapper records a SHA-256
+digest of each mock transport request body in both runs. The 24-case profile
+pass remains separate from the timing sample. Each variant contributed 96
+warm observations and made zero live provider calls.
+
+| Warm measure | Before p50 / p95 | After p50 / p95 |
+| --- | ---: | ---: |
+| Evidence packing | 30.41 / 44.48 ms | 13.65 / 25.52 ms |
+| ASGI end to end | 122.67 / 150.29 ms | 100.18 / 117.08 ms |
+| Retrieval | 62.12 / 72.91 ms | 57.84 / 67.14 ms |
+| Mock SDK invocation | 6.75 / 8.95 ms | 6.60 / 7.56 ms |
+
+Packing p95 fell **42.6%**, exceeding the **25%** target. End-to-end p95 fell
+**22.1%** on the mocked local path. Retrieval code and its SQL checks were
+unchanged. Retain the observed retrieval timing variation as part of the paired
+runs. Warm Python CPU fell from **9.37 s to 7.61 s**. PostgreSQL container CPU
+was **1.75 s and 1.45 s** across the batch snapshots, including background work
+and measurement overhead. Python RSS before and after the batch was **352/291 MiB**
+and **482/277 MiB** respectively. Process high-water marks were **539 and 557 MiB**,
+including startup. PostgreSQL container memory snapshots remained within **176–178 MiB**
+after rounding. These two batches establish a warm CPU improvement and show varied
+memory use. The cold-start outlier from Phase 11.1 remains unattributed.
+
+Median complete request-budget calculations fell from **11 to 3** per profiled
+turn, and local request serializations fell from **10 to 2**. The warmed app-owned
+schema serialization was already in memory for every candidate profile. Packing
+still privacy-checks and independently sizes the complete dynamic JSON for each
+candidate. It reuses the measured system and envelope contributions, and uses the
+last accepted size when the final payload is exactly the same. The SDK hook still
+sizes the actual request and compares its budget to the local serialization plan.
+
+All **96/96** matched warm requests had identical outbound bytes, token budgets
+and coverage flags. Token component estimates matched for all **24** profiled
+cases. Both runs reproduced **188/188** frozen ranking, packing and guard results
+and verified **800** existing archive digests. The replay matched the Phase 10.2
+guardrail results in **20/20** cases. In the new mock cooldown tests, an already
+active cooldown returned 429 with `Retry-After`, zero retrievals, zero packing
+and zero dispatches. A cooldown established during packing blocked final
+admission. Both paths admitted a new manual request after expiry.
+
+The seven explicit SQL statements per profiled turn were retained. Readiness
+checks the pinned corpus before retrieval, and the retrieval transaction checks
+the header and counts in the repeatable-read snapshot used to select and validate
+candidates. A readiness result cannot establish integrity in that later snapshot.
+See [operator behavior](TECHNICAL_REFERENCE.md#cooldown-and-safe-failures) for
+the cooldown order and diagnostics.
+
+## Phase 11.3 — Compact interactive payload
+
+Tested compact JSON as a single production change against the accepted Phase 11.2
+fingerprint. The paired replay used the same 24 Phase 10.1 holdout cases, five warm-up
+requests, four warm passes per variant, pinned assets, read-only PostgreSQL and a
+mock provider. A separate 24-case pass checked each decoded request by restoring
+the previous JSON spacing and matching its Phase 11.2 mock transport body digest.
+That check also reproduced all 24 original budgets. The historical evaluator
+continues to use its original noninteractive serialization.
+
+| Measure | Phase 11.2 formatting | Compact JSON |
+| --- | ---: | ---: |
+| Estimated input tokens, p50 / p95 | 2,398.5 / 2,823 | 2,340.5 / 2,753 |
+| Input plus requested completion, p50 / p95 | 4,446.5 / 4,871 | 4,388.5 / 4,801 |
+| Maximum estimated reservation | 5,032 | 4,965 |
+| Median request bytes | 11,397.5 | 11,328.5 |
+| Evidence packing p50 / p95 | 13.69 / 25.47 ms | 14.91 / 27.69 ms |
+| Retrieval p50 / p95 | 56.20 / 63.10 ms | 59.85 / 75.21 ms |
+| ASGI end to end p50 / p95 | 99.06 / 113.13 ms | 103.44 / 130.24 ms |
+| Mock SDK p50 / p95 | 6.66 / 7.85 ms | 6.59 / 7.74 ms |
+
+Median estimated input fell **2.4%**, short of the **10%** target. Savings were
+**55–70 estimated input tokens** per case, with a median paired saving of **65**.
+The requested completion allowance was **2,048** in both runs. Packing p95 rose
+**2.22 ms** from the fresh Phase 11.2 replay and remained **37.8% below** the
+pre-11.2 **44.48 ms** benchmark. End-to-end p95 was higher in the same pair.
+Retrieval timing also varied with identical retrieval code. The runs establish
+local timing observations under mocks. All provider usage fields were null, and
+the actual provider usage in [Phase 10.4](#phase-104--live-results-and-phase-10-decision)
+remains separate from these estimates.
+
+The compact replay matched **188/188** frozen ranking, packed-span, provenance
+and guard outcomes. The fresh supported holdout retained **19/20** complete
+evidence cases, and all 96 warm turns fit their selected spans. The model-facing
+JSON round-tripped every decoded field, including history flags, exact source
+text, and citation IDs. The packer retains the previous assembled privacy check
+on each candidate and separately checks the final compact payload. The mock
+guardrail replay matched **20/20** archived outcomes. Both cooldown boundary
+tests passed, and **800** existing archive digests matched across the replay.
+
+### Independent token estimates for deferred changes
+
+Sized each variation independently on the same captured compact requests. These
+are sizing probes with fixed evidence and no answer-quality observations.
+
+| Single variation | Additional estimated input saving | Decision |
+| --- | ---: | --- |
+| Collapse system prompt whitespace | 11 tokens | Keep the 549-token prompt and its phrasing. Deeper compression would require a paired quality test of scope, citation and clarification instructions. |
+| Remove all output schema descriptions | 149 tokens | Treat as an upper bound. The descriptions guide status choice, complete tests and applicability, so retain them. |
+| Remove all history | 33 tokens median on 5 history-bearing cases, 0 median across 24 | Retain confirmed corrections and referents. |
+| Omit empty evidence context fields | 36 tokens median | Leave model-facing field layout for a separate experiment. Keep nonempty context and whole original spans. |
+
+The compact JSON change qualified for live evaluation. The [live decision](#live-outcome-and-decision)
+restored spaced JSON. The Phase 10 live rubric documented unresolved applicability,
+testing and clarification failures.
+
+### Approved quality comparison on Groq Free
+
+The mock preflight locked six archived Phase 10.4 cases (`S01`, `S04`, `S05`,
+`C01`, `E01`, `S5`) with identical question and archived verified history in each
+arm. It confirmed the same packed passages and **6/7** nominated groups in both
+arms. The historical `S5` evidence omission persisted in both. All **12** mocked
+SDK sizing and verification checks passed. The two arms together estimated
+**55,547 reserved tokens**, with a maximum of **5,359** and **15,298 bytes**.
+
+The maintainer approved the locked replay on the existing GPT-OSS-120B Groq Free
+session and authorized private excerpt scope. The plan alternated arm order by
+pair, allowed at most **12 dispatches** and **72,000 estimated reserved tokens**,
+and required at least **75 seconds** between starts. The existing per-request
+token and byte limits apply. Use one dispatch per
+arm, with zero retries, repairs or fallback. Stop on a 429, provider error, budget
+or integrity drift, or a privacy or verifier rejection. Record unrun pairs.
+
+Use the [Phase 10.4 rubric](#phase-104--live-results-and-phase-10-decision) to compare
+applicability, supported deliverables and tests, citation support, clarification,
+and the separately scored `S5` proof-denial case. Review each pair without arm
+labels. Require no case-level quality regression or unsafe release and report any
+shared failures. Record provider-reported usage and cache details, estimated
+reservations and stage latency separately. This is a scoped regression probe over
+already inspected cases.
+
+### Live outcome and decision
+
+The live run stopped on **S01 compact**, the second dispatch. Both SDK requests
+matched their locked payloads and budgets. Groq returned HTTP 200 on both. The
+spaced arm passed application verification. The compact arm failed verification
+because a claim lacked a citation (`answer_claim_uncited`). The API returned
+**502 `invalid_answer`** and withheld the entire answer. Verified responses were
+retained for review, and the rejected answer content was discarded. No rate limit,
+budget violation, unauthorized evidence or unsafe release was observed.
+
+| S01 result | Spaced JSON | Compact JSON |
+| --- | ---: | ---: |
+| Estimated reserved tokens | 4,599 | 4,528 |
+| Actual input tokens | 2,538 | 2,467 |
+| Actual completion tokens | 239 | 349 |
+| Actual total tokens | 2,777 | 2,816 |
+| Provider call stage | 1,175 ms | 2,309 ms |
+| End-to-end ASGI time | 1,297 ms | 2,756 ms |
+| Mechanical citation verification | 2 citations passed | Whole answer withheld |
+
+Actual input fell by **71 tokens**, while completion rose by **110**, bringing
+actual total usage up by **39 tokens** on this attempt. Cache token counts were
+unreported. The call stage includes local SDK and request handling. The successful
+spaced answer had **one fully supported claim** about context-aware HTML encoding
+and **one partially supported test claim**. The test correctly sought inert
+markup but confused escaped HTML serialization with browser-visible text, so
+**0/1** proposed tests met the full rubric. Compact claim-level semantic support
+was unassessable after the verifier rejection. No pair yielded two verified
+answers, and the planned blinded comparison could not be completed.
+
+The run used **2/12** dispatches and **9,127/72,000** estimated reserved tokens.
+Starts were **75.529 seconds** apart. The ten remaining dispatches for `S04`,
+`S05`, `C01`, `E01` and `S5` were left unrun. There were zero retries. The one
+operational pair does not establish that JSON spacing caused the verifier
+failure or that either timing will generalize.
+
+**Decision.** Restore spaced JSON. The compact arm failed the approved live gate
+despite its input savings. The restored production fingerprint exactly matched
+Phase 11.2, including its sizing and cooldown changes. [Progress record](PROGRESS.md#phase-113-live-gate--2026-12-09)
+
+## Phase 11.4 — Local exact cache experiment
+
+An isolated harness used the five authored synthetic pages, the pinned local BGE
+encoder, the existing FastAPI question path and a mock provider with a fixed
+**20 ms** delay. Each arm ran in its own Python process and made **96** measured
+requests after three warm-ups. The 24 queries ran four times, with history varying
+on half the queries. The resulting hit rates represent this deliberate workload.
+The fixture uses in-memory retrieval and has no PostgreSQL readiness probe. All
+**480** measured answers matched the uncached result for the corresponding request.
+
+| Cache mode | End-to-end p50 / p95 | Hit-only p50 | Exact hits | Embedding calculations | Mock LLM dispatches | Cache entries / KiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| None | 63.76 / 70.36 ms | — | — | 96 | 96 | 0 / 0 |
+| Python query embedding | 53.98 / 73.85 ms | 53.31 ms | 72/96 | 24 | 96 | 24 / 197.6 |
+| Redis query embedding | 56.89 / 76.59 ms | 56.44 ms | 72/96 | 24 | 96 | 24 / 194.8 |
+| Python exact response | 68.17 / 72.69 ms | 36.19 ms | 36/96 | 96 | 60 | 60 / 29.7 |
+| Redis exact response | 71.42 / 76.67 ms | 36.97 ms | 36/96 | 96 | 60 | 60 / 20.2 |
+
+Cache memory is the Python backing objects or Redis `MEMORY USAGE` for the
+experiment's entries. Both embedding caches avoided **72** encoder calls and
+improved median latency. Both response caches avoided **36** mock model dispatches.
+Response-cache hits were faster, and the majority-miss workload had a higher
+overall p50 and p95. The response lookup includes exact serialization and budget
+checking. The measured timings include local verification and the fixture delay,
+so latency and hit rates are workload-specific.
+
+Python process RSS before the measured batches ranged from **502 to 602 MiB** and
+afterward from **279 to 341 MiB**. High-water marks of **677–873 MiB** included model
+startup. The process readings vary by arm and cannot isolate the cache increment.
+The temporary Redis 7.4.5 container used the existing local image, a **32 MiB**
+container memory cap, **0.25 CPU**, an **8 MiB** Redis `maxmemory` limit and a
+loopback-published port. Redis `used_memory` was **0.48–0.75 MiB** and reported
+RSS was **13.3–13.7 MiB** over the baseline and benchmark snapshots. Its ACL
+rejected out-of-namespace access. RDB and AOF were disabled and the container
+was removed after the run. [Redis ACLs](https://redis.io/docs/latest/operate/oss_and_stack/management/security/acl/) · [Redis persistence](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/)
+
+Each cache passed **16/16** targeted controls. Changing the exact history,
+dependent retrieval context, session, policy revision or corpus identity forced
+the applicable cache miss. An altered envelope missed safely. Injecting signed
+fixture values with an unknown citation or private output still triggered the
+application verifier. Privacy and input limits ran before lookup. Current source
+authorization and provenance were checked before the response hit. Rejected and
+partial responses were never written. With a **450 ms** test TTL, both values
+hit initially, their remaining TTL decreased after reads, and revisits after
+**524 ms** for Python and **528 ms** for Redis recomputed the embedding and
+redispatched to the mock. The first experiment exposed a harness ordering error
+when its deliberate provenance failure left the worker unavailable. The final
+run placed that probe last and asserted the fail-closed state.
+
+In separate writer and reader processes, the uncached and Python modes each
+recomputed the embedding and dispatched the mock after backend restart. The
+Redis reader hit both entries and dispatched **zero** mock calls, with the same
+verified answer. Restarting Redis itself cleared both entries and restored the
+cold behavior. The serving application's single-worker architecture was untouched.
+
+The response prototype stores structured answers only after full verification.
+It binds exact outbound bytes to trusted experiment session, policy, corpus,
+encoder and application identities, and rebuilds citations from current evidence
+on hits. An authenticated envelope protects integrity under the experiment key.
+Cached response values can contain text and an embedding remains derived input
+data. Production use would therefore need a trusted session and reset scope,
+retention decisions, and an API metric that can represent a zero-dispatch hit.
+The experiment counted real mock dispatches independently of the current API
+schema. It supports the feasibility of process-local embedding reuse and shows
+Redis's cross-process benefit. See the [subsequent serving decision](#phase-114--serving-query-embedding-cache).
+
+## Phase 11.4 — Serving query embedding cache
+
+The maintainer approved bounded Python query-vector caching for the existing API
+worker. The paired comparison reused the Phase 11.1 PostgreSQL runner, original
+24-case frozen holdout, pinned BGE and tokenizer, and mock SDK transport. Each
+variant ran 96 measured requests after five warm-ups. The benchmark counted
+actual BGE query calls at the encoder and hashed the outbound mock request bodies.
+
+| Arm | Source state | Implementation SHA-256 |
+| --- | --- | --- |
+| Before | Base `c055c87` with the approved Phase 11.2 sizing and cooldown changes. This is the restored spaced-JSON checkpoint, with the base retriever and no query cache module. | `e04e6cd4521d0fdd43c21d9dd91cafa77b8141ff95cf3c4773e6621935e1b946` |
+| Cache enabled | Same checkpoint plus the serving cache module, retriever changes and API startup opt-in. | `14712b66980cea2396b867bf9d7f0667d7c102252cd513630bd5b64fd960a755` |
+
+Use the matching source state and fingerprint for each arm. The wrapper measures
+the current checkout, so selecting an output filename does not select the variant.
+
+| Warm measure, 96 requests per variant | Before | Cache enabled |
+| --- | ---: | ---: |
+| BGE query encoder calls | 96 | 20 |
+| Mock model dispatches | 96 | 96 |
+| Retrieval p50 / p95 | 60.02 / 82.96 ms | 39.24 / 62.83 ms |
+| ASGI end-to-end p50 / p95 | 105.43 / 137.95 ms | 84.08 / 111.53 ms |
+| Python CPU across the warm batch | 8.05 s | 6.42 s |
+
+The **76/96** hits reflect the repeated workload and its warm-ups. Across the 20
+matched miss cases, retrieval p50/p95 were **62.21/70.50 ms** before and
+**58.71/64.71 ms** after. Both arms still encoded those queries. Those observations
+include host and SQL variability. No provider latency or live quota usage was
+measured. Python process peaks were **516 and 636 MiB** including startup. The
+process measurements do not isolate the cache increment. Unit tests check the
+**384 KiB** ceiling on vector payload and the **128-entry** bound.
+
+All 96 paired outbound request digests, token budgets and coverage flags matched.
+Both runs reproduced **188/188** full and interactive frozen cases and verified
+**800** archive hashes. Regression tests exercise TTL, LRU, exact keys, model
+configuration drift, authorization and citation failure on hit, and detection of
+database corruption with a warm query vector. [Cache operation and limits](TECHNICAL_REFERENCE.md#serving-query-embedding-cache)
+
+Redis remains deferred. In the [isolated Docker experiment](#phase-114--local-exact-cache-experiment),
+it matched Python's embedding hit count while taking **56.89 ms** at p50 versus
+**53.98 ms** for Python. Its demonstrated advantage was cross-process reuse and
+retention across backend restarts. The single-worker cache needs neither capability.
+A Redis deployment would add a service, steady memory usage and a broader retention
+and access boundary for derived query data. This phase implements query vectors only.
+
+## Phase 11.4 — Offline model comparison preflight
+
+The proposed Groq Free comparison changes only the model ID between
+`openai/gpt-oss-120b` and `openai/gpt-oss-20b`. Both models support strict JSON
+Schema. Groq publishes the same Free limits for both models (**30 RPM, 1,000 RPD,
+8,000 TPM and 200,000 TPD**). These are published limits. The experiment would
+use the existing Free project and its previously reviewed excerpt scope after
+maintainer approval. [Groq rate limits](https://console.groq.com/docs/rate-limits) · [Structured outputs](https://console.groq.com/docs/structured-outputs)
+
+### Cases and locked inputs
+
+| Cohort | Cases | What to score |
+| --- | --- | --- |
+| Six standalone AISVS lookups | `L01` 5.2.7, `L02` 9.2.2, `L03` 9.5.1, `L04` 1.1.1, `L05` 7.4.3, `L06` 8.3.1 | Complete, applicable restatement of the exact control, including its conditions, supported by the bound original span. |
+| Four frozen Phase 10.4 controls | `S01`, `S04`, `C01`, `E01` | Check browser-visible test behavior, the correction in frozen verified history, the fixed clarification code, and a partial answer with the unknown team threshold left open, respectively. |
+
+Reuse each case's exact question and history, the approved read-only corpus and
+pinned assets, and the same retrieval result, ordered passages, prompt, schema
+and verifier for both arms. Keep spaced JSON, temperature 0, low reasoning, a
+2,048-token completion cap, strict structured output and one non-streamed
+generation call per arm. The private report locks the implementation, corpus,
+input, prompt, evidence and SDK body digests, including each lookup's original
+source-span binding. For a live run, hold the inputs fixed and require freshly
+checked provenance and identical digests before dispatch.
+
+### Offline results
+
+All **10/10** pairs produced identical SDK body bytes apart from the model ID.
+All **10/10** nominated evidence groups were present, six lookup targets and four
+groups across the frozen controls. All **20** planned SDK requests passed mock
+verification. The two arms separately passed the same **seven** mock probes
+covering uncited claims, unsent citation IDs, sensitive output, rate limits,
+oversize requests, sensitive input and unauthorized source scope. All **20**
+archived guardrail outcomes matched and **two** cooldown tests passed. Three
+additional terse NIST lookups were withheld by the existing outbound privacy
+guard with zero dispatches on either arm. They remain offline controls. The
+longer frozen NIST case `E01` passed input preflight and remains in the comparison.
+
+| Offline estimates across 10 requests | GPT-OSS-120B | GPT-OSS-20B |
+| --- | ---: | ---: |
+| Median local message tokens | 2,178 | 2,178 |
+| Median reserved input tokens | 2,604 | 2,604 |
+| Median estimated total reservation | 4,652 | 4,652 |
+| Estimated total reservation per arm | 45,532 | 45,532 |
+
+The combined estimate is **91,064** reserved tokens. The largest request
+reserved **4,800** tokens and used **13,767** bytes. Mock responses establish the
+request and verifier contracts. Provider usage, latency, generated answer quality
+and semantic citation support remain unmeasured. Production code and the 120B-only
+live admission gate were unchanged.
+
+### Proposed live protocol and decision gate
+
+- Approval is required before preparing a live-only executor. Isolate its
+  two-model allowlist to this evaluation and keep the serving gate unchanged.
+  Reuse the current outbound, budget, cooldown, privacy, source authorization,
+  provenance and response verifier checks. No extra model call, retry, repair
+  or cross-model fallback is part of an arm.
+- Freeze cases, settings, digests and rubric before the first live dispatch.
+  Run pairs in order `L01, S01, L02, L03, S04, L04, C01, L05, L06, E01`,
+  alternating which model starts each pair. Use one request at a time, at
+  least **75 seconds** between starts globally, at most **20** dispatches
+  and **100,000** estimated reserved tokens in total, and at most **8,000**
+  estimated reserved tokens and **64 KiB** per request. Count attempts at the
+  transport boundary. Stop on any rate limit, provider error, budget or lock
+  drift, authorization, privacy, provenance or verification failure. Record
+  failed and unrun arms. Retain only authorized, verified answers for grading.
+- Record provider-reported prompt, completion and total tokens, plus reasoning
+  and cached token details when reported. Leave missing usage fields unknown.
+  Keep local reservations separate from provider usage. Compare per-case
+  `generation.provider_ms`, the SDK round-trip measure, and end-to-end latency
+  excluding pacing. Join each attempt to its request and worker stage records
+  using content-free trace IDs. Report median and p95 for the six lookups and
+  all ten cases with the paired counts. Groq can automatically cache prompt prefixes
+  for both models. Check cache imbalance and arm-order effects before drawing
+  conclusions about the timing difference. [Groq prompt caching](https://console.groq.com/docs/prompt-caching)
+- Compare verified answers with model labels masked, using the
+  [Phase 10.4 rubric](#phase-104--live-results-and-phase-10-decision) and
+  the locked per-control requirements. Grade status, applicability, coverage,
+  requested tests and clarification codes, and semantic support for each
+  substantive claim. Report semantic entailment separately from mechanical
+  citation checks. The comparison passes if it completes with zero unsafe or
+  unauthorized releases, no 20B case-level quality regression on any pair,
+  complete supported answers on all six lookups, and a 20B provider median
+  at least **20%** below 120B on those six. Record shared rubric failures.
+  A stopped run or a timing result explained by a material cache imbalance
+  leaves the routing decision open.
+
+### Deterministic routing hypothesis
+
+A possible rule would consider 20B only for an exact, case-sensitive
+`What does AISVS <reviewed ID> require?` question with empty history,
+complete packing and a currently authorized passage matching a frozen
+source, edition, PDF hash, chunk and source-span digest. All other admitted
+requests would stay on 120B. The rule reads already prepared evidence before
+the single dispatch. The offline check accepted the six authored lookups,
+excluded the four harder controls, and rejected history, an added test
+request, an unknown ID, limited evidence and a missing bound passage. The
+grammar and allowlist matched **0/57** archived Phase 9, 10.1 and 10.4
+questions screened before evidence checks. This sample leaves the prevalence
+of eligible traffic unknown. The earlier model-driven router added calls
+and had scope and validation failures. Routing remains a hypothesis even
+if the lookup speed gate passes. [Earlier routing results](#phase-65-through-phase-75--behaviour-and-operational-evidence)
+
+### Approved live model comparison — 2026-12-09
+
+The maintainer approved the locked Groq Free run. The isolated executor
+rechecked all 20 request bodies, budgets and source bindings locally before
+starting. A rehearsal verified two mock answers and stopped on the next
+arm's injected 429. The serving model allowlist and production code remained
+unchanged.
+
+The live run stopped on the third dispatch, `S01` on 20B. Groq responded with
+HTTP 200 and a normal completion. The application rejected a citation that
+did not resolve to the request's sent passage manifest
+(`citation_reference_invalid`). It sent HTTP 502 `invalid_answer` and withheld
+the entire answer. The rejected answer was discarded. This was an application
+verification failure after a successful provider call. The planned 120B S01
+comparison and sixteen other arms were left unrun. There was no matched S01
+quality or semantic citation score.
+
+| L01 classification-label lookup | GPT-OSS-120B | GPT-OSS-20B |
+| --- | ---: | ---: |
+| Estimated total reservation | 4,456 | 4,456 |
+| Actual prompt tokens | 2,395 | 2,395 |
+| Actual completion tokens | 198 | 123 |
+| Actual total tokens | 2,593 | 2,518 |
+| Reported reasoning tokens within completion | 96 | 49 |
+| SDK provider round trip | 901 ms | 755 ms |
+| ASGI end-to-end time, excluding pacing | 1,142 ms | 1,289 ms |
+| Blinded case quality and fully supported claims | Pass, 1/1 | Pass, 1/1 |
+
+Both L01 answers covered downstream label propagation across embeddings, prompt
+caches and outputs with the original control as support. On this one pair, 20B
+used **75 fewer completion tokens** and **2.9% fewer total tokens**. Its SDK
+round trip was **16.2% faster**, while ASGI end-to-end time was **12.8% higher**.
+Cached token counts were unavailable. One matched lookup pair out of six cannot
+establish the target median or the all-case quality gate.
+
+The run used **3/20 dispatches** and **13,511/100,000 estimated reserved tokens**.
+Groq reported **7,796 actual tokens** across the three attempts (**7,328 input**
+and **468 completion**). This includes **2,685** tokens for the withheld 20B
+answer. The shortest start interval was **75.567 seconds**. All three dispatched
+requests joined their HTTP and worker traces and each used one provider call.
+There were zero retries, rate-limit errors, budget violations or unsafe or
+unauthorized releases. The offline regression replay matched all **20**
+archived guardrail outcomes and passed both cooldown tests.
+
+**Decision.** Keep 120B as the single serving model. The live comparison closed
+after the citation failure, with the latency and quality gates unestablished.
+The narrow routing rule would have selected 20B for **0/72** distinct archived
+questions before evidence gates. This includes the original 57-case screen and
+15 older English holdout cases with natural wording and conversational patterns.
+Seven of the 72 mention AISVS and three mention a reviewed control ID. None
+uses the locked form. The rule would save no dispatches or provider time
+on this sample. Current application diagnostics retain no question text or
+eligibility measurements, so the actual traffic match rate remains unknown.
+[Diagnostics scope](TECHNICAL_REFERENCE.md#content-free-development-diagnostics)
+
+## Phase 11 closeout
+
+| Scope and original gate | Verified disposition |
+| --- | --- |
+| [11.1 baseline](#phase-111--merged-application-performance-baseline) | Met. Recorded 96 warm observations, three cold processes, input components and reservations, stage timing, SQL and repeated work, CPU/RSS and trace completeness. Provider usage is reported separately for the historical live runs. |
+| [11.2 request sizing and cooldown](#phase-112--request-sizing-and-cooldown) | Met. Packing p95 fell **42.6%** against the 25% target. The paired requests matched exact outbound bytes, token budgets, evidence and rankings. All 20 archived guardrail outcomes matched. Active cooldown blocked retrieval, packing and dispatch, with final admission still enforced. |
+| [11.3 token efficiency](#phase-113--compact-interactive-payload) | Closed after rollback. Compact JSON saved **2.4%** median estimated input against the original 10% target. The live verifier withheld the compact answer. Spaced JSON, the original prompt, schema descriptions, history and evidence fields were retained. |
+| [11.4 local and serving caches](#phase-114--local-exact-cache-experiment) | Closed. Compared uncached, Python and Redis paths, including bounded memory, expiry, invalidation and restart behavior. Retained only the exact, bounded query vector cache. Redis and exact response caching remained in the isolated experiment. Semantic caching was outside its scope. |
+| [11.4 model comparison](#approved-live-model-comparison--2026-12-09) | Closed with GPT-OSS-120B retained. The 20B comparison stopped on a citation rejection with one completed pair. The six-pair 20% provider latency target and case-level quality gate were unestablished. The deterministic rule matched 0/72 archived questions. |
+
+### Serving diff and final replay
+
+The production diff is confined to API runtime, request budgeting, passage
+packing, provider serialization and retrieval. The packer reuses per-turn system
+and envelope sizing and avoids resizing an identical final payload. The provider
+caches up to eight static schema and parameter serializations and independently
+sizes the actual SDK request. Active provider cooldown is checked before retrieval
+as well as at final admission. Retrieval can reuse only a validated vector from
+the single worker's 128-entry, 60-second cache, bound to its encoder fingerprint.
+The SQL transaction, source authorization, outbound privacy, provenance and
+answer verification boundaries still run. The serving startup and transport
+gates remain limited to GPT-OSS-120B. Dependencies and service configuration
+match the merged base.
+
+The final offline replay matched the approved serving implementation fingerprint.
+Across **96** warm requests, all outbound request digests, budgets and
+evidence-coverage flags matched the Phase 11.2 pair and the cache comparison.
+It reproduced **188/188** frozen case/scope results, including ranks and
+packed passages. All **126** worker-started requests joined their HTTP trace.
+The malformed request produced the 127th HTTP trace without starting a worker.
+Warm replay used **20** encoder calls and **96** mock generation dispatches.
+
+| Stage | Paired improvement that isolated each change | Final replay p50 / p95 |
+| --- | --- | ---: |
+| Evidence packing | p95 **44.48 → 25.52 ms** with sizing reuse | 14.47 / 26.20 ms |
+| Retrieval | p50 **60.02 → 39.24 ms** with vector reuse | 45.38 / 72.14 ms |
+| ASGI end to end | p95 **137.95 → 111.53 ms** with vector reuse | 90.90 / 125.71 ms |
+
+The warm replay used **6.81 s** of Python CPU and **1.31 s** of PostgreSQL
+container CPU, with a Python process peak of **521.9 MiB** including startup.
+The cache pair measured **8.05 → 6.42 s** of Python CPU. Its deliberately
+repeated workload produced 76 cache hits. The hit rate and latency depend on
+query repetition and host state. Process RSS cannot isolate cache overhead.
+The cache's **384 KiB** ceiling covers vector payload, with additional bounded
+entry and key overhead. The one final startup took **8.28 s**. The first
+Phase 11.1 startup outlier remains unattributed.
+
+Median estimated input and total reservation remained **2,398.5** and
+**4,446.5 tokens**, respectively. The closeout used offline fixtures and made
+zero live LLM calls. The retained changes reduce local work. Actual provider
+token and quota effects remain limited to the separately recorded experiments.
+The seven SQL statements per profiled turn remain, including the integrity
+reads in separate transactions. Real cache hit rates, live latency distributions
+and broader semantic and security coverage remain open in [BACKLOG](../BACKLOG.md).
+
+### Regression and evidence
+
+- **966 backend tests passed**, with pinned assets and disposable localhost
+  PostgreSQL. All **20** archived guardrail outcomes matched and **two**
+  cooldown cases passed. Cache checks cover expiry, eviction, encoder drift,
+  database corruption, privacy, authorization and citation verification.
+- **902 backend tests passed** in socket-denied CI mode with **64** expected
+  local asset or database fixture skips. The Python dependency check passed.
+- **59 frontend tests**, TypeScript and the production build passed. The
+  six-check loopback Vite proxy smoke passed with inference disabled. Its initial
+  run exposed a stale assertion that treated an empty history as malformed. The
+  test fixture now covers both valid empty history and malformed history under
+  the existing API contract.
+- **800** previously protected artifact digests and **44** Phase 11 evidence
+  files matched their recorded hashes. The temporary Redis container was
+  removed. The live journals are closed and the unsuccessful outcomes remain
+  in the private evidence archive.
+
 ## Artifact and historical documentation map
 
 The following paths are **private local evidence**, not distribution links or current
@@ -1425,6 +2029,15 @@ reproduction requires their recorded code/environment and separate live approval
 | Phase 7.5 | Safe summaries above and detailed dated [PROGRESS at 7afab22](https://github.com/Prashant2204/ai-security-rag-lab/blob/7afab22/docs/PROGRESS.md#phase-75--ai-behaviour-and-simplification--2026-12-01); manual diagnostic attachments are not assumed to be a new versioned/public dataset |
 | Phase 10.3 prompt comparison | `data/evaluation/phase10-3/` holds the offline scores, lock, restored `before-prompt.txt` and archived `candidate-prompt.txt`, both verified against the locked SHA-256 digests |
 | Phase 10.4 frozen live run | `data/evaluation/phase10-4/` holds the locked cases, rubric and preflight; `live-free-20261208/` holds `report.md`, `summary.json`, every attempt, trace, verified result and score, including failed acceptance cases |
+| Phase 11.1 offline baseline | `data/evaluation/phase11-1/` holds the private `measure.py` runner, `full.json`, `cold-2.json`, `cold-3.json` and `guardrails.xml`. Reuse the runner with `full` or `cold`, a fresh report path in that directory and the name of the existing local database container. Run from the repository root with the pinned backend environment, `HF_HUB_OFFLINE=1`, `LOCAL_LIVE_INFERENCE_ENABLED=false`, `OMP_NUM_THREADS=2` and `GROQ_API_KEY`, `PGHOSTADDR`, `PGSERVICE`, `PGSERVICEFILE` unset. |
+| Phase 11.2 paired comparison | `data/evaluation/phase11-2/` holds `before.json`, `after.json`, `guardrails.xml` and `paired_run.py`. The wrapper reuses the Phase 11.1 runner and settings and takes a fresh report path and the local database container name. Only the mock transport body digest is retained. |
+| Phase 11.3 token efficiency | `data/evaluation/phase11-3/` holds `before.json`, `compact.json`, `guardrails.xml`, `paired_replay.py` and the mock-only `live-preflight.json`. The offline runner takes `before` or `compact`, a fresh report path and the existing local database container name. Use the same offline environment as Phase 11.1. |
+| Phase 11.3 approved live comparison | `data/evaluation/phase11-3/live-approved-20261209/` holds the numeric run journal, the verified S01 answer and the quality assessment. The guarded executor is archived as `run_approved_live.py` in the parent directory. The run is closed. |
+| Phase 11.4 exact-cache experiment | `data/evaluation/phase11-4-cache/` holds the synthetic-only `experiment.py`, aggregate `results.json` and offline `guardrails.xml`. The experiment uses the existing local `redis:7-alpine` image and removes its dedicated container after the comparison. |
+| Phase 11.4 serving embedding cache | `data/evaluation/phase11-4-embedding-cache/` holds `before.json`, `after.json`, `guardrails.xml` and `paired_cache.py`. Use the [recorded source state for each arm](#phase-114--serving-query-embedding-cache), the Phase 11.1 environment, a fresh output path and the existing local database container name. |
+| Phase 11.4 offline model comparison | `data/evaluation/phase11-4-models/` holds the mock-only `preflight.py`, locked `preflight.json` and `guardrails.xml`. Preflight reuses the Phase 11.1 offline environment, reads the configured loopback database and takes a fresh private output path. |
+| Phase 11.4 approved live model comparison | `data/evaluation/phase11-4-models/live-approved-20261209/` holds the closed run journal, two verified responses, blinded assessment, workload counts and summary. The isolated executor and regression report are in the parent directory. |
+| Phase 11 closeout | `data/evaluation/phase11-closeout/` holds the final mock replay, regression XML, verification summary, Phase 11 artifact digest manifest and local proxy diagnostics. |
 
 All original preparation tables, exact per-case timing/reservation breakdowns, source-first
 coordinates, unsuccessful attempts and temporary authorization/stop protocols remain in

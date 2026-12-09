@@ -97,6 +97,10 @@ class Resources:
                 self.ready()
                 if self.mock_transport is None and not self.generation_enabled:
                     raise GenerationError("external_transmission_not_approved")
+                if self.live_session is not None:
+                    retry_after = self.live_session.retry_after()
+                    if retry_after is not None:
+                        raise ApiError(429, "provider_rate_limited", retry_after=retry_after)
             result = asyncio.run(rag.answer_question(
                 self.retriever, question, self.settings, self.records, self.pages,
                 authorized_sources=self.authorized_sources, mock_transport=self.mock_transport,
@@ -146,7 +150,8 @@ def load_resources() -> Resources:
         retriever = PostgresRetriever(connection, model, sources, root, source_scope=(
             prompts.LOCAL_INTERACTIVE_SOURCES if settings.local_live_inference_enabled else None),
             excluded_chunks=(prompts.interactive_search_exclusions(records)
-                             if settings.local_live_inference_enabled else frozenset()))
+                             if settings.local_live_inference_enabled else frozenset()),
+            cache_queries=True)
         _validate_reference_binding(retriever, records)
         load_tokenizer()
         if settings.local_live_inference_enabled:

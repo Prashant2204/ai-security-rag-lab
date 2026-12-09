@@ -133,12 +133,30 @@ def test_http_success_partial_abstention_reuse_and_shutdown(api, capfd, caplog):
         assert api.counts == {"model": 1, "connection": 1, "retriever": 1}
         assert logging.getLogger("uvicorn.access").disabled is True
         assert len(api.calls) == 3 and len(api.model.calls) == documents_before
+        assert len(api.model.queries) == 1  # Retrieval reuses the embedding. Generation still runs each time.
         assert api.opened[0].execute("SHOW statement_timeout").fetchone()["statement_timeout"] == "5s"
         schema = client.get("/openapi.json").json()
         assert schema["components"]["schemas"]["QuestionRequest"]["additionalProperties"] is False
         assert schema["paths"]["/api/v1/questions"]["post"]["responses"]["422"]["content"]["application/json"]["schema"]["$ref"].endswith("/ErrorResponse")
     assert api.opened[0].closed
     assert "synthetic-rag-test-credential" not in capfd.readouterr().out + caplog.text
+
+
+def test_repeated_query_still_checks_privacy_source_authorization_and_output(api):
+    body = {"question": QUESTION}
+    with TestClient(api.app, base_url="http://127.0.0.1:8000", client=("127.0.0.1", 50000)) as client:
+        assert client.post("/api/v1/questions", json=body).status_code == 200
+        private = {**body, "history": [{"role": "user", "text": 'password="synthetic-private-value"'}]}
+        assert client.post("/api/v1/questions", json=private).json() == {"error": {"code": "question_rejected"}}
+        assert len(api.model.queries) == len(api.calls) == 1
+
+        api.mode = "unknown_passage"
+        assert client.post("/api/v1/questions", json=body).json() == {"error": {"code": "invalid_answer"}}
+        assert len(api.model.queries) == 1 and len(api.calls) == 2
+
+        api.resources.authorized_sources = frozenset()
+        assert client.post("/api/v1/questions", json=body).json() == {"error": {"code": "source_not_authorized"}}
+        assert len(api.model.queries) == 1 and len(api.calls) == 2
 
 
 def test_invalid_requests_and_body_bounds_never_reach_generation(api):

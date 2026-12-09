@@ -71,8 +71,9 @@ prior active corpus. Numbered migrations have checksum-checked history. Admin, i
 and read-only serving roles are separate; credentials never originate in HTTP input.
 
 `PostgresRetriever` validates all vectors/bindings against independent snapshots at startup,
-retains original metadata/lexical statistics/vector hashes and pins its corpus. Query vectors
-are temporary; startup does not retain a memory vector index or regenerate embeddings.
+retains original metadata/lexical statistics/vector hashes and pins its corpus. Serving owns
+a [bounded process-local query vector cache](TECHNICAL_REFERENCE.md#serving-query-embedding-cache).
+Candidate vectors are request-local. Serving startup reuses saved document vectors.
 Full-corpus reference/readiness bindings remain even when search eligibility is restricted.
 Changing active corpus does not silently replace an initialized retriever's pinned data.
 
@@ -83,7 +84,8 @@ nonmatching scope fails closed. It is not a filter applied after retrieving five
 Default offline construction has no scope restriction and retains full-corpus evaluation.
 The independent post-retrieval provider authorization check remains a separate boundary.
 
-Retrieval computes one guarded query embedding, takes up to 20 exact cosine and 20 BM25
+Retrieval obtains one validated query embedding from the local encoder or its exact cache,
+takes up to 20 exact cosine and 20 BM25
 candidates plus registered exact metadata-ID matches, and fuses reciprocal ranks with
 constant 60. Exact IDs have priority. Within that priority, identified reference-only
 sections rank below guidance, including when there are no lexical matches. Explicit
@@ -181,14 +183,17 @@ There are no uploads, persistent chats, streaming, remote media or automatic ret
 Backend opt-in defaults off; offline startup accepts no Groq key. Enabled startup requires
 valid explicit credential configuration, the reviewed source policy and an interactive
 process-local session. HTTP cannot select settings, transport, policy or evaluation mode.
-One independently sized request is admitted only after serialized-budget checks; actual
-provider quotas remain authoritative. There is no interactive token ledger, lifetime cap,
-combined turn budget or routing retry. Historical controlled evaluation pacing is isolated.
+GPT-OSS-120B is the sole serving model. Each admitted turn sends one independently
+sized request after serialized-budget checks. Provider quotas remain authoritative.
+There is no interactive token ledger, lifetime cap, combined turn budget or routing
+retry. Historical controlled evaluation pacing is isolated.
 
 Only actual provider HTTP 429 establishes bounded header-derived cooldown. The frontend
 counts down confirmed timing, blocks send/retry until expiry and sends nothing automatically;
 clear/reload cannot bypass the backend deadline. Missing headers invent no delay/restart.
-Daily-request exhaustion and token reset are handled separately; details are in the handbook.
+The worker checks active cooldown before retrieval and again at final admission.
+The [operator reference](TECHNICAL_REFERENCE.md#cooldown-and-safe-failures) describes
+daily-request exhaustion and token reset handling.
 
 The Uvicorn logger emits `development_request` for HTTP handling and
 `development_inference` when a worker starts. A server-generated `request_id` joins the

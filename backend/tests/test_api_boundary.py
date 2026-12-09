@@ -16,6 +16,7 @@ import pytest
 from app.api import boundary, runtime
 from app.embeddings.assets import EmbeddingError
 from app.generation import prompts
+from app.generation.local_policy import LiveSession
 from app.main import create_app
 from support import SETTINGS, SYNTHETIC_KEY, completion, replace_synthetic_page, response_for
 
@@ -245,6 +246,45 @@ def test_frontend_context_contract_applies_correction_and_resets(traced_api):
     assert traced_api.queries == [
         follow_up["question"] + "\n" + follow_up["history"][2]["text"], reset["question"],
     ]
+
+
+@pytest.mark.parametrize('already_active', [True, False])
+def test_cooldown_blocks_before_work_or_at_final_admission(traced_api, monkeypatch, caplog, already_active):
+    now = [0.0]
+    session = LiveSession(interactive=True, clock=lambda: now[0])
+    traced_api.resources.live_session = session
+    headers = {'retry-after': '30'}
+    if already_active:
+        session.observe(headers, rate_limited=True)
+    else:
+        select = prompts.select_passages
+
+        def finish_packing(*args, **kwargs):
+            packed = select(*args, **kwargs)
+            if now[0] == 0:
+                session.observe(headers, rate_limited=True)
+            return packed
+
+        monkeypatch.setattr(prompts, 'select_passages', finish_packing)
+
+    body = {'question': 'Explain input validation.'}
+    with TestClient(traced_api.app, base_url=LOCAL_URL, client=LOCAL_PEER) as client:
+        response = client.post(QUESTION_PATH, json=body)
+        assert response.status_code == 429 and response.headers['retry-after'] == '30'
+        assert response.json() == {'error': {'code': 'provider_rate_limited'}}
+        assert traced_api.queries == ([] if already_active else [body['question']])
+        assert traced_api.calls == session.attempts == 0
+        worker, http = traces(caplog)
+        assert worker['request_id'] == http['request_id']
+        assert worker['failure_stage'] == ('preflight' if already_active else 'provider')
+        if already_active:
+            assert set(worker['stages']) == {'preflight'} and not worker['calls']
+        else:
+            call, = worker['calls']
+            assert call['dispatched'] is False and call['provider_status'] is None
+        now[0] = 30
+        assert client.post(QUESTION_PATH, json=body).status_code == 200
+        assert traced_api.calls == session.attempts == 1
 
 
 @pytest.mark.parametrize("invalid", [False, True])
