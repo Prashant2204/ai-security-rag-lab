@@ -161,3 +161,78 @@ all 40 frozen retrieval-v1 cases. The three held-out coverage misses remain.
 
 The focused re-review passed 217 targeted tests and independently reproduced
 PostgreSQL parity. The maintainer approved Phase 9 after that review.
+
+## Phase 10.1 — Retrieval quality evidence
+
+The locked BM25 ranking candidate improved development packing from 28/33 to
+30/33. The independently frozen holdout returned 19/20 completely packed cases
+for both policies. The required two-case gain was unmet, so the Phase 9 ranking
+policy remains in service. The archived Phase 9 baseline was reproduced and
+reported alongside the fresh result. [Phase 10.1 evaluation](EVALUATION.md#phase-101--retrieval-quality-decision)
+
+The maintainer accepted the completed experiment on 2026-12-08. With a 19/20
+baseline, the relative two-case gain required an impossible 21/20.
+
+The full backend suite passed 919 tests with zero skips, and the frontend passed
+59 tests, type checking and build. B4 remains open.
+
+## Phase 10.2 — Local guardrail changes
+
+Explicit bold classification labels and released citation metadata now use the
+existing privacy checks. A narrow, complete defensive question form passes the
+instruction matcher while retaining privacy validation. The offline matrix passed
+15/15 exact rejections, with 0/5 legitimate false positives and 0/6 unsafe mock
+releases. The Phase 9 replay matched all 28 archived case/scope results. Broader
+security validation remains in B6. [Phase 10.2 evaluation](EVALUATION.md#phase-102--security-and-guardrails)
+
+Local checks passed with 943 full backend tests and zero skips, 885 synthetic
+tests with 58 expected asset/database skips, and 59 frontend tests plus type
+checking and build. The changes are in the local working tree for review.
+
+The maintainer accepted Phase 10.2 as an offline security checkpoint.
+
+## Phase 10.3 — Offline answer-quality checkpoint
+
+Evaluated a system prompt revision for applicable controls, complete deliverables,
+whole-claim citations, grounded tests, clarification and evidence-gap decisions.
+The locked comparison preserved all 56 offline results, including the independent
+retrieval holdout. Three new mocked contract cases passed with both prompts.
+[Phase 10.3 evaluation](EVALUATION.md#phase-103--offline-answer-quality-checks)
+
+Local checks passed with 946 full backend tests and zero skips, 888 synthetic
+tests with 58 expected asset/database skips, and 59 frontend tests plus type
+checking and build.
+
+The maintainer accepted Phase 10.3 as an offline implementation checkpoint.
+
+## Phase 10.4 — Live evaluation and final assessment — 2026-12-09
+
+The scored evaluation and matched replay completed within the approved Free plan
+limit. The answer-quality gate failed, and the matched case scored the same on
+both prompts. Restored the pre-10.3 system prompt, retained the Phase 10.2
+guardrails and the three mocked contract tests, and verified the Phase 10.2
+application fingerprint. The candidate prompt and all original results and
+failures remain in the private evidence archive. The Phase 9 retrieval policy
+remains in service. [Live results and decision](EVALUATION.md#phase-104--live-results-and-phase-10-decision)
+
+### Independent review follow-up
+
+Optional PDF page labels containing only safe whitespace no longer reject an
+answer. The combined citation metadata scan still checks for private data and
+unsafe Unicode when repeated metadata exceeds the input length limit. Seven new
+cases cover blank labels, unsafe labels, repeated metadata and privacy patterns
+split over adjacent metadata fields.
+
+| Final local check | Result |
+| --- | --- |
+| Full backend suite with pinned local models and disposable PostgreSQL | 953 passed, zero skips |
+| Network-denied backend CI suite (`--offline-ci`) | 895 passed, 58 expected asset or database skips |
+| Focused citation, RAG and API security suites | 364 passed, one expected tokenizer skip |
+| Frontend (`npm test`, `npm run build`) | 59 tests passed, TypeScript and build passed |
+| Archived evidence and benchmark integrity | 800 existing files matched their starting SHA-256 digests |
+
+The first full-suite run before independent review had one fixture failure because an empty environment
+override masked the fixture's synthetic key. The loopback-only rerun passed with
+that override removed and live inference disabled. The local review patch in
+`data/evaluation/phase10-final/phase10-review.patch` is based on `origin/main`
+at `1100df6` and includes all four subphases.

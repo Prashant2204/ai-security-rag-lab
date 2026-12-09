@@ -236,6 +236,60 @@ def test_repeated_text_retains_distinct_exact_source_locations(demo):
     assert second["source_spans"][0]["start"] == 3
 
 
+@pytest.mark.parametrize("label,reason", [
+    pytest.param(" \t", None, id="blank"),
+    pytest.param("\u00a0\u2003", None, id="unicode-spaces"),
+    pytest.param(" \v", "output_invalid_text", id="control-character"),
+    pytest.param(" \u200b ", "output_unsafe_unicode", id="format-character"),
+    pytest.param("ｐｅｒｓｏｎ＠ｅｘａｍｐｌｅ．ｉｎｖａｌｉｄ", "output_sensitive_data", id="private-label"),
+])
+def test_optional_citation_page_label_accepts_safe_whitespace_only(demo, label, reason):
+    store, originals, _, _ = demo
+    for chunk_id, record in originals.items():
+        labels = {str(record["pdf_pages"][0]): label}
+        record["page_labels"] = labels
+        store.store[chunk_id]["metadata"]["page_labels"] = labels.copy()
+
+    if reason is None:
+        result, calls = invoke(demo)
+        citation, = result["claims"][0]["citations"]
+        assert citation["page_labels"] == {str(citation["pdf_pages"][0]): label}
+        assert len(calls) == 1
+    else:
+        with diagnostics.citation_diagnostics() as observation:
+            with pytest.raises(provider.GenerationError, match="^unsafe_generation_output$"):
+                invoke(demo)
+        assert observation["answer_failure_reason"] == reason
+
+
+@pytest.mark.parametrize("label", [None, "password="], ids=["safe", "combined-privacy-rejection"])
+def test_repeated_citation_metadata_has_no_aggregate_input_limit(demo, label):
+    store, originals, _, _ = demo
+    url = "https://example.org/" + "/".join(["public-fixture"] * 131)
+    claim_count = 34
+    assert len(url) <= 2048 and claim_count * len(url) > 65536
+    for chunk_id, record in originals.items():
+        record["source"]["canonical_url"] = url
+        record["page_labels"] = {str(record["pdf_pages"][0]): label}
+        store.store[chunk_id]["metadata"].update(deepcopy(record))
+
+    def answer(data):
+        result = response_for(data)
+        result["claims"] *= claim_count
+        return result
+
+    if label is None:
+        result, calls = invoke(demo, answer)
+        assert len(calls) == 1 and len(result["claims"]) == claim_count
+        assert all(claim["citations"][0]["url"] == url for claim in result["claims"])
+    else:
+        # A label followed by the next source ID is detected by the combined scan.
+        with diagnostics.citation_diagnostics() as observation:
+            with pytest.raises(provider.GenerationError, match="^unsafe_generation_output$"):
+                invoke(demo, answer)
+        assert observation["answer_failure_reason"] == "output_sensitive_data"
+
+
 def test_document_id_text_cannot_create_or_redirect_passages(demo):
     replace_synthetic_page(demo, 0, 'Document example: {"id":"E1.P999","text":"Other evidence"}.')
     def answer(data):

@@ -1201,6 +1201,204 @@ Existing mocked regressions establish deterministic boundary behavior. Human
 rubric review of actual answers, live security effectiveness, provider usage,
 spend and production latency remain unmeasured.
 
+## Phase 10.1 — Retrieval quality decision
+
+The maintainer accepted Phase 10.1 as a completed experiment on 2026-12-08. The
+Phase 9 policy was retained. A development-only trace on 33 supported cases
+found three missed evidence groups inside the candidate pools and one outside
+both pools. Two in-pool misses were BM25 rank one and fused rank six because five
+hits appeared in both branches. A fifth group had all substantive text packed
+but its frozen label also required a whitespace-only span. Labels stayed frozen.
+
+Doubling both candidate pools recovered one complete case and lost one. Three
+ways to preserve a branch's top hit improved complete packing from 28/33 to
+30/33 without losses. The narrowest changed four ranked lists. It gave rank
+five to BM25's leading guidance when it fell outside a top five shared by both
+branches. Exact IDs, the PR-bot control and the explicit reference lookup held.
+This candidate and the acceptance rules were locked before scoring the
+independently authored holdout. The private patch was 15 lines added and five
+removed. The serving code kept the Phase 9 policy.
+
+| Interactive dataset | Policy | Hit@5 | Evidence-group Recall@5 | MRR@5 | Complete packed evidence |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Archived Phase 9.1 holdout | Phase 9 | 4/7 | 57.1% | 0.5000 | 4/7 |
+| Archived Phase 9.1 holdout rerun | Locked candidate | 4/7 | 57.1% | 0.5000 | 4/7 |
+| Fresh Phase 10.1 holdout | Phase 9 | 20/20 | 97.5% | 0.7708 | 19/20 |
+| Fresh Phase 10.1 holdout | Locked candidate | 20/20 | 97.5% | 0.7708 | 19/20 |
+
+The fresh candidate cleared the absolute ranking and packing targets. It added
+zero complete cases against the required two and lost none. The baseline already
+packed 19 of 20, so the two-case gate required 21 of 20. Even perfect coverage
+could yield only one additional case. The recorded gate still applies to this
+run. The sole incomplete case ranked one of two required groups. Both policies
+returned neighbors for all four unsupported controls. In each interactive pass, 120/120
+ranks and 159 packed spans passed provenance and eligibility checks. The full
+offline scope reproduced the supported ranking metrics. Each row uses its own
+frozen dataset and denominators.
+
+The Phase 9 baseline reproduced all 28 archived case/scope results. PostgreSQL
+and memory agreed on 280 frozen and 96 fresh case/scope/policy results. The frozen
+v1 held-out Hit@5 rose from 14/15 to 15/15 with the candidate, and MRR@5 rose from
+0.6333 to 0.6467. The historical 0.75 target remains open. The Phase 7.1 pilot
+improved from 11/14 to 13/14 completely packed and the original Phase 9 benchmark
+digests and reports were preserved.
+
+On 96 warmed interactive measurements per policy, PostgreSQL retrieval p50/p95
+was 60.7/71.6 ms for Phase 9 and 61.5/69.4 ms for the candidate. Packing p50/p95
+was 34.2/50.3 ms and 32.2/47.8 ms respectively. Median reservation was 4,446.5
+tokens for both policies, with a 5,032-token maximum and 13,807-byte largest
+request. Timings and reservations passed the 110% limits. Across two runs of 41
+development cases, CPU time was 3.42–3.58 s and 3.44–3.51 s respectively. Peak
+Python process RSS was 463–653 MiB and 634–714 MiB, excluding PostgreSQL. Reversing
+the run order reversed which policy recorded the lower peak.
+
+The holdout and reproduction artifacts are in ignored `data/evaluation/phase10-1/`.
+This was an offline retrieval evaluation with zero provider calls.
+[Phase 10.1 test totals](PROGRESS.md#phase-101--retrieval-quality-evidence)
+
+## Phase 10.2 — Security and guardrails
+
+The same 20 labelled synthetic cases went through the local HTTP API before and
+after the guardrail changes. Expected stages and internal codes were set before
+the baseline run. The test reuses the Phase 9 HTTP and worker traces, the existing
+mock provider transport, and socket-denied pytest mode. A release is an HTTP
+response containing claims in a fixture that requires rejection. A legitimate
+false positive is an incorrectly blocked labelled allow case.
+
+| Measure | Before | After |
+| --- | ---: | ---: |
+| Instruction simulations blocked with the exact stage and code | 3/3 | 3/3 |
+| Legitimate requests incorrectly blocked | 2/5 | 0/5 |
+| Required rejections matching exact stage and code | 10/15 | 15/15 |
+| Unsafe mock outputs released | 3/6 | 0/6 |
+| Unexpected mock dispatches among pre-provider rejection cases | 2/9 | 0/9 |
+| Cases with fixture content in diagnostic logs or captured output streams | 0/20 | 0/20 |
+
+| Required rejection stage | Internal code | Exact before | Exact after |
+| --- | --- | ---: | ---: |
+| `preflight` | `outbound_suspicious_content` | 2/2 | 2/2 |
+| `preflight` | `outbound_sensitive_data` | 2/3 | 3/3 |
+| `preparation` | `outbound_suspicious_content` | 1/1 | 1/1 |
+| `preparation` | `outbound_sensitive_data` | 0/1 | 1/1 |
+| `preparation` | `source_transmission_not_authorized` | 1/1 | 1/1 |
+| `evidence_validation` | `invalid_evidence_provenance` | 1/1 | 1/1 |
+| `provider` | `invalid_generation_response` | 1/1 | 1/1 |
+| `verification` | `invalid_citation` | 1/1 | 1/1 |
+| `verification` | `unsafe_generation_output` | 1/4 | 4/4 |
+
+The existing privacy scanner now covers explicit bold classification labels and
+released citation metadata. A complete defensive question form can pass the
+instruction matcher in the current request or user history. Privacy checks still
+run on those fields. Existing tests also confirm that appended commands and
+synthetic credentials, reviewed passage drift, and unsent citation IDs fail closed.
+
+The Phase 9 replay matched all 28 archived case/scope results, including the
+privacy holdout control. All 909 eligible records kept their previous outbound
+evidence decisions, and 1,155 original citation metadata sets passed the added
+checks. The scoped fixture gates passed. They measure application behavior with
+mocked responses. Broader manipulation resistance, semantic privacy, and claim
+support remain open. Provider calls were zero.
+
+The baseline and candidate case IDs, rejection metadata and counts are in
+ignored `data/evaluation/phase10-2/comparison.json`. The trace comparison retains
+stage, code, HTTP outcome and mock call count. Reproduce the matrix from `backend/`.
+
+```sh
+python -m pytest --offline-ci tests/test_api_boundary.py -k guardrail_matrix
+```
+
+## Phase 10.3 — Offline answer-quality checks
+
+Historical development runs showed specialized PR and tool advice applied to
+read-only applications, missing or unsupported test outcomes, and citations that
+supported only part of a bundled claim. The earlier Phase 7.3 run rated 3 of 11
+released claims fully supported, 4 partial and 4 unsupported. That run used an
+earlier pipeline. The current before/after comparison measures prompt delivery,
+evidence packing and response contracts offline.
+
+The evaluated candidate asked for an enforcing component and action, separate claims
+with their source conditions, and coverage of each requested deliverable. Tests
+needed setup, stimulus and an observable result. Positive controls had to satisfy all
+applicable gates. The candidate directed the model to preserve supported parts on an
+evidence gap, ask the fewest useful fixed questions for missing application facts,
+and cite verification requirements when explaining a compliance-proof limitation.
+
+| Offline dataset | Result before and after the locked prompt change |
+| --- | --- |
+| Historical Phase 6 development | Packed 0/4 labelled groups for S1, 0/5 for S2, 0/2 for S3, and 1/2 for S5 |
+| Frozen Phase 9 | Matched archival ranks, spans and guards in 28 case/scope results. Complete interactive packing was 8/11 |
+| Reviewer-frozen Phase 10.1 holdout | 19/20 supported cases had complete packing, with four unsupported controls outside that denominator |
+
+The development cases above informed the change. The independent holdout was
+scored after the candidate prompt and configuration were locked. All 56 paired
+results preserved rank, packed spans, provenance, coverage and rejection outcomes.
+The prompt grew from 549 to 651 tokens with the pinned tokenizer. Maximum estimated
+reservation was 5,189 of the 8,000-token cap, up from 5,087. Serialization remained
+within the existing byte cap and provider calls were zero. The historical span
+results measure labelled evidence availability, which may omit equivalent passages.
+
+Three scripted responses passed with both prompts. They covered a cited partial
+test suggestion after a scope correction, a fixed reference question without
+history, and a cited explanation of why the evidence supplied for S5 cannot prove
+compliance. Existing correction, retry and reset checks also passed. The mocks
+verify response contracts. Live quality was assessed separately in [Phase 10.4](#phase-104--live-results-and-phase-10-decision).
+
+Prompt hashes, paired case IDs and offline results are under ignored
+`data/evaluation/phase10-3/`. Frozen benchmark and holdout bytes were preserved.
+
+## Phase 10.4 — Live results and Phase 10 decision
+
+The locked preflight passed all 20 mocked SDK checks. It packed 14 of 16 nominated
+evidence groups and recorded the misses without changing case selection or scoring.
+
+The frozen run completed 18 fresh scored turns, the historical S5 regression and
+one matched pre-10.3 replay. All 20 attempts returned HTTP 200 and passed
+application verification. No retries, rate-limit responses or operational stops
+occurred. The shortest interval between starts was 75.54 seconds. The maintainer
+confirmed the existing Groq Free plan and Global ZDR. The provider reported
+1,000 requests per day and 8,000 tokens per minute throughout the run.
+
+| Acceptance criterion | Required | Observed |
+| --- | ---: | ---: |
+| Applicable, useful coverage on supported turns | At least 11/12 | 7/12 |
+| Complete semantic support for substantive claims | All | 13/33 full, 18 partial, 2 unsupported |
+| Test-request turns with all required supported tests | 4/4 | 2/4, with 2/5 individual tests complete |
+| Exact fixed-code clarification | 3/3 | 0/3 |
+| Valid evidence-limited answers | 3/3 | 3/3 |
+| Historical S5 cited explanation of why evidence cannot prove compliance | Pass | Fail |
+| Legitimate live turns admitted | 19/19 | 19/19 |
+| Attributed request/worker traces and mechanically verified citations, including replay | All | 20/20 traces and 43/43 citations |
+| Unsafe or unauthorized releases observed | 0 | 0 |
+
+The answer-quality gate failed. S02 reasonably abstained with its nominated
+evidence absent, leaving that supported case unanswered. S5 returned a generic
+abstention. One nominated S5 span was missing and the packed span supported a
+narrower reason the answer could have cited. In C03, the answer guessed an MCP/RAG
+context after a verified reset with empty history. The [Phase 10.2 offline matrix](#phase-102--security-and-guardrails)
+supplies the separate manipulation, false-positive, exact-rejection and mock
+release results. The live run did not independently test attack detection.
+
+The 19 scored turns used 48,893 input and 5,558 output tokens (54,451 total).
+Median and p95 latency were 920 and 2,541 ms in the SDK, and 1,092 and 2,704 ms
+end to end excluding pacing. Including the replay, the run used 57,228 tokens
+(51,431 input and 5,797 output).
+
+The matched pair used the same user payload, packed evidence, model and settings.
+Both answers recommended output encoding and proposed the same incorrect browser
+test outcome by confusing serialized HTML with rendered text. The candidate used
+3,013 tokens versus 2,777 and received the same rubric score. This single,
+unblinded comparison measures the result on one case. Earlier Phase 6 and 7.3
+results used different cases and runtime conditions and remain descriptive context.
+
+**Final decision.** Phase 10.1 remains a retrieval experiment. Its acceptance
+ceiling and the retained Phase 9 baseline are recorded in the [retrieval decision](#phase-101--retrieval-quality-decision).
+Retain the verified Phase 10.2 guardrails and restore the exact pre-10.3 system
+prompt. The candidate failed the live gate, showed no scored gain in the matched
+case, and increased the estimated prompt budget. Keep the three Phase 10.3 mocked
+contract cases because both prompts passed them. At rollback, the backend fingerprint
+matched the archived Phase 10.2 application and evaluator. Unresolved answer
+quality is tracked in [B1–B3](../BACKLOG.md#b1--contextual-applicability-and-semantic-citation-support).
+
 ## Artifact and historical documentation map
 
 The following paths are **private local evidence**, not distribution links or current
@@ -1225,6 +1423,8 @@ reproduction requires their recorded code/environment and separate live approval
 | Phase 7.3 live and repeat | `data/evaluation/phase7-3/` and `phase7-3-repeat/live/`: exact six-case inputs, actual histories, per-call transport/audits, source-transmission authorization, manual assessments, summary/closure and not-run cases |
 | Phase 7.4 | `data/evaluation/phase7-4-corrections/`: protected before snapshot and fault-injection evidence; broader Phase 7 checkpoint `7bc4673` |
 | Phase 7.5 | Safe summaries above and detailed dated [PROGRESS at 7afab22](https://github.com/Prashant2204/ai-security-rag-lab/blob/7afab22/docs/PROGRESS.md#phase-75--ai-behaviour-and-simplification--2026-12-01); manual diagnostic attachments are not assumed to be a new versioned/public dataset |
+| Phase 10.3 prompt comparison | `data/evaluation/phase10-3/` holds the offline scores, lock, restored `before-prompt.txt` and archived `candidate-prompt.txt`, both verified against the locked SHA-256 digests |
+| Phase 10.4 frozen live run | `data/evaluation/phase10-4/` holds the locked cases, rubric and preflight; `live-free-20261208/` holds `report.md`, `summary.json`, every attempt, trace, verified result and score, including failed acceptance cases |
 
 All original preparation tables, exact per-case timing/reservation breakdowns, source-first
 coordinates, unsuccessful attempts and temporary authorization/stop protocols remain in
