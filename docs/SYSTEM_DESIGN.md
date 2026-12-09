@@ -1,6 +1,6 @@
 # System design
 
-The Phase 7.5 product is a local AI security knowledge assistant. A modular Python
+The application is a local AI security knowledge assistant. A modular Python
 monolith serves a separate React frontend; PostgreSQL/pgvector stores the local corpus.
 The application uses one evidence-bound generation request after existing hybrid retrieval.
 It has no initial LLM router, general-answer generation, free-form refusal, conversational
@@ -138,8 +138,9 @@ Braces and role-shaped strings remain data. Every generated claim must cite curr
 application-assigned passage IDs; model quotations, URLs, editions and offsets are not
 accepted. The verifier rebuilds each citation from independent original records/pages,
 checks body/span correspondence and rejects unknown/unsent IDs. Repeated text remains
-distinct by location. Invalid status/claim/gap/clarification combinations reject the
-entire answer, without repair or partial release.
+distinct by location. The output guard scans claims, excerpts and released citation
+metadata. Invalid status, claim, gap or clarification combinations reject the entire
+answer without repair or partial release. [Output privacy checks](SECURITY.md#input-history-and-privacy)
 
 Only model claims with verified citations are published. Raw gap strings become fixed
 partial/insufficient-evidence notices; `needs_context` permits fixed codes selecting
@@ -189,8 +190,11 @@ counts down confirmed timing, blocks send/retry until expiry and sends nothing a
 clear/reload cannot bypass the backend deadline. Missing headers invent no delay/restart.
 Daily-request exhaustion and token reset are handled separately; details are in the handbook.
 
-Context-local diagnostics emit fixed stage/rejection/category labels and validated numeric
-usage/quota/timing through the existing Uvicorn logger. They distinguish provider failure,
+The Uvicorn logger emits `development_request` for HTTP handling and
+`development_inference` when a worker starts. A server-generated `request_id` joins the
+records. The worker emits fixed stage/rejection/category labels and validated numeric
+usage/quota/timing. The records distinguish provider failure,
 cached cooldown and post-response application rejection, retaining unknown counts as null.
 They do not retain question/history, evidence, raw provider/rejected output or reasoning.
 The fixed historical evaluation observer is separate and is not installed by the API.
+[Diagnostic fields](TECHNICAL_REFERENCE.md#content-free-development-diagnostics)

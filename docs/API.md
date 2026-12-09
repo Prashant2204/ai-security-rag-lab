@@ -14,9 +14,11 @@ from the README. Preserve backend-only credentials; no Groq key is needed while 
 Private enable/disable/restart procedures are in the [operator handbook](TECHNICAL_REFERENCE.md#private-interactive-inference),
 with exact permissions in [SOURCES](SOURCES.md).
 
-Startup initializes/reuses one model, generation tokenizer, scoped read-only retriever and
-independent original references. It never acquires assets, migrates, imports or generates
-document vectors. Dependency failure is sticky: correct configuration/data and restart;
+Startup initializes/reuses one model, generation tokenizer, read-only retriever and
+independent original references. Offline startup uses the full corpus. Interactive
+opt-in filters search to the approved source scope. Startup never acquires assets,
+migrates, imports or generates document vectors. Dependency failure requires configuration
+or data correction and a restart;
 requests never auto-reload/reconnect. Stop with Ctrl+C to drain active work and close resources.
 Readiness does not contact Groq or authenticate credentials. [Design](SYSTEM_DESIGN.md) and
 [security boundaries](SECURITY.md) define the local trust scope.
@@ -29,7 +31,7 @@ and [interactive documentation](http://127.0.0.1:8000/docs).
 | Endpoint | Success | Meaning |
 | --- | --- | --- |
 | `GET /health` | `200 {"status":"ok"}` | Process health, independent of shared resources |
-| `GET /ready` | `200 {"status":"ready","generation_enabled":false}` | Initialized local resources and current pinned-corpus header/count consistency |
+| `GET /ready` | `200 {"status":"ready","generation_enabled":false}` by default | Initialized local resources and pinned-corpus header/count consistency. `generation_enabled` is `true` after enabled startup. |
 | `POST /api/v1/questions` | `200` verified answer object | Stateless question with optional bounded context; answered, partial, insufficient-evidence or needs-context status |
 
 Readiness invokes neither embedding inference nor Groq. It uses resident validated

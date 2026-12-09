@@ -1,7 +1,7 @@
 # Backlog
 
-This is the single list of unresolved problems and future improvements after the
-Phase 7.5 local portfolio MVP checkpoint (`7afab22`). Entries are not authorization
+This is the single list of unresolved problems and future improvements following the
+[merged Phase 10 checkpoint](docs/PROGRESS.md#current-checkpoint). Entries are not authorization
 to implement, run inference, transmit additional sources or deploy publicly.
 The current product is an evidence-bound AI security knowledge assistant, not a
 security certification service or general chatbot.
@@ -102,7 +102,8 @@ clarification questions remain limitations.
 
 **Status: unresolved beyond narrow tested cases.** Phase 10.2 closed specific classification,
 citation metadata and false-positive gaps in a 20-case offline matrix.
-[Measured results](docs/EVALUATION.md#phase-102--security-and-guardrails)
+[Offline fixture results](docs/EVALUATION.md#phase-102--security-and-guardrails) ·
+[Scoped live observations](docs/EVALUATION.md#phase-104--live-results-and-phase-10-decision)
 
 Heuristic privacy and instruction checks can miss obfuscated credentials, contextual
 private prose, unfamiliar classification labels and split or paraphrased leakage.

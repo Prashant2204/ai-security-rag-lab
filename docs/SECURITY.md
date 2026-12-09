@@ -1,8 +1,8 @@
 # Security boundaries and limitations
 
-Phase 7.5 is independently approved as a **local portfolio MVP checkpoint**, not a
-production-ready public service or validated security/compliance advisor. This document
-owns current controls and residual risks. [BACKLOG](../BACKLOG.md) is the sole list of
+Phase 10 is the approved local development checkpoint. Public-service readiness and
+security or compliance assurance remain outside that approval. This document owns
+current controls and residual risks. [BACKLOG](../BACKLOG.md) is the sole list of
 unresolved problems and future improvements; [EVALUATION](EVALUATION.md) owns measured
 results/methods, [SOURCES](SOURCES.md) owns rights and processing permissions, and
 [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md) owns operator procedures.
@@ -128,11 +128,11 @@ neighbors support a request: neither score nor provenance is a calibrated answer
 A false/inapplicable claim with a real citation can pass mechanical validation. Code does
 not establish entailment, truth, completeness, conflict resolution or deployed compliance.
 
-Guidance instructions preserve latest facts, corrections, scope conditions and required
-test setup/action/observable outcomes. They cannot ensure useful prioritization, correct
-oracles or faithful no-tools/read-only applicability. Multilingual claims are best effort
-with the existing English embedding/lexical pipeline; source excerpts remain original text
-and fixed notices/questions remain English. User-reported successes are limited observations.
+The prompt instructs the model to prefer the latest confirmed facts, honor scope and
+corrections, and propose tests with setup, actions and observable outcomes. Live
+evaluation exposed errors in applicability, test outcomes and clarification.
+Multilingual claims are best effort with the English embedding and lexical pipeline.
+Source excerpts retain their original text. Fixed notices and questions use English.
 
 Visible-output validation rejects common secrets, unsafe Unicode and a contiguous full
 system-template echo after whitespace/case normalization. The public template contains no
@@ -218,8 +218,10 @@ mutable memory store's construction checks do not authenticate arbitrary later l
 ## Acceptance and release boundary
 
 The local checkpoint preserves code-enforced boundaries and meaningful offline regressions.
-No comprehensive semantic, privacy, adversarial or all-language acceptance is claimed. Full
-historical failures and partial runs are retained in EVALUATION; unresolved findings and
-public-service prerequisites are tracked only in [BACKLOG](../BACKLOG.md).
+The [Phase 10.2 fixture results](EVALUATION.md#phase-102--security-and-guardrails) and
+[Phase 10.4 live results](EVALUATION.md#phase-104--live-results-and-phase-10-decision)
+cover specific cases. Comprehensive semantic, privacy, adversarial and multilingual
+validation remains open. [BACKLOG](../BACKLOG.md) tracks unresolved findings and
+public-service prerequisites.
 Neither an application source commit, a source license, successful local tests nor the approved
 screenshots authorizes public hosting, corpus release or additional provider processing.

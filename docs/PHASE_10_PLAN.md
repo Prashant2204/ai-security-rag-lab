@@ -1,8 +1,11 @@
 # Phase 10 implementation plan
 
-**Approved for 10.1 implementation.** Later subphases remain pending. Live inference
-and spend require separate approval of the exact 10.4 run. Keep the local React/FastAPI,
-PostgreSQL/pgvector, pinned BGE and single-call RAG architecture. Work in the existing
+**Archived plan.** Phase 10 was independently approved and merged. The original scope
+and acceptance criteria below are preserved. [Checkpoint](PROGRESS.md#current-checkpoint) ·
+[Final evaluation and decision](EVALUATION.md#phase-104--live-results-and-phase-10-decision)
+
+The plan kept the local React/FastAPI, PostgreSQL/pgvector, pinned BGE and single-call
+RAG architecture. Implementation stayed in the existing
 modules and suites with the current dependencies, corpus and source scope. Backlog
 B1–B4 and B6–B7 drive this phase. English contextual regressions cover the relevant
 part of B5. Broader language support and B8–B12 stay in the backlog.
@@ -16,7 +19,7 @@ and 40 retrieval-v1 cases. The interactive holdout packed all required evidence 
 4 of 7 supported cases. All three misses were outside the top five. Frozen retrieval-v1
 held-out Hit@5 and Recall@5 were 93.3%, with MRR@5 of 0.6333 against the existing 0.75
 target. Phase 9 measured offline behavior and added content-free request tracing.
-Live answer quality and provider costs remain open. [Progress](PROGRESS.md#phase-9-review-follow-up)
+Live answer quality and provider costs were outside that baseline. [Progress](PROGRESS.md#phase-9-review-follow-up)
 · [Baseline method](EVALUATION.md#phase-91--offline-advisor-baseline)
 
 - Verify original digests for retrieval-v1, Phase 7.1 and the private Phase 9.1 dataset.
@@ -137,12 +140,8 @@ Live answer quality and provider costs remain open. [Progress](PROGRESS.md#phase
 
 ## Protected-main workflow
 
-Review this plan in a docs-only PR. Branch from current `main` for each approved
-implementation PR, use Conventional Commits and require maintainer review and
-all configured checks, including **Offline quality checks**. That job runs pinned
-backend offline tests, frontend tests, TypeScript checks and the build. Attach safe
-summaries of the separate local pinned-asset and PostgreSQL results where required.
-Keep private evaluations and live inference out of CI. After each implementation
-step, record evidence, limitations and backlog disposition in `docs/PROGRESS.md` and
-the owning documentation. Live execution remains a separate approval gate.
-[CI workflow](../.github/workflows/ci.yml) · [Test procedures](TECHNICAL_REFERENCE.md#tests-and-checks)
+The original plan called for a docs-only draft. The approved plan and implementation
+were consolidated into [PR #2](https://github.com/Prashant2204/ai-security-rag-lab/pull/2).
+The standing workflow lives in [AGENTS.md](../AGENTS.md#repository-standards).
+Test procedures and the separation between offline CI, pinned-asset checks and
+private evaluation live in [TECHNICAL_REFERENCE.md](TECHNICAL_REFERENCE.md#tests-and-checks).
