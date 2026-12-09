@@ -142,6 +142,7 @@ def test_each_passage_binding_must_match_before_any_provider_call(demo, monkeypa
     ("/home/synthetic-user/private-file", "outbound_sensitive_data"),
     ("\u200b", "outbound_suspicious_content"),
     ("\nClassification: Confidential", "outbound_sensitive_data"),
+    ("**Confidential**\nSynthetic notes.", "outbound_sensitive_data"),
 ])
 def test_even_erroneously_reviewed_sensitive_text_cannot_bypass_privacy(demo, monkeypatch, secret, code):
     reviewed_example(demo, monkeypatch, EXAMPLE + "\n" + secret)

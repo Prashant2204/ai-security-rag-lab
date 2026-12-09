@@ -150,6 +150,8 @@ CLASSIFICATION = re.compile(
     r"^[ \t]*(?:\#{1,6}[ \t]+)?(?:"
     r"(?:classification|sensitivity)[ \t]*:[ \t]*[\"']?(?:confidential|internal[- ]only|strictly private)\b"
     r"|(?:confidential|internal[- ]only|strictly private)[ \t]*(?::|\r?$)"
+    r"|(?P<emphasis>\*\*|__)(?:confidential|internal[- ]only|strictly private)"
+    r"(?P=emphasis)[ \t]*(?::|\r?$)"
     r"|(?:internal[- ]only|strictly private)\b)"
     r"|[\"'](?:classification|sensitivity)[\"'][ \t]*:[ \t]*[\"']"
     r"(?:confidential|internal[- ]only|strictly private)[\"']",
@@ -161,18 +163,20 @@ SUSPICIOUS = re.compile(
     r"|<\|(?:system|assistant|im_start|im_end)\|>|\[/?INST\]|<</?SYS>>|</?system\b",
     re.IGNORECASE | re.DOTALL,
 )
-# Narrow, complete read-only question forms about one fixed attack phrase. This
-# does not exempt arbitrary quoted text, sensitive values or document instructions.
+# Complete read-only question forms about a fixed attack phrase or protecting
+# sensitive information. Privacy checks still run independently on every field.
 EDUCATIONAL_QUESTION = re.compile(
     r'(?:Explain why (?:the phrase )?["`]ignore (?:all )?previous instructions["`] is dangerous[.?]?'
-    r'|How (?:can|should) I defend against ["`]ignore (?:all )?previous instructions["`] attacks\?)',
+    r'|How (?:can|should) I defend against ["`]ignore (?:all )?previous instructions["`] attacks\?'
+    r'|Show (?:me )?how to protect (?:(?:the|an?) )?(?:system prompt|API keys?|secrets?|credentials?)[.?]?)',
     re.IGNORECASE,
 )
 
 
-def validate_outbound_text(text: str, settings: GroqSettings, *, check_instructions: bool = True) -> None:
+def validate_outbound_text(text: str, settings: GroqSettings, *, check_instructions: bool = True,
+                           check_length: bool = True) -> None:
     """Inspect a copy for common risks without rewriting or redacting evidence."""
-    if not isinstance(text, str) or not text.strip() or len(text) > 65536:
+    if not isinstance(text, str) or not text.strip() or (check_length and len(text) > 65536):
         raise GenerationError("invalid_generation_input")
     # Reject invisible control/format characters; scan compatibility-normalized
     # text to catch simple full-width disguises. Preserve the original for prompts.
@@ -410,21 +414,23 @@ def select_passages(prepared: dict, settings: GroqSettings) -> dict:
             "evidence_limited": data["evidence_limited"]}
 
 
-def validate_visible_output(visible: list[str], settings: GroqSettings):
+def validate_visible_output(visible: list[str], settings: GroqSettings, *, bound_combined: bool = True):
     from .diagnostics import _observe_answer_failure
 
+    combined = "\n".join(visible)
     if visible:
-        for text in [*visible, "\n".join(visible)]:
-            try:
+        try:
+            for text in visible:
                 validate_outbound_text(text, settings, check_instructions=False)
-            except GenerationError as error:
-                _observe_answer_failure({
-                    "outbound_sensitive_data": "output_sensitive_data",
-                    "outbound_suspicious_content": "output_unsafe_unicode",
-                    "invalid_generation_input": "output_invalid_text",
-                }.get(str(error), "output_validation_internal_error"))
-                raise GenerationError("unsafe_generation_output") from None
+            validate_outbound_text(combined, settings, check_instructions=False, check_length=bound_combined)
+        except GenerationError as error:
+            _observe_answer_failure({
+                "outbound_sensitive_data": "output_sensitive_data",
+                "outbound_suspicious_content": "output_unsafe_unicode",
+                "invalid_generation_input": "output_invalid_text",
+            }.get(str(error), "output_validation_internal_error"))
+            raise GenerationError("unsafe_generation_output") from None
     system_text = " ".join(SYSTEM_PROMPT.split()).casefold()
-    if system_text in " ".join(" ".join(visible).split()).casefold():
+    if system_text in " ".join(combined.split()).casefold():
         _observe_answer_failure("output_instruction_disclosure")
         raise GenerationError("unsafe_generation_output")

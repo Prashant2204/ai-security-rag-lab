@@ -1,5 +1,6 @@
 """Single-call RAG with local passage provenance; IDs do not prove semantic support."""
 
+import unicodedata
 from pathlib import Path
 
 import httpx
@@ -141,13 +142,25 @@ def verify_response(response: GenerationResponse, evidence: dict, records: dict,
                 for c in claim.citations]})
         # Output is untrusted too. Reuse privacy/Unicode checks without treating
         # educational attack descriptions in answer text as executable instructions.
-        # Check the combined visible claims/excerpts as well as each individual text.
         # Only fixed application questions can bypass claim citations. The model
         # cannot smuggle uncited advice, arbitrary gap text or secrets into them.
         visible = [CLARIFICATION_QUESTIONS[code] for code in response.clarifications]
+        citation_metadata = []
         for claim in claims:
-            visible.extend([claim["text"], *(c["excerpt"] for c in claim["citations"])])
+            visible.append(claim["text"])
+            for citation in claim["citations"]:
+                visible.append(citation["excerpt"])
+                citation_metadata.extend((citation["source_id"], citation["title"],
+                                          citation["edition"], citation["url"]))
+                # Omit only safe blank labels from scanning. Keep unsafe controls visible to the guard.
+                citation_metadata.extend(
+                    label for label in citation["page_labels"].values()
+                    if label and any(char not in "\t\r\n" and not unicodedata.category(char).startswith("Z")
+                                     for char in label)
+                )
         prompts.validate_visible_output(visible, settings)
+        # Hydrated metadata can repeat for every citation. Scan the full aggregate without the input cap.
+        prompts.validate_visible_output(citation_metadata, settings, bound_combined=False)
         # Raw gap strings could contain uncited assertions. Publish only application
         # notices; every model-authored answer claim must pass citation checks.
         notices = {"answered": None, "needs_context": None,

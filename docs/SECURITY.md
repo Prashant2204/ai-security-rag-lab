@@ -31,9 +31,10 @@ and assembled data for configured credentials, common private-key/token assignme
 bearer/API credential forms, bounded email patterns, IBAN/personal paths and explicit
 classification markings. Inspect NFKC copies without rewriting originals. Reject invisible
 control/format characters except normal newline/tab/carriage return. Explicit confidential,
-internal-only and strictly-private labels remain protected; ordinary confidentiality
-language is not itself a classification. Output checks cover claims, original excerpts,
-fixed questions and their combined visible text as well.
+internal-only and strictly-private labels include standalone bold headings. Output checks
+cover claims, original excerpts, fixed questions and their combined visible text. They also
+check source identifiers, titles, editions, links and page labels before release. Optional
+page labels may be blank when they contain only safe whitespace.
 
 These are deliberately small heuristics, not comprehensive DLP, semantic privacy detection
 or an injection firewall. Unknown labels, contextual private prose, unfamiliar/obfuscated
@@ -78,10 +79,11 @@ identity/text-drift, appended-command/privacy, independent-provenance and unauth
 regressions. Privacy, Unicode, classification and source/citation checks remain unconditional.
 
 A separate complete-question matcher permits narrow read-only educational forms about
-“ignore previous instructions,” including the existing defense/explanation questions. It
-never exempts arbitrary quotations, retrieved documents, appended commands or credentials.
-Other legitimate examples may still be blocked. These deliberate exceptions are not
-empirical evidence that the model obeys trusted instructions under arbitrary attacks.
+“ignore previous instructions” and fixed questions about protecting prompts or credentials.
+Its scope is the instruction matcher for current questions and user history. Privacy
+validation still applies, and retrieved passages retain their own exact exception bindings.
+Other legitimate forms may still be blocked. Live instruction following remains unmeasured
+by these controls.
 
 ## Source authorization and provenance
 

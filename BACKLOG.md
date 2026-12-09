@@ -14,12 +14,12 @@ TODO lists in those documents. Preserve unsuccessful results when assessing a fi
 
 ## B1 — Contextual applicability and semantic citation support
 
-**Status: unresolved; highest local answer-quality priority.** Phase 6 S1/S3 and
-Phase 7.3 repeatedly transferred PR-bot, MCP, artifact-generation and tool workflows
-to read-only/no-tools applications. Valid citations sometimes supported only a
-reference list, a conditional source description or part of a bundled recommendation.
-Phase 7.5's removal of uncited replies closes that release path, not this semantic gap.
-Latest manual observations still do not establish comprehensive applicability.
+**Status: unresolved; highest local answer-quality priority.** The Phase 10.4
+run repeated earlier scope and grounding failures. Some answers transferred
+specialized workflows to a different application or bundled claims with unsupported
+conditions and outcomes. The verifier checks citation identity and provenance.
+Whether a passage supports the whole claim in context still requires manual review.
+[Measured results](docs/EVALUATION.md#phase-104--live-results-and-phase-10-decision)
 
 Completion requires claim-level review on independent cases showing that advice
 respects original user constraints, corrections and source conditions, including
@@ -30,31 +30,30 @@ Avoid new architectural mechanisms without a separately demonstrated need.
 
 ## B2 — Complete, grounded suggested tests
 
-**Status: partially improved, unresolved.** Phase 6's final S2 supplied concrete
-negative actions/outcomes after earlier omission, but added unsupported logging,
-alerting, artifact and approval requirements. S1 omitted requested tests. A blanket
-"all writes must fail" oracle contradicted policy-scoped allowed operations.
+**Status: unresolved.** Phase 10.4 omitted required tests or added unsupported
+expected results, including audit-log behavior. Both prompts in the matched replay
+confused HTML serialization with browser-rendered text. Earlier runs also expected
+all writes to fail across boundaries with explicitly allowed operations.
 
-Completion requires supported setup/preconditions, stimulus and observable pass/fail
-outcomes for the requested boundary. A positive control must satisfy all applicable
-gates; one necessary check does not guarantee success. Count fully supported tests
+Completion requires the requested number of tests, each with supported preconditions,
+stimulus and observable pass/fail outcomes for the requested boundary. A positive
+control must satisfy all applicable gates. Count fully supported tests
 separately from named checks or unsupported extensions. Proposed tests must never be
 presented as executed tests or evidence of deployed compliance.
 
 ## B3 — Useful clarification, uncertainty and compliance-proof answers
 
-**Status: partly implemented; broader live quality unresolved.** Fixed clarification
-codes and strict status verification exist. Phase 6 S3 never asked necessary context
-questions; reset selected `needs_context` with an invalid shape. Phase 7.3 also exposed
-status-shape failures and a valid but uninformative compliance abstention.
+**Status: verification in place; live clarification and proof denial unresolved.**
+Phase 10.4 guesses persisted even after a reset verified empty history. The
+evidence-limited controls took their intended paths. The historical S5 case still
+returned generic insufficiency and omitted a cited reason available in the evidence.
 
 Completion requires useful fixed-code clarification when application facts/referents
 are missing, valid reset behaviour and appropriate partial/insufficient responses
-when source evidence is missing. Reassess the exact S5 proof-denial question separately:
-it succeeded substantively in the Phase 6 baseline but was not run in either later
-Phase 6 batch. Do not equate a generic notice with a supported explanation that
-citations and a system prompt cannot prove all AISVS requirements. Preserve fail-closed
-validation; no raw model gaps or free-form clarification advice should bypass citations.
+when source evidence is missing. Assess the exact S5 proof-denial case separately
+for a supported explanation of why citations and a system prompt cannot prove all
+AISVS requirements. Preserve fail-closed validation and the boundary around fixed
+user-facing gap and clarification texts.
 
 ## B4 — Relevant-source coverage within the evidence budget
 
@@ -101,9 +100,13 @@ clarification questions remain limitations.
 
 ## B6 — Broader security and privacy evaluation
 
-**Status: unresolved beyond narrow tested cases.** Heuristic privacy/instruction checks
-can miss obfuscated credentials, contextual private prose, unfamiliar classification
-labels and split/paraphrased leakage; they can also reject legitimate security text.
+**Status: unresolved beyond narrow tested cases.** Phase 10.2 closed specific classification,
+citation metadata and false-positive gaps in a 20-case offline matrix.
+[Measured results](docs/EVALUATION.md#phase-102--security-and-guardrails)
+
+Heuristic privacy and instruction checks can miss obfuscated credentials, contextual
+private prose, unfamiliar classification labels and split or paraphrased leakage.
+They can still reject legitimate security text.
 One marker-absent abstention does not establish injection resistance. Mechanical
 citation checks cannot establish factual truth or detect every conflicting claim.
 
@@ -116,12 +119,11 @@ Historical discarded replies cannot be reconstructed; record that evidentiary li
 
 ## B7 — Evaluation coverage and operational variability
 
-**Status: future validation, not a new inference run.** Current offline suites and limited
-manual successes support a local checkpoint, not percentage quality/security claims.
-The older proposed 50-case evaluation and 95%/98% targets were aspirations, not achieved
-results or current local-MVP release gates. An RAG/non-RAG baseline comparison remains
-unperformed. Any broader run needs its own cases, acceptance definitions and approved
-provider/source/quota scope; use simple existing deterministic/manual methods first.
+**Status: broader validation deferred.** The Phase 10.4 matched replay covered one
+turn. A paired suite-wide comparison and a RAG/non-RAG comparison remain open.
+The older proposed 50-case evaluation and 95%/98% targets remain historical proposals.
+Any broader run needs its own cases, acceptance definitions and approved
+provider, source and quota scope. Use the existing deterministic and manual methods.
 
 Assess token/latency variability, provider errors, context costs and shared-quota failure
 behaviour if justified by a concrete need. The positive-token-balance cooldown bug and
