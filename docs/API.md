@@ -32,6 +32,8 @@ and [interactive documentation](http://127.0.0.1:8000/docs).
 | --- | --- | --- |
 | `GET /health` | `200 {"status":"ok"}` | Process health, independent of shared resources |
 | `GET /ready` | `200 {"status":"ready","generation_enabled":false}` by default | Initialized local resources and pinned-corpus header/count consistency. `generation_enabled` is `true` after enabled startup. |
+| `GET /api/v1/analytics` | `200` with `schema_version: 1` and cohort snapshots | Loopback, no-store aggregate reads independent of Advisor readiness and the RAG worker |
+| `POST /api/v1/analytics/analyst` | `200` with a snapshot-bound analysis or a fixed unavailable status | One read-only turn for the selected analytics cohort |
 | `POST /api/v1/questions` | `200` verified answer object | Stateless question with optional bounded context; answered, partial, insufficient-evidence or needs-context status |
 
 Readiness invokes neither embedding inference nor Groq. It uses resident validated
@@ -39,6 +41,22 @@ assets/references and checks the database; it does not rehash every file/vector 
 probe or certify transmission permission, answer quality or provider availability.
 It returns `503 service_busy` while shared resources are occupied, or
 `503 dependencies_unavailable` after a missing/inconsistent dependency.
+
+Analytics returns a fixed entry per cohort with `available`, `missing` or
+`invalid` status. Available entries contain a validated aggregate snapshot
+and its content revision.
+The existing loopback, Host and Origin checks apply. The GET has no file
+selector, database or provider operation. [Analytics runbook](TECHNICAL_REFERENCE.md#analytics-dashboard)
+
+The Analyst POST accepts only `cohort`, the displayed `revision` and a
+`question` of up to 512 characters. Shared intake enforces 4 KiB before JSON
+parsing. One Analyst turn is admitted at a time, independently of Advisor
+admission. Deterministic analysis has a two-second deadline. The response
+includes the bound cohort and revision, the capture window when known,
+measurements with sample counts, the analysis mode and supported checks.
+Missing, invalid or changed snapshots and unrecognized questions return
+fixed statuses. A trusted mock can exercise the AI path with a 12-second
+deadline and deterministic fallback. Normal startup uses deterministic mode.
 
 Question input is UTF-8 `application/json`, with a required question and optional history:
 
@@ -55,11 +73,13 @@ Optional strict boolean hints `grounded` and `unconfirmed` default false. They a
 untrusted context metadata, not citations, source authorization or verified facts.
 For example, `{"question":"How should I test that boundary?","history":[{"role":"user","text":"Our agent can create tickets, but cannot deploy."}]}`.
 Unknown fields/roles, non-string values and query parameters are rejected. Original
-included text is preserved. The 512-token BGE limit includes the query instruction,
-current question and any selected prior user turn. For dependent follow-ups, retrieval can
-append one confirmed user turn if the complete query fits. The current question alone
-must fit the limit. Assistant and unconfirmed user text are excluded from search. No session ID,
-evidence, model, source-permission or retrieval-tuning fields are accepted.
+included text is preserved. A question containing only Unicode punctuation and whitespace
+returns HTTP 422 `invalid_request` before retrieval or dispatch. The 512-token BGE limit
+includes the query instruction, current question and any selected prior user turn.
+Retrieval appends at most one confirmed user turn when it detects a follow-up cue and
+the complete query fits. The current question alone must fit the limit. Assistant and
+unconfirmed user text are excluded from search. No session ID, evidence, model,
+source-permission or retrieval-tuning fields are accepted.
 
 With the default disabled configuration, real-corpus calls return
 `503 {"error":{"code":"generation_not_enabled"}}`, even with local readiness:

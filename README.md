@@ -135,6 +135,10 @@ local-only settings and do not enable inference. Open [the chat](http://127.0.0.
 and select **Check connection**. `/health` is process health; `/ready` checks initialized
 local resources. Failed dependency setup requires correction and backend restart.
 
+Open [Analytics](http://127.0.0.1:5173/analytics) for deterministic charts and
+Performance Analyst chat over explicitly published local captures.
+[Snapshot and browser smoke runbook](docs/TECHNICAL_REFERENCE.md#analytics-dashboard)
+
 **Live inference defaults off.** For authorized nonsensitive private use, follow the
 [opt-in/restart procedure](docs/TECHNICAL_REFERENCE.md#private-interactive-inference).
 Credentials remain backend-only; readiness cannot verify Groq availability, quota or ZDR.
@@ -153,6 +157,7 @@ Stop servers with Ctrl+C. Stop the database with
 | [Evaluation](docs/EVALUATION.md) | Frozen methods, reproducibility, failed experiments and dated results |
 | [Progress](docs/PROGRESS.md) | Concise milestone/decision/commit record and current checkpoint |
 | [Phase 10 plan](docs/PHASE_10_PLAN.md) | Archived scope and acceptance criteria |
+| [Phase 12 plan](docs/PHASE_12_PLAN.md) | Judge calibration, analytics and orchestration research sequence |
 | [Backlog](BACKLOG.md) | Sole list of unresolved problems and future improvements |
 | [Agent instructions](AGENTS.md) | Repository contribution and review workflow |
 

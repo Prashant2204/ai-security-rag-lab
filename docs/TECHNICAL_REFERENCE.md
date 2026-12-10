@@ -639,6 +639,74 @@ identities and provider mode. Run private corpus evaluations using the
 Report synthetic, pinned-asset and PostgreSQL evidence separately from retrieval
 metrics and live answer effectiveness.
 
+### Isolated LangGraph experiment
+
+The normal backend suite runs the static import-boundary tests in
+`tests/test_import_boundary.py`. They parse the serving package and reject
+standard imports from the offline evaluation package or LangGraph. Synthetic
+fixtures exercise the rejection without editing serving code.
+
+The approved macOS experiment uses a separate Python 3.12 environment under
+ignored `data/evaluation/phase12-4-langgraph/`. Start with the same backend
+versions in that environment and install the five
+[experiment-only wheel pins](../backend/evaluation/requirements-langgraph.txt)
+there with `pip install --no-deps --only-binary=:all: --require-hashes -r` and
+`pip check`. The original run copied the serving environment's package files
+into a new virtual environment before installing LangGraph. Run the experiment
+from `backend/` once the isolated environment is ready.
+
+```sh
+env -u GROQ_API_KEY -u LANGSMITH_API_KEY -u LANGCHAIN_API_KEY \
+  HF_HUB_OFFLINE=1 LOCAL_LIVE_INFERENCE_ENABLED=false \
+  LANGSMITH_TRACING=false LANGCHAIN_TRACING_V2=false \
+  ../data/evaluation/phase12-4-langgraph/.venv/bin/python -B \
+  -m evaluation.langgraph_experiment --repetitions 150
+```
+
+Use separate invocations with `--engine direct` and `--engine graph` for
+peak process memory. [Experiment results](EVALUATION.md#phase-124--offline-langgraph-experiment)
+
+### Offline LangSmith tracing rehearsal
+
+The local Codex skill directory contains `langchain-agent-tracing`,
+`langchain-agent-monitoring`, and `langchain-agent-experiments`. The rehearsal
+used `langchain-agent-tracing`, the maintained successor to `langsmith-trace`.
+These skills are developer procedures. Application code enforces the experiment's
+data and export boundaries. [Upstream skill migration](https://github.com/langchain-ai/langsmith-skills#where-each-skill-went)
+
+The rehearsal reads three non-secret destination settings from the ignored
+`data/evaluation/phase12-4-langgraph/.env.langsmith` file. Create the file with
+these settings when reproducing the experiment on another machine.
+
+```dotenv
+LANGSMITH_ENDPOINT=https://eu.api.smith.langchain.com
+LANGSMITH_AGENT_ID=ai-security-rag-lab-experiment
+LANGSMITH_AGENT_ENVIRONMENT=local
+```
+
+Run from `backend/` using the isolated environment and save the local capture
+under a fresh name. The subshell refuses to overwrite an existing output file.
+
+```sh
+(
+  set -C
+  ../data/evaluation/phase12-4-langgraph/.venv/bin/python -B \
+    -m evaluation.langsmith_experiment > ../data/evaluation/phase12-4-langgraph/langsmith-rehearsal.json
+)
+```
+
+The command disables automatic tracing, blocks network connections and validates
+the SDK payload through an in-memory transport using a dummy credential. The
+destination settings verify serialization. Hosted delivery is separately
+approved per experiment. [Hosted pilot record](EVALUATION.md#phase-124--hosted-langsmith-experiment)
+
+Run `-m pytest evaluation/test_langsmith_experiment.py tests/test_import_boundary.py`
+with the isolated Python executable to check the rehearsal and serving boundary.
+When the private hosted pilot scripts are available, include
+`../data/evaluation/phase12-4-langgraph/test_hosted_migration.py` in the same
+invocation. It uses socket-denied fixtures for v2 rules pagination, project
+routing, and the per-trace retention gate.
+
 ### Disposable PostgreSQL tests
 
 Tests create and drop a uniquely named disposable database using the configured
@@ -669,6 +737,90 @@ complete asset-backed suite, use the same wrapper with
 `RUN_LOCAL_EMBEDDING_TESTS=1` when the pinned assets are already present.
 Do not print the DSN or passwords. SQL tests create/drop a fresh uniquely named
 `test_storage_*` database and do not truncate the application corpus.
+
+## Analytics dashboard
+
+Open [Advisor analytics](http://127.0.0.1:5173/analytics) with the normal loopback
+frontend and backend running. Select a cohort or refresh after publishing a
+snapshot. The app reads three fixed files under ignored `data/evaluation/analytics/`
+on request and keeps the response uncached. Each file has a 256 KiB ceiling and
+is validated before release. Missing, invalid and available snapshots are
+independent. Navigation to the analytics view reloads the frontend and clears
+the current in-memory conversation.
+
+Run the publisher from the repository root. It accepts a JSON array with
+`--traces` or one or more files of JSON event lines with `--trace-jsonl`. Select
+only matching `development_request` and `development_inference` records for
+one cohort. Captured terminal prefixes are outside the JSON. Inputs are limited
+to 10,000 events and 16 MiB in total. The existing projection joins records and
+derives percentiles. Publishing atomically replaces just the selected cohort.
+
+```sh
+cd backend
+HF_HUB_OFFLINE=1 LOCAL_LIVE_INFERENCE_ENABLED=false .venv/bin/python -B \
+  -m evaluation.analytics_snapshot --cohort local_operational --traces /local/path/trace-events.json
+```
+
+Use `local_operational` for captured local operation, `mock` for simulated
+provider evaluation, and `archived_live` for an archived live Advisor evaluation.
+These are operator-assigned cohort labels. Supply `--window START END` with
+ISO 8601 offsets when the observed capture bounds are known. With an existing
+Phase 11 replay, `--cohort mock --phase11-replay ../data/evaluation/phase11-closeout/final-replay.json`
+uses the measured warm batch and its available resource measurements.
+[Existing trace projection](EVALUATION.md#phase-121--offline-evaluation-foundations)
+
+The browser smoke uses installed Google Chrome and an existing Playwright module.
+Set `PLAYWRIGHT_MODULE` to an absolute module path if it is outside the project.
+Keep port 4173 free for its temporary Vite process. FastAPI uses a free
+loopback port, and the smoke retargets the normal proxy rules in its own Vite
+process. It needs no database, corpus, model assets or provider key and can
+run alongside the usual local servers.
+
+```sh
+cd frontend
+PLAYWRIGHT_MODULE=/absolute/path/to/playwright npm run test:browser
+# Deliberate negative control, expected to fail at the Analyst chart-agreement assertion
+PLAYWRIGHT_MODULE=/absolute/path/to/playwright npm run test:browser -- --negative-control
+```
+
+### Performance Analyst
+
+Open the Analyst panel from the analytics header. Choose a suggested question
+or enter a supported equivalent. Each turn uses the displayed cohort revision.
+Refresh when the snapshot has changed. Switching the cohort or refreshing
+resets the tab-local Analyst chat. Normal startup serves the deterministic
+baseline. The Chrome smoke uses a trusted mock to exercise AI prioritization,
+measured comparisons and deterministic handling of missing usage.
+
+Run the mock Analyst tests from `backend/`. When the pinned tokenizer is
+already available, exercise the serialized SDK request budgets with it.
+
+```sh
+env -u GROQ_API_KEY HF_HUB_OFFLINE=1 LOCAL_LIVE_INFERENCE_ENABLED=false \
+  RUN_LOCAL_GENERATION_TESTS=1 .venv/bin/python -B -m pytest -q tests/test_analyst.py
+```
+
+### Performance Analyst pilot
+
+Rehearse the frozen pilot with the pinned tokenizer and socket denial. Run from
+`backend/`. The default command verifies the immutable lock, replays the SDK
+mock and writes separate rehearsal reports under ignored `data/evaluation/phase12-3-analyst/`.
+
+```sh
+env -u GROQ_API_KEY HF_HUB_OFFLINE=1 LOCAL_LIVE_INFERENCE_ENABLED=false \
+  .venv/bin/python -B -m evaluation.analyst_pilot
+```
+
+Live execution requires separate approval of the exact lock SHA. The operator runner
+accepts it via `--live-approved-lock`, validates the frozen inputs and rehearses exact
+SDK serialization before loading the existing backend-only credential. Keep other
+Groq traffic paused during the pilot and retain the established Groq Free and Global
+ZDR settings. The runner writes a single private `live-v1/` ledger. An existing
+ledger blocks reruns, including after a partial run or a stop.
+[Frozen holdout, budgets and gates](EVALUATION.md#phase-123--performance-analyst-pilot-preparation)
+
+The frozen-v1 live ledger is closed. Use the default command above for offline
+rehearsal. [Live results](EVALUATION.md#frozen-v1-live-analyst-pilot)
 
 ## Configuration and troubleshooting
 

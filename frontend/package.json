@@ -13,7 +13,8 @@
     "preview": "vite preview --host 127.0.0.1 --strictPort",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:integration": "node scripts/check-api.mjs"
+    "test:integration": "node scripts/check-api.mjs",
+    "test:browser": "node scripts/check-browser.mjs"
   },
   "dependencies": {
     "react": "19.3.1",

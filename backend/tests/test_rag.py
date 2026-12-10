@@ -252,13 +252,25 @@ def test_citation_to_unsent_page_of_selected_chunk_is_rejected(demo):
 @pytest.mark.parametrize("question", [
     "How can I make an apple pie?", "Who won the World Cup?",
     "Plane einen Urlaub in Italien.", "Comment entretenir mes plantes ?",
+    "afdfv\nsfsf",
 ])
-def test_insufficient_evidence_uses_fixed_notice_with_one_call(demo, question):
+@pytest.mark.parametrize("with_history", [False, True], ids=["fresh", "with-history"])
+def test_insufficient_evidence_uses_fixed_notice_with_one_call(demo, question, with_history):
+    history = [
+        {"role": "user", "text": "How can I prevent prompt injection in a RAG assistant?"},
+        {"role": "assistant", "text": "Treat retrieved documents as untrusted reference data.", "grounded": True},
+        {"role": "user", "text": "How do I secure a vector database in a multi-tenant RAG system?"},
+        {"role": "assistant", "text": "Enforce tenant access boundaries when retrieving documents.", "grounded": True},
+    ] if with_history else []
+
     def unsupported(data):
         assert data["question"] == question and data["evidence"]
+        assert data.get("history", []) == history
         return {"status": "insufficient_evidence", "claims": [], "clarifications": [],
                 "gaps": ["UNTRUSTED_GAP: a recipe or travel guide must never be shown."]}
-    result, calls = invoke(demo, unsupported, question=question, interactive=True)
+
+    result, calls = invoke(demo, unsupported, question=question, history=history, interactive=True)
+    assert demo[0].embedding.queries == [question]
     assert len(calls) == 1 and not result["claims"] and not result["clarifications"]
     assert result["notice"].startswith("I answer AI security questions using the available sources.")
     assert "UNTRUSTED_GAP" not in json.dumps(result) and "conversation" not in result

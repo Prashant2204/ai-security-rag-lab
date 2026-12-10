@@ -114,6 +114,25 @@ describe('chat interface', () => {
     expect(screen.queryByText('Use least privilege.')).toBeNull();
     expect(screen.getByLabelText('Example questions')).toBeTruthy();
   });
+  it('submits only a nonblank question on plain Enter', async () => {
+    await ready();
+    const composer = screen.getByRole('textbox', { name: 'Your AI security question' });
+    const enter = { key: 'Enter' };
+    fireEvent.change(composer, { target: { value: '   ' } });
+    fireEvent.keyDown(composer, enter);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    const question = 'Which controls apply?\nThe Advisor is read-only.';
+    fireEvent.change(composer, { target: { value: question } });
+    expect(fireEvent.keyDown(composer, { ...enter, shiftKey: true })).toBe(true);
+    expect(fireEvent.keyDown(composer, { ...enter, isComposing: true })).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    fireEvent.keyDown(composer, enter);
+    await screen.findByText('Use least privilege.');
+    const posts = fetchMock.mock.calls.filter(call => call[0] === '/api/v1/questions');
+    expect(posts.map(call => JSON.parse(call[1].body))).toEqual([{ question }]);
+  });
   it('sends bounded text context without citations and clears it on reload', async () => {
     await ready();
     await send('First question');
@@ -268,7 +287,7 @@ describe('chat interface', () => {
     await screen.findByText('Evidence-based answer');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('<script>');
     expect(document.querySelector('script, img')).toBeNull();
-    expect(screen.queryByRole('link')).toBeNull();
+    expect(within(screen.getByRole('log', { name: 'Conversation' })).queryByRole('link')).toBeNull();
     expect(screen.getByText(/Source link unavailable/)).toBeTruthy();
   });
   it('provides expandable excerpts and safe clickable source links', () => {

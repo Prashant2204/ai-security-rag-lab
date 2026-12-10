@@ -13,6 +13,20 @@ Phase 11 experiments are closed. Independent review approved the optimization
 changes and their offline regression results.
 [Phase 11 closeout](#phase-11-closeout)
 
+Phase 12.1 is implemented locally for maintainer review. Judge calibration comes
+before the analytics dashboard and AI-powered Performance Analyst.
+[Phase 12 plan](PHASE_12_PLAN.md) · [Phase 12.1 results](#phase-121--offline-evaluation-foundations)
+Phase 12.2 is closed. The Judge remains an offline experimental evaluator and
+independent human adjudication remains outstanding. The verification skill is
+available. Phase 12.3 is closed with the local dashboard and deterministic
+Performance Analyst. Phase 12.4 is closed with the offline LangGraph experiment
+and the scoped EU LangSmith pilot. Phase 12.5 is closed with offline integration
+verification and user-reported manual functional acceptance. The local Phase 12
+candidate passed final review and fresh local checkout verification.
+[Judge closeout](#phase-122-closeout) · [Phase 12.3 closeout](#phase-123-closeout) ·
+[Phase 12.4 closeout](#phase-124--langgraph-and-langsmith-experiments) ·
+[Phase 12.5 scope](PHASE_12_PLAN.md#125--developer-skills-and-progressive-disclosure)
+
 Current architecture, operations and permissions are owned by
 [SYSTEM_DESIGN](SYSTEM_DESIGN.md), [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md),
 [SECURITY](SECURITY.md) and [SOURCES](SOURCES.md). All unresolved work and future
@@ -396,3 +410,185 @@ review approved the changes. The two documentation follow-ups clarify
 [SDK budget parity](TECHNICAL_REFERENCE.md#generation-tokenizer-and-request-sizing)
 and [cache benchmark source states](EVALUATION.md#phase-114--serving-query-embedding-cache).
 Merge remains subject to the [required GitHub check](TECHNICAL_REFERENCE.md#required-offline-checks).
+
+## Phase 12.1 · Offline evaluation foundations
+
+Added a private review-packet builder and an offline scorer for frozen reviewer
+references and recorded judge assessments. Added an aggregate projection over the
+existing HTTP and worker traces. All code runs outside the serving path with the
+existing dependencies. [Evaluation contracts and replay results](EVALUATION.md#phase-121--offline-evaluation-foundations)
+
+The socket-denied suite passed **926** tests with **64** expected skips. The full
+backend suite passed **990** tests with pinned assets and disposable localhost
+PostgreSQL. All **20** guardrail outcomes and both cooldown probes passed. The frontend
+passed **59** tests and built successfully. The Phase 11 replay matched all **188**
+frozen case/scope comparisons and **96** warm request digests. Both the tests and
+replay used zero live LLM calls. Model calibration, analytics, LangGraph, LangSmith
+and skills remain later approval gates.
+
+## Phase 12.2 · Judge calibration preparation
+
+Froze five development packets and 24 synthetic holdout packets with 60 substantive
+claims. Reused the Phase 12.1 verifier and scorer. The offline preflight reproduced
+the lock byte for byte, and the 61 targeted tests passed. The holdout reserves an
+estimated **43,983 tokens** on the locked GPT-OSS-120B requests. There were zero
+live LLM calls. Reviewer adjudication and separate live approval are pending.
+[Rubric, budget and private evidence](EVALUATION.md#phase-122--judge-calibration-preparation)
+
+The approved harness recommendations are sequenced in the
+[Phase 12 plan](PHASE_12_PLAN.md) and [Phase 13 backlog](../BACKLOG.md#b13--phase-13-development-harness-safeguards).
+
+## Phase 12.2 v2 · Review findings addressed
+
+Preserved v1 and froze v2 with two additional holdout cases and more discriminating
+Judge gates. The 26-case holdout has 62 claims and reserves an estimated 51,954 tokens.
+The socket-denied preflight accepted the scripted reference and rejected all 12
+negative-control batches. All 61 targeted tests passed. The v1 lock and Advisor
+serving fingerprint matched, and zero live calls occurred. Independent adjudication
+and separate live approval remain pending. [Phase 12.2 v2 evidence](EVALUATION.md#phase-122--revised-v2-review-candidate)
+
+## Phase 12.2 · Scoped live v2 calibration
+
+The approved experiment completed 26/26 valid assessments with no retries or
+unexpected stops. Against the provisional author reference, it matched 60/62 claim
+labels but missed one critical applicability control and failed the overall
+calibration gates. It used 43,166 provider-reported tokens on the existing Groq Free
+and Global ZDR settings. Independent human adjudication remains outstanding. The
+frozen references and Advisor serving fingerprint matched. The run is closed.
+[Live evidence and failed gates](EVALUATION.md#phase-122--scoped-live-v2-calibration)
+
+## Phase 12.2 closeout
+
+Kept the frozen references and live calibration artifacts intact. Retained the
+Judge for offline experiments and deferred further calibration and live Advisor
+integration to [B14](../BACKLOG.md#b14--judge-calibration-and-advisor-integration).
+Independent human adjudication remains outstanding. The single-call Advisor
+boundary remains in place. [Evaluation closeout](EVALUATION.md#phase-122-closeout)
+
+Added the [offline RAG verification skill](../.agents/skills/offline-rag-verification/SKILL.md)
+as a thin entry point to existing checks. The skill frontmatter and all six runbook
+links validated. The targeted socket-denied suite passed 61 tests, the v2 preflight
+reproduced its lock, and the recorded assessment replay matched all frozen gate
+outcomes. The two lock digests and three live artifact digests stayed unchanged.
+The Phase 12.3 input smoke projected all 96 archived warm mock trace pairs and
+preserved unknown reported usage. Phase 12.3 can start from that projection and
+deterministic analytics after approval.
+
+## Phase 12.3 · Deterministic analytics dashboard
+
+Added the separate `/analytics` view with fixed, validated cohort snapshots and
+explicit unavailable states. The one-call Advisor and its content-free question
+diagnostics remain in place. The dashboard reads outside the Advisor worker.
+[Runbook](TECHNICAL_REFERENCE.md#analytics-dashboard) ·
+[Evaluation and browser results](EVALUATION.md#phase-123--deterministic-analytics-verification)
+
+### Performance Analyst
+
+The analytics panel now supports a deterministic chat for a selected snapshot.
+The experimental Groq adapter uses a synthetic transport to exercise
+prioritized investigations and checked comparisons. The Advisor still performs
+one evidence-bound model call per eligible turn. Live Analyst work remains
+tracked in [B15](../BACKLOG.md#b15--performance-analyst-live-pilot).
+[Verification](EVALUATION.md#phase-123--performance-analyst-verification)
+
+The isolated frozen-v1 pilot completed eight approved live requests and four
+local controls. Three usefulness scores improved, and two contextual misses
+failed the overall gate. The ledger and frozen references are preserved.
+[Live pilot results](EVALUATION.md#frozen-v1-live-analyst-pilot)
+
+### Phase 12.3 closeout
+
+The deterministic Analyst remains the serving default. The AI component stays
+available for offline experimentation, with follow-up work in
+[B15](../BACKLOG.md#b15--performance-analyst-live-pilot). Offline replay and
+browser verification passed. The dashboard and single-call Advisor provide the
+baseline for the separately scoped Phase 12.4 experiments.
+[Closeout checks](EVALUATION.md#phase-123-closeout) ·
+[Phase 12.4 scope](PHASE_12_PLAN.md#124--practical-langgraph-and-langsmith-experiments)
+
+## Phase 12.4 · LangGraph and LangSmith experiments
+
+Closed on 2026-12-10. LangGraph matched direct Python on all 12 fixtures with
+1.62 ms added warm p95 against the 10 ms target. The serving import boundary
+passed, including the deliberate violation control. Direct Python remains the
+routine evaluation path. [LangGraph measurements](EVALUATION.md#phase-124--offline-langgraph-experiment)
+
+The EU LangSmith pilot verified all 12 trace trees and 56 run records with
+14-day Base retention. The maintained LangSmith skills are installed locally,
+and the preflight migration to v2 project and rule reads passed offline.
+Automatic Advisor tracing remains disabled.
+[Hosted results](EVALUATION.md#phase-124--hosted-langsmith-experiment) ·
+[Installed skills](TECHNICAL_REFERENCE.md#offline-langsmith-tracing-rehearsal) ·
+[API migration](EVALUATION.md#langsmith-api-migration)
+
+The per-trace retention gap blocks further hosted exports. Phase 12.5 can build
+on the local skill workflows and preserved experiment evidence.
+[Backlog B16](../BACKLOG.md#b16--langsmith-per-trace-retention-verification) ·
+[Phase 12.5 scope](PHASE_12_PLAN.md#125--developer-skills-and-progressive-disclosure)
+
+## Phase 12.5 · Closeout
+
+The two recorded Judge walkthroughs reached the same verdict through the
+runbook and the skill. Both routing controls behaved as expected in the same
+shared chat. The offline suites, build, real-browser smoke and corpus-backed
+loopback checks passed, including the deliberate browser failure control. The
+resume audit confirmed the frozen evidence and serving boundary sources and
+reused the completed checks. The user's manual functional checks covered the
+Advisor, sampled citation support, dashboard, Analyst and LangSmith isolation.
+Follow-up findings are in the existing Advisor and Analyst backlog entries.
+See the [final review and fresh-checkout record](#phase-12-final-review-handoff).
+[Verification record](EVALUATION.md#phase-125--skills-trial-and-integration-verification) ·
+[Manual acceptance and limits](EVALUATION.md#manual-user-acceptance-and-phase-125-closeout)
+
+### Advisor keyboard submission
+
+The Advisor composer routes Enter through the existing Send form and keeps
+Shift+Enter for line breaks. The frontend passed 62 tests and built successfully.
+Mock-backed Chrome verified keyboard submission, blank and pending request
+handling, and the Send button with zero external page requests.
+
+### Advisor input relevance
+
+Retrieval now defaults to the current question and adds an earlier confirmed user turn
+only when it detects a follow-up cue. Bounded generation context and corrections remain
+available. Questions containing only punctuation and whitespace return 422 before
+retrieval. The Advisor prompt asks for abstention on meaningless or unidentifiable requests.
+
+The targeted offline suite passed 326 tests with two expected asset skips. On the frozen
+Phase 9.1 cases, interactive holdout Hit@5 and complete packing improved from 4/7 to 5/7
+because the dependent follow-up H06 recovered its evidence at rank one. Development
+results were unchanged. The reported two-line input used question-only retrieval with and
+without synthetic history. Mock abstention verifies the response contract.
+[Baseline procedure](EVALUATION.md#phase-91--offline-advisor-baseline)
+
+The maintainer reported that all five manual Advisor input relevance checks passed.
+This records the reported functional result. Individual prompts and outcomes were
+unavailable for this record.
+
+### Phase 12 final review handoff
+
+Review the local Phase 12 worktree, including the untracked implementation files,
+against the Phase 11 baseline `42d9c5f`. Reuse the recorded integration and manual
+acceptance evidence, plus the keyboard and input relevance checks above. The review
+follow-up protected the frozen LangSmith capture from overwrite and qualified the
+historical Judge preflight instructions. Private artifacts and dashboard snapshots
+remain in ignored local paths.
+[Integration evidence](EVALUATION.md#integration-checks-before-manual-acceptance) ·
+[LangSmith capture procedure](TECHNICAL_REFERENCE.md#offline-langsmith-tracing-rehearsal) ·
+[Offline RAG verification skill](../.agents/skills/offline-rag-verification/SKILL.md)
+
+Live operations is unpublished. Automatic publication is deferred to Phase 13.
+[Backlog B17](../BACKLOG.md#b17--phase-13-live-operations-snapshot-publication)
+
+The approved candidate was verified in a fresh local checkout from `42d9c5f`,
+including all 27 untracked source files. README setup installed the pinned
+dependencies, read the five approved PDFs in place, verified the BGE assets and
+generation tokenizer, and imported 912 chunks into a separate PostgreSQL database.
+Preflight found no overflowing chunks. The loopback proxy passed the readiness
+and disabled-inference checks. The analytics API reported all three cohorts
+missing on first start, as expected for a checkout with no published snapshots.
+
+The backend offline gate passed **993 tests** with **64 expected asset/database
+skips**. All **62 frontend tests** and the TypeScript/Vite build passed. The mock
+Chrome smoke passed with zero external page requests and **2.89 ms** snapshot
+read p95 over 30 requests. No provider inference ran.

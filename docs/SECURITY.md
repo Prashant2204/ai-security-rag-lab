@@ -132,8 +132,10 @@ clarification advice cannot bypass citation requirements. Fixed questions are ou
 
 A valid `insufficient_evidence` response yields a friendly application-controlled scope/
 evidence notice; provider, privacy, retrieval and validation failures remain genuine errors.
-Out-of-scope requests can still consume the single call. The generation model judges whether
-neighbors support a request: neither score nor provenance is a calibrated answerability gate.
+The model is instructed to abstain when the latest turn is meaningless, has no identifiable
+request or is out of scope. Those inputs can still consume the single call. The generation
+model judges whether neighbors support a request; neither score nor provenance is a
+calibrated answerability gate.
 A false/inapplicable claim with a real citation can pass mechanical validation. Code does
 not establish entailment, truth, completeness, conflict resolution or deployed compliance.
 
@@ -186,10 +188,14 @@ Exact diagnostic fields and safe troubleshooting are in the handbook, not a debu
 Loopback peer, Host, Origin and cross-site checks reject inappropriate local-service access.
 Forwarded headers grant no permission; run Uvicorn without proxy-header trust. There is no
 user authentication or hostile-local-process sandbox. Native HTTP intake is bounded before
-JSON parsing, rejects compression and has body/read/concurrency deadlines. One worker admits
-operations without a queue; cancellation/client timeout retains its slot until actual work
-ends. Health remains independent, and shutdown drains outstanding work. [API](API.md) owns
-numeric bounds and schemas rather than maintaining a second policy table here.
+JSON parsing, rejects compression and has body/read/concurrency deadlines. One Advisor
+worker admits operations without a queue. Cancellation or timeout retains its slot until
+work ends, and shutdown drains outstanding work. Health and analytics reads are independent
+of that slot. Analytics serves validated aggregate snapshots through the same local-only
+checks. The Analyst route has separate admission and read-only access to the selected
+snapshot. The mock provider gets recognized intents and allowlisted aggregate facts.
+Chat history stays in the browser, and code validates requested investigations and
+comparisons before rendering them. [API contracts](API.md#contracts)
 
 Database migrations/admin, importer and read-only serving roles are distinct. Retrieval is
 parameterized, repeatable-read/read-only, with pinned corpus/header/count/binding checks.

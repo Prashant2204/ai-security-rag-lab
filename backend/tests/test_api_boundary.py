@@ -248,6 +248,17 @@ def test_frontend_context_contract_applies_correction_and_resets(traced_api):
     ]
 
 
+@pytest.mark.parametrize("question", ["?!?\n...", "  …！？、—  "], ids=["ascii", "unicode"])
+def test_punctuation_only_question_stops_before_retrieval_and_dispatch(traced_api, caplog, question):
+    body = {"question": question, "history": [{"role": "user", "text": "How do I secure a RAG system?"}]}
+    with TestClient(traced_api.app, base_url=LOCAL_URL, client=LOCAL_PEER) as client:
+        response = client.post(QUESTION_PATH, json=body)
+    assert response.status_code == 422 and response.json() == {"error": {"code": "invalid_request"}}
+    assert traced_api.queries == [] and traced_api.calls == 0
+    worker, _ = traces(caplog)
+    assert set(worker["stages"]) == {"preflight"} and worker["calls"] == []
+
+
 @pytest.mark.parametrize('already_active', [True, False])
 def test_cooldown_blocks_before_work_or_at_final_admission(traced_api, monkeypatch, caplog, already_active):
     now = [0.0]
