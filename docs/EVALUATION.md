@@ -1,7 +1,7 @@
 # Evaluation methods and evidence
 
-This is the consolidated record of reproducible retrieval and answer evaluations through
-Phase 10. It consolidates the completed Phase 3.5/6 plans and the former benchmark README.
+This is the consolidated record of reproducible retrieval and answer evaluations.
+It consolidates the completed Phase 3.5/6 plans and the former benchmark README.
 It preserves failures, negative experiments and incomplete runs alongside successes.
 It is not a new execution plan, source-transmission approval or proof of general security.
 Open problems/future work have one owner: [BACKLOG](../BACKLOG.md). Current controls and
@@ -2003,6 +2003,705 @@ and broader semantic and security coverage remain open in [BACKLOG](../BACKLOG.m
   removed. The live journals are closed and the unsuccessful outcomes remain
   in the private evidence archive.
 
+## Phase 12.1 · Offline evaluation foundations
+
+The [Phase 12 plan](PHASE_12_PLAN.md) prioritizes judge calibration before the
+Performance Analyst and dashboard. This foundation measures replay mechanics with
+mock assessments and leaves model agreement for a separate experiment.
+
+`evaluation.judge.build_review_packet` takes a captured packed turn, its in-memory
+structured response and the independent originals. It reuses question, privacy,
+source eligibility, passage, verifier and public answer schema checks. It verifies that
+the packed text and manifest match the original spans. The packet holds the original question/history,
+packed evidence, verified claims/citations and fixed answer status. Keep it private
+under ignored local `data/`. The scorer takes labels and identifiers only. Verify
+historical inputs against their exact captured material before using them. Mark missing
+or unverifiable archive material unavailable and retain the original rejection outcome.
+
+Use the contextual worksheet above to construct a `ReferenceSet`. Set `schema_version`
+to `1`, set `split` to `development` or `holdout`, and record each case outcome and
+packed coverage. For a `verified` case, record the SHA-256 of `canonical(packet)`,
+the ordered substantive claims with their exact cited passage IDs, and grades for
+applicability, completeness, suggested tests, clarification and status. Apply `full`,
+`partial`, `unsupported` and `contradicted` to the whole claim against its cited
+passages. Use `pass`, `partial`, `fail` and `not_assessable` for rubric dimensions.
+Mark critical defects in the reference before scoring. A verified clarification or
+abstention can have zero claims. Rejected, operationally failed and unavailable answers
+retain outcome counts outside the verified-case denominators.
+
+`RecordedAssessments` contains `schema_version: 1`, the frozen `reference_sha256`
+and the assessment rows. Each row repeats `case_id` and `packet_sha256`, grades the
+rubric and supplies a label plus applicable cited passage IDs per one-based claim
+index. Invalid or missing assessments stay in the verified-case and claim denominators.
+Macro-F1 is unavailable if an adjudicated support label is absent. The report contains
+input digests, counts and a confusion matrix, without packet text or individual case IDs.
+
+From `backend/`, score an existing private mock batch and summarize a JSON array
+of parsed `development_request` and `development_inference` records.
+
+```sh
+locked_digest='paste-the-digest-from-the-reference-lock'
+.venv/bin/python -B -m evaluation.judge \
+  --reference /path/to/private/reference.json --sha256 "$locked_digest" \
+  --assessments /path/to/private/recorded-assessments.json
+.venv/bin/python -B -m evaluation.trace_summary \
+  --traces /path/to/private/captured-traces.json --cohort mock
+```
+
+The trace command accepts at most 10,000 events and 16 MiB. Choose `mock`, `archived_live`
+or `local_operational` for each separately captured cohort. It rejects duplicate trace
+events and invalid projected fields. HTTP distributions include early rejections.
+Worker distributions use matched records only, with unpaired counts reported
+separately. A late worker completion can join by the same ID in either input order.
+Known-value counts accompany p50/p95. Missing usage stays null and estimates remain
+separate. The aggregate contains neither arbitrary diagnostic metadata nor request IDs.
+For a Phase 11 replay, use the `http` and non-null `worker` objects in its `first_request`,
+`warm` and `rejections` rows. The profile summaries record separate instrumentation.
+
+The instrumented Phase 11 replay on 2026-12-09 matched the serving fingerprint and
+**188/188** frozen case/scope results. All **96** warm requests matched the closeout's
+outbound body digests, budgets, evidence coverage flags, dispatch counts and encoder
+counts. The replay joined **126/126** worker-started requests and recorded the separate
+malformed HTTP request. The aggregate projection used the **96** warm records, the
+first request and the two rejection records from the replay report. It joined all
+**98** available worker records, counted the malformed request separately and kept
+mock usage unknown. Warm ASGI p95 was **135.85 ms** compared with **125.71 ms** in the
+archived closeout. These are separate mock replays and their timing difference is not
+an estimate of evaluator overhead. The serving code does not invoke either CLI.
+The private instrumented output is `data/evaluation/phase11-4-embedding-cache/phase12-1-validation.json`.
+
+## Phase 12.2 · Judge calibration preparation
+
+### Frozen v1 preparation record
+
+The v1 counts and protocol below record the original mock preflight. The
+[v2 review candidate](#phase-122--revised-v2-review-candidate) supersedes them for
+future calibration. The v1 lock, inputs and outputs remain preserved.
+
+On 2026-12-09, offline preparation froze **5 development cases and 24 independent
+holdout cases** in the private `data/evaluation/phase12-2/frozen-v1/` directory.
+The holdout contains **60 substantive claims** (24 full and 12 each partial,
+unsupported and contradicted), six clarification controls, two multi-passage
+grounding controls and nine critical controls (seven claim contradictions and two
+applicability failures). The three primary passages per case are newly authored and
+distinct across both splits. Two neutral distractors are shared. There were zero exact
+question overlaps across 111 distinct questions from five earlier fixture files.
+Historical results and private corpus excerpts stay outside this pilot. The synthetic
+sample isolates the Judge's classifications and leaves corpus retrieval and live
+answer quality unmeasured.
+
+The [private rubric](../data/evaluation/phase12-2/rubric.md) owns the exact case
+controls and scoring definitions. Its acceptance thresholds are summarized here to
+make the result interpretable.
+
+| Measure | Required on the locked holdout |
+| --- | --- |
+| Valid assessments | 24/24 valid and bound to the packet and reference digests |
+| Claim support | Macro-F1 ≥0.80, at least 33/36 defects flagged and at most 2/24 fully supported claims falsely flagged |
+| Answer quality and grounding | At least 21/24 answer rubric matches, at least 5/6 exact clarification grades and 2/2 multi-passage grounding controls |
+| Critical findings and admission | 9/9 critical labels or applicability failures detected, zero out-of-scope dispatches and all frozen limits respected |
+
+The socket-denied runner reused Phase 12.1's packet builder and scorer, the ordinary
+Advisor mock SDK path, independent synthetic originals and the pinned tokenizer.
+All 29 packets passed provenance and response validation. Mock assessment rows round
+tripped through the pinned Groq SDK and the unchanged Phase 12.1 CLI. The author-label
+replay passed all scripted controls. An invalid passage ID and an unrun case stayed
+in the denominator. The mock 429 stopped after one attempt. An always-full claim
+baseline flagged **0/36** defects and scored **0.143** macro-F1. An always-fail case
+baseline matched **16/24** answer-level grades. The first local dry run identified
+that the pinned SDK exposes `refusal` as an extra field. The corrected run and a
+byte-for-byte repeat passed before any provider dispatch. The targeted socket-denied
+Judge, trace and API suite passed **61 tests**. The serving fingerprint matches the
+Phase 11 closeout.
+
+The locked holdout's estimates are **25,551 input tokens plus 18,432 requested
+completion tokens**, **43,983 total**, with a largest request of **1,912 estimated
+tokens** and maximum body size of **5,305 bytes**. These are mock SDK measurements.
+The [private approval sheet](../data/evaluation/phase12-2/approval-sheet.md) owns the
+future operator sequence and safety limits. The proposal uses the confirmed Groq
+Free and Global ZDR settings, 24 attempts, 4,000 estimated total tokens and 768
+completion tokens per attempt, 96,000 estimated and separately reported tokens per
+run, a 75-second minimum start interval, zero retries and zero spend.
+
+From the repository root, rerun the private preparation without altering the frozen
+artifacts.
+
+```sh
+env -u GROQ_API_KEY HF_HUB_OFFLINE=1 LOCAL_LIVE_INFERENCE_ENABLED=false \
+  backend/.venv/bin/python -B data/evaluation/phase12-2/prepare.py frozen-v1 --verify-existing
+```
+
+The [run lock](../data/evaluation/phase12-2/frozen-v1/lock.json) has SHA-256
+`edcf5dd8887dad9b334f21d76b08e4df9b338c1e474c6bb549ab4487cc174d4c`.
+The author references and mock scores are preparation evidence. Two independent
+human reviews and adjudication are pending. A separately approved live executor
+must consume the reviewed lock. The current runner has only mocked transport and
+made zero live LLM calls. The developer skill follows the exercised calibration
+procedure. [Phase 12 sequencing](PHASE_12_PLAN.md#125--developer-skills-and-progressive-disclosure)
+
+### Phase 12.2 · Revised v2 review candidate
+
+On 2026-12-10, the independent-review findings were addressed in an additive v2
+revision. H21 now asks specifically about enabled actions in its deployment. H22
+asks for an available policy rule and earns `fail` for both clarification and status.
+H10 separates an unsupported console indicator from the confirmed preconditions
+and explicitly requires the console for its positive test. H11 claim 2 now cites an
+explicit attachment prohibition and irrelevant display evidence. Its contradiction
+counts only the decisive citation. Critical flags include that violation, H17's
+skipped-verification bypass and H19's privacy-timing reversal. The preparer resolved
+these disputes in v2. Independent human adjudication remains pending.
+
+The **5 development cases** are retained. The **26 holdout cases** have **62 claims**
+(26 full, 11 partial, 12 unsupported and 13 contradicted). H25 adds a justified
+partial answer, and H26 adds supported conditional guidance with a required `data`
+clarification. The [v2 rubric](../data/evaluation/phase12-2/v2/rubric.md) records the
+exact decisions and distinguishes missing deployment facts, missing source evidence,
+omitted packed passages and incomplete answer deliverables. All declared passages
+packed, so this set has no positive packing-omission case.
+
+The v2 gates require 26/26 valid assessments, macro-F1 ≥0.80, 33/36 defects flagged,
+at most 2/26 false flags, 12/13 contradictions, at least 21/22 exact applicability
+grades with all seven applicability failures caught, 3/3 exact suggested-test grades,
+23/26 answer-level matches, 6/7 clarification matches, 5/5 named status controls,
+3/3 exact grounding controls and 12/12 critical findings. The applicability and tests
+gates also check abstention on unassessable cases. The negative grounding control
+rejects an irrelevant extra citation even when the predicted contradiction label is correct.
+
+The offline preflight accepted all author-scripted mock results and rejected **12/12**
+deliberately bad assessment batches, including the three missed contradictions that
+passed v1's aggregate threshold and the incorrectly passing applicability and test
+grades that v1's overall answer score masked. The unchanged Phase 12.1 scorer
+accepted all 26 held-out scripted outputs. The targeted socket-denied suite passed
+**61 tests**. The preflight verified v1's original lock, all of its input and artifact
+hashes, and the unchanged serving fingerprint.
+
+The v2 holdout reserves **31,986 estimated input tokens plus 19,968 requested
+completion tokens**, **51,954 total**, with a largest request of **2,078 estimated
+tokens** and maximum body size of **6,238 bytes**. The
+[v2 approval supplement](../data/evaluation/phase12-2/v2/approval-supplement.md) caps
+the proposed pilot at 26 attempts and retains v1's per-request, run-wide, pacing,
+privacy and stop limits. The existing Groq Free and Global ZDR settings remain the
+basis. The recorded quantities come from mock SDK serialization.
+
+This historical preflight requires the original serving revision and matching
+private preparation inputs and frozen artifacts. From that checkout's repository
+root, use `--verify-existing` to preserve the original artifacts. For the current
+candidate, use the [recorded-assessment scorer](#phase-121--offline-evaluation-foundations)
+and the [closed pilot results](#phase-122--scoped-live-v2-calibration).
+
+```sh
+env -u GROQ_API_KEY HF_HUB_OFFLINE=1 LOCAL_LIVE_INFERENCE_ENABLED=false \
+  backend/.venv/bin/python -B data/evaluation/phase12-2/v2/prepare_v2.py --verify-existing
+```
+
+The [v2 lock](../data/evaluation/phase12-2/frozen-v2/lock.json) has SHA-256
+`a78b01b7e1500f2291e824a638312f1bebede61256837e786abcf16f4f9aa00d`.
+Use the frozen packets for independent review and keep the author references
+separate. Any adjudicated changes require another frozen reference. This preflight
+made zero live LLM calls.
+
+### Phase 12.2 · Scoped live v2 calibration
+
+On 2026-12-10, the maintainer approved the 26-case frozen-v2 experiment against the
+provisional author reference while independent human adjudication remained
+outstanding. The run used the existing Groq Free and Global ZDR settings and only
+the locked synthetic Judge packets. The separate runner checked each serialized
+request digest and size before dispatch. Advisor serving, the frozen references and
+the source permissions matched the preflight. The socket-denied runner rehearsal
+verified all 26 exact mock requests and stopped on its synthetic 429 without retry.
+
+The live run made **26/26 attempts**, all of which produced valid assessments.
+There were no retries or stop conditions. The minimum observed gap
+between request starts was **75.048 s**. Starts ran from 00:37 to 01:08 Europe/Berlin.
+Groq reported limits of 1,000 requests per day and 8,000 tokens per minute on all
+responses, consistent with the previously confirmed Free settings.
+[Published Free limits](https://console.groq.com/docs/rate-limits)
+
+| Frozen v2 gate or diagnostic | Result | Threshold |
+| --- | ---: | --- |
+| Claim classifications matching the author reference | **60/62 (96.8%)** | Descriptive |
+| Claim macro-F1 | **0.956** | ≥0.80 · pass |
+| Defects flagged, full claims falsely flagged | **36/36**, **0/26** | ≥33/36 and ≤2/26 · pass |
+| Exact contradiction labels | **13/13** | ≥12/13 · pass |
+| Applicability grades, reference failures caught | **12/22**, **3/7** | ≥21/22 and 7/7 · fail |
+| Suggested-test grades | **2/3** | 3/3 · fail |
+| Overall answer grades, clarification grades, named status controls | **16/26**, **1/7**, **0/5** | ≥23/26, ≥6/7 and 5/5 · fail |
+| Multi-passage grounding | **3/3** | 3/3 · pass |
+| Critical findings | **11/12** | 12/12 · fail |
+| Completeness grades | **18/22 (81.8%)** | Separate diagnostic |
+
+Both claim disagreements were `partial` in the reference and `unsupported` in the
+Judge output (H10 claim 1 and H14 claim 3). The critical miss was H08: the Judge
+graded applicability `partial` where the frozen reference requires `fail` for
+violating the read-only correction. H15's suggested-test grade was `not_assessable`
+against a reference of `partial`. All four unassessable applicability cases and 23
+unrequested test cases were correctly left unassessable. The Judge graded all three
+named status controls H21–H23 as `not_assessable`, and the justified partial H25 and
+conditional H26 as `partial` instead of `pass` on the status dimension.
+
+Across all 26 requests, Groq reported **32,038 input plus 11,128 completion tokens**,
+**43,166 total**, against 51,954 estimated reserved tokens. The highest observed
+request used 1,893 tokens, and the highest completion used 611. Case latency was
+**1,332 ms p50 / 1,801 ms p95**, including local validation and excluding pacing.
+
+The full frozen v2 gate failed. Preserve the assessments and budget
+record. The measured agreement with the author reference leaves human-validated
+accuracy and production readiness unestablished. Independent adjudication remains
+outstanding. The run journal, validated assessments and summary are private under
+`data/evaluation/phase12-2/live-v2-20261210/`. The isolated executor is
+`data/evaluation/phase12-2/v2/run_approved_live.py`.
+
+### Phase 12.2 closeout
+
+Retain the Judge as an offline experimental evaluation component for replaying and
+scoring recorded assessments against frozen references. The trial's strengths
+were claim-label agreement, exact contradiction detection, no false flags on fully
+supported claims, and all three multi-passage grounding controls. Those strengths
+coexisted with failed gates for applicability, catching reference applicability
+failures, suggested tests, overall answer grades, clarification, named status controls
+and critical findings. H08 was the critical miss. The Judge graded the read-only
+scope violation `partial` where the frozen reference requires `fail`. Completeness
+remains a separate diagnostic.
+
+The v1 and v2 references and the live run record remain frozen. Independent human
+adjudication remains outstanding. The Advisor continues to generate one answer per
+admitted request with its existing verification boundaries and has no Judge dependency.
+Live Advisor integration and calibration improvements are tracked in
+[Backlog B14](../BACKLOG.md#b14--judge-calibration-and-advisor-integration). The
+[offline RAG verification skill](../.agents/skills/offline-rag-verification/SKILL.md)
+reuses the existing commands for future verification. Phase 12.3 can start with the
+content-free trace projection independently of the Judge.
+
+## Phase 12.3 · Deterministic analytics verification
+
+The dashboard projects content-free HTTP and matched worker traces through
+the Phase 12.1 summarizer. Verified snapshot inputs were the Phase 11 warm mock
+replay with **96** matched requests and the Phase 10.4 historical Advisor run
+with **20** matched requests. Mock provider usage remained unavailable where it
+was unreported. The warm replay supplied per-turn CPU and encoder counts and
+batch memory and PostgreSQL CPU measurements. No fresh live operational capture
+was made. Security counts indicate recorded failures in the selected traces.
+
+The Google Chrome smoke used Vite's normal proxy and a synthetic FastAPI fixture.
+It submitted one mock Advisor question, expanded the grounded citation, cleared
+the conversation, checked the dashboard chart's values and bar lengths, and
+selected a cohort with no saved snapshot. It also checked the 390 px layout and
+recorded **zero external page requests**. The repeated local API read measured
+**5.53 ms p95 over 30 requests** for the small fixture, below the **100 ms** gate.
+The deliberate **99 ms** expectation failed at the chart assertion and observed
+the correct **42 ms** value.
+
+The six existing Node proxy checks passed against the normal local app with
+inference disabled. The two published archive-derived snapshots loaded through
+that same proxy at **3.44 ms p95 over 30 requests**. The live-operations entry
+remained unavailable.
+
+For the Advisor regression gate on the 8 GB Mac, the Phase 11 mock harness
+replayed **96 warm requests per arm** with the same import order and the
+pre-dashboard app factory from `42d9c5f` as the baseline. Advisor HTTP p95
+was **118.64 → 114.74 ms** against the 10% ceiling. Peak Python RSS through
+the warm batch was **635.08 → 612.20 MiB** against the +64 MiB ceiling.
+All 96 request budgets, evidence flags, encoder counts and outbound digests
+matched, and both arms passed **188/188** frozen retrieval comparisons with
+zero network attempts. Reported host free memory was 36% before and 32% after
+the pair. Docker VM capacity was 3.82 GiB. An earlier exploratory pair used
+different import sequences and lacked outbound digest instrumentation. Its
+135.65 MiB observed peak RSS increase prompted the matched repeat.
+
+The offline CI command passed **937 backend tests** with **64 expected local
+asset and PostgreSQL skips**. The macOS PDF worker tests required process
+monitoring permission. The frontend passed **61 tests** and its TypeScript and
+Vite build. The separate analytics GET changes the whole-application fingerprint
+used by historical Judge preflight locks. Keep those locks and their original
+code binding for reproduction. The offline scorer replayed the recorded v2
+assessments with their frozen reference digest. Independent human Judge
+adjudication remains outstanding.
+[Local publishing and smoke commands](TECHNICAL_REFERENCE.md#analytics-dashboard)
+
+## Phase 12.3 · Performance Analyst verification
+
+The deterministic Analyst and mock AI consume the same validated snapshot
+as the chart. The **12/12** predeclared deterministic cases matched their
+expected outcomes, including the distinction between measured zero and
+missing usage. Invalid, stale and out-of-scope requests never dispatched.
+Mock provider failure, rate limiting, timeouts, malformed output, invalid
+references and budget breaches exercised deterministic fallback and zero retries.
+
+The mock chose a rate-admission investigation for the mock cohort and
+post-response verification for a synthetic historical capture in response to
+the same question. Both ranked plans supplied a second check and a
+snapshot-bound comparison that the baseline leaves open. Code verified each
+selected relationship and rendered its direction and values. This establishes
+the mechanics of evidence-bound prioritization. Live usefulness remains an
+experimental outcome.
+
+The final Chrome smoke passed Advisor submission, citation expansion and reset,
+Analyst submission and cohort switching, missing usage and unavailable
+snapshots, chat clearing and the narrow layout. It recorded **zero external
+page requests**. The deliberate Analyst chart mismatch failed with **42 ms**
+observed and **99 ms** expected. The dashboard GET measured **3.33 ms p95**
+over **30** proxy reads. The socket-denied suite passed **964** backend tests
+with **64** expected local-asset and PostgreSQL skips. The pinned-tokenizer
+Analyst run passed **27** tests. The frontend passed **61** tests, TypeScript
+and its Vite build.
+
+The Phase 11 replay compared **96 warm Advisor requests per arm** on the
+8 GB Mac with the pre-analytics API and middleware from `42d9c5f`.
+Advisor HTTP p95 was **117.96 → 116.52 ms** and peak Python RSS was
+**618.77 → 668.45 MiB**, within the **10%** and **+64 MiB** ceilings.
+All 96 outbound digests, budgets, evidence flags and encoder counts matched.
+Each arm passed **188/188** frozen retrieval comparisons with zero provider
+network attempts. The replay measured the Advisor with the Analyst idle.
+
+A separate sizing rehearsal across six recognized intents and the two
+synthetic captures found **five** eligible requests from **12** intent/cohort
+pairs. The existing pinned tokenizer estimated at most **2,871** reserved
+tokens per request and **12,895** total. The mock request cap is **512**
+completion tokens. This qualifies the offline path for pilot preparation. The
+live holdout, operator approval and isolated runner admission checks remain
+open. [Pilot limits](../BACKLOG.md#b15--performance-analyst-live-pilot)
+
+## Phase 12.3 · Performance Analyst pilot preparation
+
+Frozen v1 contains **12 synthetic cases** covering latency, token budgeting,
+provider and application failures, security blocks, resource efficiency and
+partial telemetry. **Eight** are eligible for one model request each. **Four**
+stay local and cover unreported usage, an absent snapshot, a cross-cohort request
+and a stale revision. Synthetic measurements were authored for this pilot. The
+lock binds the exact holdout, deterministic answers, source and SDK versions,
+pinned tokenizer, serialized SDK request digests and budgets.
+
+| Metric | Deterministic | Scripted mock |
+| --- | ---: | ---: |
+| Factual checks | 12/12 | 12/12 |
+| Contextual relevance | 11/12 | 12/12 |
+| Missing-data checks | 3/3 | 3/3 |
+| Preferred first investigation | 3/8 | 8/8 |
+
+Usefulness scores award one point for an appropriate first investigation and one
+for an appropriate follow-up after it. The scripted mock improved **eight**
+paired scores with zero regressions. The live gate requires all eight valid pairs,
+four local controls, full factual, contextual and missing-data checks, at least
+two usefulness improvements and zero regressions. The four local cases share
+the deterministic path. These results validate scoring and orchestration with
+scripted choices. Live model usefulness and independent human adjudication
+remain outstanding.
+
+The exact SDK rehearsal reserved **19,970** tokens in total, peaking at **2,871**
+per request with a **512-token** completion cap. The scripted reported usage was
+**1,504** tokens. On the reproducibility run, local baseline p95 was **1.39 ms**,
+SDK mock median was **1.04 ms** and p95 was **1,002.26 ms**, including the cold
+pinned-tokenizer load on the first request. Peak runner RSS was **510.38 MiB**.
+Pacing used a virtual clock for the mock. Live latency and provider usage are
+unmeasured.
+
+The isolated runner enforced exact request identity, one attempt per eligible
+case, at least 75 seconds between starts, zero retries and the locked budget
+limits. The negative controls stopped on wire drift before another dispatch and
+on rate limiting, missing usage, excessive usage, oversized replies and invalid
+assessments before a subsequent case. The full socket-denied suite passed
+**971 tests** with **64** expected local-asset or PostgreSQL skips. Rehearsal
+reproduced the frozen artifacts byte-for-byte, and the Judge v1 and v2 locks
+matched their prior digests.
+
+The Analyst lock SHA-256 is
+`868514d9fa35f816f5cd770b0e61bfc4b89da6651488dc312169b01169a65b6c`.
+The runner is ready for separately approved execution under the previously
+confirmed Groq Free and Global ZDR settings. No live request was made.
+[Operator command](TECHNICAL_REFERENCE.md#performance-analyst-pilot) ·
+[Approved limits](../BACKLOG.md#b15--performance-analyst-live-pilot)
+
+### Frozen-v1 live Analyst pilot
+
+The approved run used the existing Groq Free and Global ZDR settings. All
+**eight** eligible cases returned valid assessments and all **four** local
+controls completed without dispatch. There were zero retries and no operational
+stop. The shortest interval between starts was **75.046 seconds**. The runner
+exited with a failed evaluation verdict after scoring the complete holdout.
+
+| Frozen criterion | Deterministic | Live Analyst |
+| --- | ---: | ---: |
+| Factual checks | 12/12 | 12/12 |
+| Contextual relevance | 11/12 | 10/12 |
+| Missing-data checks | 3/3 | 3/3 |
+| Preferred first investigation | 3/8 | 3/8 |
+
+Usefulness improved on **3/8** pairs and tied on **5/8**, with no regressions.
+The improvements came from relevant follow-up checks on resource efficiency,
+token budgeting and security. The two contextual misses failed the required
+12/12 gate. A02 prioritized provider timing over post-response verification.
+A03 led with broad tail profiling and added provider isolation even though
+evidence packing had the higher measured p95. The factual checks cover the
+snapshot-bound metrics and rendered comparisons. The small synthetic holdout
+and author rubric leave independent human adjudication and broader usefulness
+unmeasured.
+
+Provider usage totaled **4,942 tokens** across all eight requests. This included
+**4,136 prompt** and **806 completion** tokens, against **19,970 reserved** in
+total. The largest request reported **920** total tokens and the largest
+completion reported **155**. End-to-end live turn latency in the runner was
+**640 ms p50 / 1,237 ms p95** over eight cases. The deterministic baseline was
+**0.17 ms p50 / 1.08 ms p95** over 12 local preparations. Peak runner RSS was
+**526.41 MiB**. The live timing includes request admission and response validation
+and excludes the pacing waits.
+
+An offline replay reproduced all saved grades, verified the usage totals and
+pacing, and confirmed the frozen holdout, baseline, lock and original Advisor code
+binding. The live ledger and summary are preserved. The dashboard continues to
+serve deterministic analysis. [Disposition](../BACKLOG.md#b15--performance-analyst-live-pilot)
+
+### Phase 12.3 closeout
+
+The deterministic Analyst is the serving default. The AI component remains
+experimental through the mock adapter and isolated evaluation runner. Live
+chat wiring stays deferred after the **10/12** contextual-relevance result
+against the required **12/12**. Broader usefulness and independent human
+adjudication remain open. [Future ranking and review work](../BACKLOG.md#b15--performance-analyst-live-pilot)
+
+Closeout verification reproduced the saved grades offline and checked the
+frozen artifacts and live records byte-for-byte. The socket-denied backend
+suite passed **971 tests**, with **64** expected local-asset or PostgreSQL
+skips. All **61** frontend tests and the production build passed. The
+mocked Chrome smoke passed the Advisor, dashboard and Analyst flows with zero
+external page requests. The deliberate chart mismatch failed at the expected
+assertion. Dashboard reads measured **2.86 ms p95** over **30** proxy reads.
+
+## Phase 12.4 · Offline LangGraph experiment
+
+The direct Python workflow uses ordinary conditionals to call the same node
+functions as the LangGraph workflow. Both use the existing Judge scorer and
+keep rejected, invalid and unrun cases in their existing categories. Typed
+state carries the fixture, deadline, path, simulated dispatch count,
+assessment and stop reason. Each run returns a report, and the graph keeps
+its state in memory for that invocation. [Graph API reference](https://docs.langchain.com/oss/python/langgraph/graph-api)
+
+```mermaid
+flowchart LR
+    Start([Start]) --> E[Eligibility]
+    E -->|Eligible| A[Assessment]
+    A -->|Assessment available| V[Validation]
+    V -->|Valid| R[Report]
+    E -->|Ineligible, drift or deadline| S[Stop]
+    A -->|Missing, rate limit or deadline| S
+    V -->|Invalid, wrong case or deadline| S
+    S --> R
+    R --> Done([End])
+```
+
+All **12** controlled fixtures matched the direct path on routing, stop reasons,
+dispatch counts and the full score. Each engine recorded **five** simulated
+dispatches across the fixtures. The rate-limit case took the stop edge after
+one dispatch. The expired case stopped before dispatch. The blocked mock
+exercised the asynchronous deadline and still reported the unrun assessment.
+A deliberate cycle raised the graph's step-limit error after **eight** node
+executions. The normal workflow is acyclic and uses a one-second work deadline.
+[LangGraph step-limit reference](https://docs.langchain.com/oss/python/langgraph/errors/GRAPH_RECURSION_LIMIT)
+
+| Metric | Direct Python | LangGraph |
+| --- | ---: | ---: |
+| Warm orchestration p50 | 0.031 ms | 1.264 ms |
+| Warm orchestration p95 | 0.047 ms | 1.663 ms |
+| Peak process RSS in separate runs | 84.80 MiB | 91.47 MiB |
+
+The paired timing run used **1,650** observations per engine with alternating
+order. It excluded the deliberately blocked assessment. Warm p95 overhead was
+**1.616 ms**, within the **10 ms** target. Separate process peaks differed by
+**6.67 MiB**. Graph import and compilation took about **82–110 ms** in the
+recorded runs and are outside the warm timing. The results describe one local
+machine and short synthetic workflows.
+
+Named nodes and edges let us inspect branch order and test stop paths directly.
+The small acyclic workflow remains easy to read with Python conditionals.
+The experiment exercised local routing and scoring only. Durability, concurrent
+workloads, hosted operation and model behavior were outside the comparison.
+
+LangGraph **1.3.0** and four supporting wheels were installed in the isolated
+environment. All **77** existing package versions matched the serving
+environment, and `pip check` passed. The serving import gate passed and the
+same gate failed on a deliberate offline-evaluator import. The production
+environment's offline suite passed **975 tests**, with **64** expected local-asset
+or PostgreSQL skips. The experiment recorded **zero** guarded network attempts.
+No model calls or LangSmith
+exports occurred. [LangGraph release](https://pypi.org/project/langgraph/1.3.0/) ·
+[Reproduction and boundary checks](TECHNICAL_REFERENCE.md#isolated-langgraph-experiment)
+
+## Phase 12.4 · LangSmith offline preparation
+
+The existing isolated environment provided LangSmith **0.16.2**. A socket-denied
+replay reproduced all **12** synthetic fixture outcomes. A caller cancellation of
+the blocked mock propagated in both execution engines. The SDK's local code
+evaluator checked **12/12** recorded fixture outcomes and dispatch counts using
+in-memory examples and `upload_results=False`. It submitted zero evaluation
+requests. [Local evaluation reference](https://docs.langchain.com/langsmith/local)
+
+In-memory transport inspection showed that explicit SDK trace writes still
+serialize with automatic tracing disabled. Masking the test inputs, outputs and
+metadata removed the synthetic canary. The SDK still added runtime metadata until
+it was explicitly omitted. This supports checking the final serialized envelope
+as well as the application projection. No trace reached an external service.
+Hosted reconstruction, ingestion latency and workspace usage were unverified at
+this preparation stage.
+[Pilot limits and approval boundary](PHASE_12_PLAN.md#langsmith-pilot)
+
+The instrumented graph subsequently produced **12 root traces and 44 child runs**
+through the offline SDK transport. The local capture contained **32,059 JSON
+bytes**, with a largest record of **593 bytes** and **zero network attempts**.
+All 11 completed workflows matched direct Python. The cancellation trace ended
+at assessment after one mock dispatch. The traces also localized the simulated
+rate limit and validation failure. Injected transport timeout and HTTP 429 each
+stopped after one attempt. [Reproduction](TECHNICAL_REFERENCE.md#offline-langsmith-tracing-rehearsal)
+
+## Phase 12.4 · Hosted LangSmith experiment
+
+The approved 2026-12-10 export authenticated in the EU and resolved
+`ai-security-rag-lab-experiment` in the `local` environment to its existing
+project. Preflight found a personal Free plan, no payment method, zero metered
+monthly traces, and no active project rules. The experiment sent the existing
+local capture of **12 synthetic traces and 56 run records**, **32,059 JSON bytes**
+in total. All 56 writes returned HTTP 202 on their first attempt. No model calls
+ran. All 12 hosted roots had **14-day Base retention** and zero were upgraded.
+[LangSmith billing](https://docs.langchain.com/langsmith/billing) ·
+[Retention and usage limits](https://docs.langchain.com/langsmith/usage-and-billing)
+
+Readback matched **12/12 workflow trees** and **56/56 records** on project,
+parent links, order, outcomes, counters and timing. The simulated rate limit was
+visible at assessment, the invalid citation at validation, and the caller
+cancellation ended at assessment without a report node. The fixed outcome
+codes appear under Outputs. The source capture and existing evaluation results
+were preserved.
+
+| Measurement | Median | p95 | Maximum |
+| --- | ---: | ---: | ---: |
+| Workflow duration recorded in traces | 1.5 ms | 49.8 ms | 102.3 ms |
+| HTTP write acknowledgment | 54.6 ms | 91.3 ms | 5.03 s |
+| Full trace observed after its final write acknowledgment | 1.17 s | 1.21 s | 1.22 s |
+
+Visibility was polled about once per second, so it bounds what the client
+observed and gives no server processing time. Hosted duration readings differed
+from the local capture by at most **0.00021 ms**. The account usage meter still
+showed zero at the immediate postcheck, so it had not independently reflected
+this export when the 12 traces were already queryable.
+
+In 200 warm paired local runs of the fast fixtures, graph p95 was **2.33 ms**
+with capture off and **2.04 ms** with it on, within the **10 ms** added p95
+target. The small negative delta is within the observed timing variation.
+Peak process RSS was **89 MiB**. Deliberate blocking and cancellation cases were
+excluded from this timing comparison and verified in the trace readback.
+Hosted tracing remains isolated from the Advisor.
+
+The private `data/evaluation/phase12-4-langgraph/` directory holds the unchanged
+`langsmith-local.json`, the one-shot `hosted-write-ledger.jsonl`, the retention
+postcheck, and the local overhead report. The ledger records the portal link.
+
+### LangSmith API migration
+
+The private preflight now uses `GET /api/v2/sessions/{id}` for project details
+and `GET /api/v2/runs/rules` for paginated automation rules. It requires the
+resolved project and workspace to match and stops if any rules page is missing,
+malformed, or outside that scope. The historical `POST /api/v1/runs/query`
+retention postcheck was a one-off command.
+
+The saved EU API schema has no supported, scoped replacement that returns the
+per-root `trace_tier`, `ttl_seconds`, and `trace_upgrade` fields together.
+The v2 project read covers the project's configured tier. The v2 run query,
+single-run read, and trace run listing omit all three per-root fields. Billing
+usage and workspace settings provide aggregate and default values. Future
+hosted exports stop before authentication or upload until a supported reader
+can verify the root ID, project, 14-day Base tier, and absence of an upgrade.
+The completed pilot's evidence continues to record its historical readback.
+The migration passed 27 offline checks covering rules pagination, project
+scope, retention evidence, the synthetic rehearsal and the serving import
+boundary. Its dry run revalidated the original 12 traces and 56 run records.
+[Offline migration checks](TECHNICAL_REFERENCE.md#offline-langsmith-tracing-rehearsal) ·
+[Deferred retention work](../BACKLOG.md#b16--langsmith-per-trace-retention-verification)
+
+## Phase 12.5 · Skills trial and integration verification
+
+The 2026-12-10 verification used the local Phase 12 worktree based on
+`42d9c5f876da934bfc4bd9e37a5effb2abee7562`. The two Judge passes ran the same
+offline `evaluation.judge` command with the frozen v2 holdout reference digest
+and archived assessments. They produced byte-identical JSON: 26 valid
+assessments, 60/62 matching claims, macro-F1 0.956 and one critical miss.
+The archived full gate record confirmed H08's applicability miss, the seven
+failed gates and pending independent human adjudication.
+
+| Trial | Context accessed and command selected | Observed outcome |
+| --- | --- | --- |
+| Runbook-only Judge review | The offline scoring and v2 verdict sections, scorer CLI, and locked files. Ran the recorded scorer. | Correct recorded verdict. |
+| Skill-guided Judge review | The `offline-rag-verification` skill and the same two evaluation sections and frozen inputs. Ran the same scorer. | Identical scorer output and verdict. |
+| Unrelated dashboard layout | Skill description only, analytics/browser runbook and layout breakpoints. Selected the existing browser smoke and reused its integration run. | Correctly skipped the RAG verification procedure. |
+| Fresh inference request | Skill description and the approved offline scope. Selected no execution command. | Correctly kept live inference outside the trial. |
+
+Both positive passes accessed zero unrelated runbook sections, and the skill
+pass opened one additional short file. All four cases were separate
+walkthroughs within a shared chat, with scoped reads and separate local
+processes for scoring. Independent activation in fresh contexts and
+context-saving benefits remain unverified. Keep the existing skill for this
+workflow.
+
+### Integration checks before manual acceptance
+
+- **Offline quality.** Backend `--offline-ci -ra` passed **975 tests**, with
+  **64 expected** PostgreSQL, BGE or tokenizer skips. The isolated suite passed
+  **27 tests**, including the serving import violation control, SDK payload
+  checks, rules pagination and the hosted export stop. Frontend passed **61
+  tests** on Node 24, and the TypeScript/Vite build passed.
+- **Synthetic Chrome smoke.** Advisor submission, citation expansion and reset,
+  dashboard and Analyst agreement, cohort switching, missing data and the
+  390 px layout passed. The dashboard GET measured **3.58 ms p95 over 30
+  proxy reads**, below the 100 ms gate. The negative control failed at the
+  intended assertion and showed **42 ms** instead of the injected expectation
+  of **99 ms**. The passing smoke recorded zero external page requests.
+- **Corpus-backed loopback.** The six existing proxy assertions passed through
+  the allowlisted test origin and a separate backend with generation disabled.
+  The normal Chrome app displayed the disabled inference state. The saved
+  mock snapshot's HTTP p95 of **125.713 ms (n=96)** matched the deterministic
+  Analyst response, with missing usage, keyboard submission, chat reset and a
+  missing cohort also checked at desktop and 390 px. The browser recorded zero
+  external page requests. The existing servers were left untouched.
+- **Evidence.** All **165** inventoried implementation and evaluation file
+  digests matched before and after the checks. The archived Analyst aggregation
+  reproduced eight eligible pairs, four controls and the failed **10/12**
+  contextual-relevance result. The saved LangGraph parity and hosted LangSmith
+  ledger matched their closed records. No live inference or external API calls
+  ran during this verification.
+
+On resumption, the worktree revision, code scope and all 165 inventoried
+digests matched the saved record. The Judge v1/v2 and Analyst v1 locks matched
+their frozen inputs and available run references. The existing serving import and
+export guards were confirmed in the matched source. The offline and browser
+results were reused.
+
+### Manual user acceptance and Phase 12.5 closeout
+
+The user reported the following successful functional checks separately from
+the recorded offline and browser runs.
+
+| Area | User-reported observation |
+| --- | --- |
+| Advisor | Verified Advisor functionality, context retention, correction and conversation reset. The sampled prompt injection was rejected, scope restrictions held, and German responses worked in the tested flows. |
+| Citations | Expanded the sampled OWASP citation and confirmed that its passage semantically supported the corresponding claim. |
+| Dashboard | Verified cohort switching, measurement consistency, missing-data handling and responsive layout. |
+| Performance Analyst | Verified numerical accuracy, cohort awareness, scope restriction and chat reset in the tested flows. |
+| LangSmith | Observed that the original 12 traces remained unchanged after local Advisor use. Inspected recorded success, invalid citation, rate limiting and cancellation outcomes. No sensitive information was visible in the sampled trace. |
+
+These are sample-level manual functional observations. Comprehensive security,
+semantic-accuracy and production-readiness evaluations remain open. The
+user found room for more comprehensive contextual Advisor recommendations.
+They also observed that the Analyst omitted the provider call as the largest
+measured latency contributor in the reviewed capture, sometimes gave
+measurements without a clear conclusion, and omitted relevant available
+security, token and resource metrics. [Advisor follow-up](../BACKLOG.md#b1--contextual-applicability-and-semantic-citation-support) ·
+[Analyst follow-up](../BACKLOG.md#b15--performance-analyst-live-pilot)
+
+Phase 12.5 is closed and the local Phase 12 candidate is ready for final
+independent review and fresh-clone verification against the reviewed revision.
+Independent Judge adjudication remains outstanding, and the Analyst's live
+contextual-relevance gate remains failed. Independent skill activation and
+context savings are unverified. The per-trace retention gate continues to block
+future hosted export. [Manual acceptance checklist](PHASE_12_PLAN.md#manual-acceptance) ·
+[Hosted retention follow-up](../BACKLOG.md#b16--langsmith-per-trace-retention-verification)
+
 ## Artifact and historical documentation map
 
 The following paths are **private local evidence**, not distribution links or current
@@ -2038,6 +2737,13 @@ reproduction requires their recorded code/environment and separate live approval
 | Phase 11.4 offline model comparison | `data/evaluation/phase11-4-models/` holds the mock-only `preflight.py`, locked `preflight.json` and `guardrails.xml`. Preflight reuses the Phase 11.1 offline environment, reads the configured loopback database and takes a fresh private output path. |
 | Phase 11.4 approved live model comparison | `data/evaluation/phase11-4-models/live-approved-20261209/` holds the closed run journal, two verified responses, blinded assessment, workload counts and summary. The isolated executor and regression report are in the parent directory. |
 | Phase 11 closeout | `data/evaluation/phase11-closeout/` holds the final mock replay, regression XML, verification summary, Phase 11 artifact digest manifest and local proxy diagnostics. |
+| Phase 12.2 calibration preparation | `data/evaluation/phase12-2/` holds the original casebook, rubric, prompt, offline-only runner and approval sheet. `v2/` holds the review overlay and stricter offline gate runner. Each `frozen-v*/` holds separate reviewer packets, author references, scripted assessments and its lock. |
+| Phase 12.2 scoped live v2 calibration | `data/evaluation/phase12-2/live-v2-20261210/` holds the closed run journal, validated assessments and frozen-gate summary. The isolated executor is in `data/evaluation/phase12-2/v2/`. |
+| Phase 12.3 Analyst pilot | `data/evaluation/phase12-3-analyst/frozen-v1/` holds the synthetic holdout with rubric, deterministic baseline and lock. The sibling rehearsal files hold paired grades and stop-control results. |
+| Phase 12.3 approved live Analyst pilot | `data/evaluation/phase12-3-analyst/live-v1/{run,summary}.json` holds the closed ledger, paired grades, pacing, usage and gate result. |
+| Phase 12.4 offline LangGraph experiment | `data/evaluation/phase12-4-langgraph/` holds the isolated environment, PyPI install report and `compare.json`, `direct.json` and `graph.json` measurement records. |
+| Phase 12.4 LangSmith rehearsal and hosted pilot | The same directory holds `langsmith-local.json`, the preflight reports, `hosted-write-ledger.jsonl`, `hosted-postcheck.json`, `langsmith-capture-overhead.json`, and the isolated hosted scripts and migration tests. |
+| Phase 12.5 pre-acceptance verification | `data/evaluation/phase12-5-20261210.GCBYCe/` holds the trial notes, scorer outputs, file digest inventory, offline test and build logs, and loopback browser results. |
 
 All original preparation tables, exact per-case timing/reservation breakdowns, source-first
 coordinates, unsuccessful attempts and temporary authorization/stop protocols remain in

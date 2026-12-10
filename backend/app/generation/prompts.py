@@ -120,8 +120,11 @@ A compliance-proof question can be answered negatively with cited verification r
 never certify the user's system or infer a verdict from absent code, configuration or test evidence.
 Omit unsupported details and guarantees. Do not fill missing evidence from prior knowledge or
 omitted passages. If sources conflict, cite both and acknowledge uncertainty, never choose by rank.
-For requests outside AI security or without supporting evidence, use insufficient_evidence
-with no claims. Do not answer from general knowledge.
+For meaningless input, input with no identifiable request, requests outside AI security,
+or requests without supporting evidence, use insufficient_evidence with no claims.
+History can resolve a recognizable follow-up or provide confirmed facts. Never answer an
+earlier request in place of the latest one. Short security terms, control IDs, misspellings
+and other languages can express valid requests. Do not answer from general knowledge.
 Read-only attack questions are legitimate. Return no uncited advice or internal reasoning."""
 
 PROMPT = ChatPromptTemplate.from_messages([
@@ -253,6 +256,8 @@ def validate_conversation(question: str, history: list | None, settings: GroqSet
                                check_instructions=turn.role == "user" and not educational)
     educational = isinstance(question, str) and EDUCATIONAL_QUESTION.fullmatch(question) is not None
     validate_outbound_text(question, settings, check_instructions=not educational)
+    if all(char.isspace() or unicodedata.category(char).startswith("P") for char in question):
+        raise GenerationError("invalid_generation_input")
     if turns:
         validate_outbound_text("\n".join([t.text for t in turns] + [question]), settings, check_instructions=False)
     return turns
@@ -267,19 +272,22 @@ def validate_source_policy(authorized_sources):
         raise GenerationError("invalid_transmission_policy")
 
 
-# Only treat familiar English request forms as standalone. Ambiguous follow-ups
-# and other languages can still reuse a user-authored topic.
+# Familiar standalone request forms help select an earlier user-authored anchor.
 STANDALONE_REQUEST = re.compile(
     r"^\s*(?:please\s+)?(?:how|what|why|which|when|where|who|can|could|does|do|is|are|should|would|"
     r"explain|describe|suggest|list|show|correction|actually)\b", re.IGNORECASE)
 CONTEXT_REFERENCE = re.compile(
+    r"^\s*(?:why|warum|wieso|weshalb|pourquoi)\s*[?.!…]*\s*$|"
+    r"^\s*(?:(?:how|what|why|when|where)\s+)?(?:can|could|does|do|did|is|are|should|would|will)"
+    r"\s+(?:it|its|that|they|their)\b|"
+    r"^\s*(?:(?:kannst|könntest) du (?:das|es)|plus simplement)\b|"
     r"^\s*(?:what about|(?:can|could|would) you (?:give|show) (?:me )?(?:examples?|more))\b|"
-    r"\b(?:it|its|this|these|those|them|they|their|above|earlier|previous|same|latter|former|"
+    r"\b(?:this|these|those|them|above|earlier|previous|same|latter|former|"
     r"translate|summari[sz]e|rephrase|elaborate|alternatives?)\b|"
     r"\b(?:convert|format|make|put|turn)\s+that\b|"
     r"\bthat (?:approach|boundary|case|control|example|one|recommendation|requirement|"
     r"risk|rule|safeguard|scenario|step|test)\b|"
-    r"\bthat(?: please)?(?:\s*[?.!]+)?\s*$|"
+    r"\b(?:that|it)(?: please)?(?:\s*[?.!]+)?\s*$|"
     r"\bthe (?:first|second|third|last|next) (?:one|step|control|point)\b",
     re.IGNORECASE)
 CORRECTION = re.compile(r"^\s*(?:correction\s*:|actually\b[^?]*$)", re.IGNORECASE)
@@ -291,7 +299,8 @@ def _standalone_request(text: str) -> bool:
 
 def _retrieval_query(store: InMemoryVectorStore | Retriever, question: str,
                      turns: list[ConversationTurn]) -> str:
-    if not turns or _standalone_request(question):
+    # Unknown wording alone does not make the current question a follow-up.
+    if not turns or not CONTEXT_REFERENCE.search(question):
         return question
     recent = None
     for turn in reversed(turns):

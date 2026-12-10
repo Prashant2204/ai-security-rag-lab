@@ -17,6 +17,8 @@ from .schemas import ErrorDetail
 MAX_BODY_BYTES = 65536
 BODY_DEADLINE_SECONDS = 5.0
 MAX_QUESTION_REQUESTS = 4
+ANALYST_PATH = "/api/v1/analytics/analyst"
+MAX_ANALYST_BODY_BYTES = 4096
 _HTTP_ERROR_CODES = frozenset(get_args(ErrorDetail.model_fields["code"].annotation))
 _question_trace: ContextVar[dict | None] = ContextVar("question_trace", default=None)
 
@@ -130,6 +132,7 @@ class RequestBoundary:
     def __init__(self, app):
         self.app = app
         self.questions = 0
+        self.analyst_busy = False
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -147,18 +150,23 @@ class RequestBoundary:
             await send(message)
 
         question = _is_question(scope)
+        analyst = scope["method"] == "POST" and scope["path"].rstrip("/") == ANALYST_PATH
+        body_limit = MAX_ANALYST_BODY_BYTES if analyst else MAX_BODY_BYTES
         admitted = False
         try:
-            if question:
-                if self.questions >= MAX_QUESTION_REQUESTS:
+            if question or analyst:
+                if (question and self.questions >= MAX_QUESTION_REQUESTS) or (analyst and self.analyst_busy):
                     return await error_response(503, "service_busy")(scope, receive, safe_send)
-                self.questions += 1
+                if question:
+                    self.questions += 1
+                else:
+                    self.analyst_busy = True
                 admitted = True
                 headers = scope.get("headers", [])
                 lengths = [v for k, v in headers if k.lower() == b"content-length"]
                 if len(lengths) > 1 or lengths and not re.fullmatch(rb"[0-9]{1,10}", lengths[0]):
                     return await error_response(400, "invalid_request")(scope, receive, safe_send)
-                if lengths and int(lengths[0]) > MAX_BODY_BYTES:
+                if lengths and int(lengths[0]) > body_limit:
                     return await error_response(413, "request_body_too_large")(scope, receive, safe_send)
                 types = [v for k, v in headers if k.lower() == b"content-type"]
                 encodings = [v for k, v in headers if k.lower() == b"content-encoding"]
@@ -174,7 +182,7 @@ class RequestBoundary:
                         if message["type"] == "http.disconnect":
                             return
                         chunk = message.get("body", b"")
-                        if len(body) + len(chunk) > MAX_BODY_BYTES:
+                        if len(body) + len(chunk) > body_limit:
                             return await error_response(413, "request_body_too_large")(scope, receive, safe_send)
                         body.extend(chunk)
                         if not message.get("more_body", False):
@@ -207,4 +215,7 @@ class RequestBoundary:
                 await error_response(500, "internal_error")(scope, receive, safe_send)
         finally:
             if admitted:
-                self.questions -= 1
+                if question:
+                    self.questions -= 1
+                else:
+                    self.analyst_busy = False

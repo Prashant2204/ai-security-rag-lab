@@ -90,10 +90,19 @@ def test_fixed_system_prompt_top_five_order_and_local_provenance(store, monkeypa
     ("Can downloading a model cause security problems?", None),
     ("Please explain model download security.", None),
     ("Can I make sure that downloaded models are safe?", None),
+    ("What events should an AI service log about the way it filters content?", None),
+    ("Chocolate cake", None),
+    ("RAG", None),
+    ("promt injction", None),
+    ("Wie schütze ich eine RAG-Anwendung vor Prompt Injection?", None),
+    ("如何防止提示注入？", None),
     ("What other controls address that boundary?", "Correction: it can create tickets but cannot deploy."),
     ("Could you give me examples?", "Correction: it can create tickets but cannot deploy."),
     ("Can you turn that into a checklist?", "Correction: it can create tickets but cannot deploy."),
     ("Could you make that safer?", "Correction: it can create tickets but cannot deploy."),
+    ("Does that apply to requests too?", "Correction: it can create tickets but cannot deploy."),
+    ("Why?", "Correction: it can create tickets but cannot deploy."),
+    ("Warum?", "Correction: it can create tickets but cannot deploy."),
 ])
 def test_search_uses_latest_question_and_only_needed_confirmed_context(store, question, expected_anchor):
     history = [
@@ -108,6 +117,17 @@ def test_search_uses_latest_question_and_only_needed_confirmed_context(store, qu
     assert store.embedding.queries == [expected]
     data = json.loads(prepared["messages"][1].content)
     assert data["question"] == question and data["history"] == history
+
+
+def test_exact_control_id_is_searched_unchanged_with_history(store):
+    question = "MS-2.7-005"
+    store.store["chunk-4"]["metadata"]["control_ids"] = [question]
+    prepared = prompts.prepare_request(
+        store, question, SETTINGS, authorized_sources=POLICY,
+        history=[{"role": "user", "text": "How do I validate external input?"}],
+    )
+    assert store.embedding.queries == [question]
+    assert prepared["citations"]["E1"]["chunk_id"] == "chunk-4"
 
 
 def test_oversized_context_is_omitted_but_oversized_question_still_fails(store):

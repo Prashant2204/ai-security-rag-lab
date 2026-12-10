@@ -21,6 +21,16 @@ specialized workflows to a different application or bundled claims with unsuppor
 conditions and outcomes. The verifier checks citation identity and provenance.
 Whether a passage supports the whole claim in context still requires manual review.
 [Measured results](docs/EVALUATION.md#phase-104--live-results-and-phase-10-decision)
+Phase 12.1 adds an offline scorer for adjudicated references and mock assessments.
+Phase 12.2 v2 matched most claim labels but failed the live calibration gates on the
+provisional author reference. Independent human adjudication remains outstanding.
+[Phase 12.2 live results](docs/EVALUATION.md#phase-122--scoped-live-v2-calibration) ·
+[Deferred Judge work](#b14--judge-calibration-and-advisor-integration)
+
+Phase 12.5 manual acceptance found room for more comprehensive contextual
+recommendations. Include coverage of relevant, supported controls in the same
+claim-level review.
+[Manual observations](docs/EVALUATION.md#manual-user-acceptance-and-phase-125-closeout)
 
 Completion requires claim-level review on independent cases showing that advice
 respects original user constraints, corrections and source conditions, including
@@ -141,6 +151,9 @@ records. A future proposal needs an observed workload benefit and a quality and
 security gate. External limits, competing usage and unreported quota buckets still
 constrain the single 120B call. Cooldown expiry cannot guarantee provider admission.
 [Phase 11 decisions and limits](docs/EVALUATION.md#phase-11-closeout)
+The Phase 12.1 aggregate projection uses the existing content-free traces. The AI
+Performance Analyst and dashboard follow judge calibration.
+[Evaluation foundations](docs/EVALUATION.md#phase-121--offline-evaluation-foundations)
 
 ## B8 — Extraction fidelity, publication recovery and retained data
 
@@ -177,10 +190,9 @@ expand it, invent a corrected notice or assume a source license is project autho
 
 ## B10 — Agent Skills and Progressive Context Disclosure
 
-**Status: future exploration, not approved implementation.** Our existing AGENTS.md,
-project documentation, reusable scripts and independent review workflows already apply
-related principles. Explore only where repetition or product requirements establish value;
-this item does not add a skill, dependency, MCP connection or application capability.
+**Status: offline RAG verification skill available.** The Phase 12 plan owns the
+repository-scoped skill and links to its runbooks. The broader items below remain
+exploratory until repetition or a product need justifies them.
 
 - Convert stable, repeated development workflows into reusable task-specific skills,
   for example security reviews, RAG evaluation, technical debt reviews and release validation.
@@ -198,8 +210,8 @@ this item does not add a skill, dependency, MCP connection or application capabi
   including untrusted instructions/resources and changes in connected tool capabilities.
 
 A future proposal should identify a repeated task, reuse opportunity, activation boundary,
-validation method and required permissions. It must not replace application-enforced
-security with procedural instructions or imply that adding skills is already approved.
+validation method and required permissions. Application code owns security enforcement.
+[Phase 12.5 skill scope](docs/PHASE_12_PLAN.md#125--developer-skills-and-progressive-disclosure)
 
 ## B11 — GraphRAG and Knowledge Graph Exploration
 
@@ -232,3 +244,96 @@ After each significant expansion, evaluate retrieval coverage using
 [B4](#b4--relevant-source-coverage-within-the-evidence-budget) and assess answer
 quality against the existing evidence baseline. Graph-assisted use is tracked
 separately in [B11](#b11--graphrag-and-knowledge-graph-exploration).
+
+## B13 — Phase 13 development harness safeguards
+
+**Status: roadmap accepted, implementation pending.** Keep the existing protected-main
+approval flow and **Offline quality checks**. Phase 12 delivered the browser smoke,
+focused import check and first verification skill. [Phase 12 plan](docs/PHASE_12_PLAN.md)
+
+- **PR secret detection and dependency advisories.** Check existing repository-side
+  capabilities first. Scan tracked PR changes for secrets, leave private artifacts
+  outside the scan scope, and verify a synthetic canary is reported without printing
+  its value. Start with advisory reports against the Python pins and npm lockfile.
+  Triage the baseline and agree actionable findings before changing required checks.
+- **Reusable PR verification evidence.** Record scope, acceptance evidence, the
+  reviewed revision, exact checks and skips, and remaining findings in the existing
+  review workflow. For consequential bugs, retain a regression that fails on the
+  previous behavior and passes after the fix. Keep procedures in the technical
+  reference or evaluation record and keep `AGENTS.md` concise.
+
+## B14 — Judge calibration and Advisor integration
+
+**Status: deferred.** The Judge is retained for offline experimental evaluation.
+The scoped v2 pilot missed H08's critical applicability grade and failed multiple
+answer-level gates. Independent human adjudication remains outstanding.
+[Phase 12.2 closeout](docs/EVALUATION.md#phase-122-closeout)
+
+Before a future calibration run, independently adjudicate the frozen packets and
+predeclare a focused comparison for applicability severity, suggested tests,
+clarification and status. Preserve the failed run and freeze any approved reference
+revision before new dispatches. A future Advisor integration decision requires
+separate approval and evidence that adjudicated gates pass. Keep the current
+single-call Advisor boundary. Phase 12.3 can use the content-free trace projection
+while this work remains deferred.
+
+## B15 — Performance Analyst live pilot
+
+**Status: experimental follow-up deferred.** The deterministic Analyst remains
+the default. Frozen-v1 added useful follow-up checks on three pairs, matched
+the baseline on preferred first investigations and failed the
+contextual-relevance gate. The small synthetic holdout and unadjudicated
+author rubric limit the result. Live chat wiring requires a separate decision.
+[Live results](docs/EVALUATION.md#frozen-v1-live-analyst-pilot)
+
+- Compare evidence-based ranking rules with the model using a stronger
+  deterministic baseline. Test whether post-response rejections and a measured
+  local bottleneck receive priority over generic provider checks. In the reviewed
+  capture, the Analyst did not identify the provider call as the largest measured
+  latency contributor. Require the baseline to name the largest measured stage
+  when the comparison supports it and state a clear, evidence-linked conclusion
+  alongside the measurements.
+- Improve security, token and resource summaries using relevant metrics already
+  available in the selected validated snapshot. Keep measured, estimated and
+  unavailable values distinct.
+- Review the reference judgments independently. Freeze fresh cases with
+  competing signals and incomplete telemetry, then score first investigation
+  and follow-up usefulness separately. Preserve frozen-v1 and require separate
+  approval for any new live run.
+[Manual observations](docs/EVALUATION.md#manual-user-acceptance-and-phase-125-closeout)
+
+The approved pilot bound the synthetic holdout, saved baseline, exact SDK
+requests and budgets. It used the confirmed Groq Free and Global ZDR settings.
+The ceilings were 12 attempts, one call per eligible turn, 4,000 reserved
+tokens per call including at most 768 completion tokens, and 48,000 tokens each for
+total reserved and provider-reported usage. Use at least 75 seconds between starts,
+zero retries and zero spend. Stop on provider, validation, security or budget
+failure.
+[Frozen pilot evidence](docs/EVALUATION.md#phase-123--performance-analyst-pilot-preparation)
+
+## B16 — LangSmith per-trace retention verification
+
+**Status: deferred. Blocks future hosted LangSmith exports.** The completed
+Phase 12.4 pilot verified Base retention on all 12 roots using the historical
+readback. The supported v2 reads in the saved EU API contract lack the
+per-root tier, TTL, and upgrade status needed to repeat that check.
+[Migration and evidence](docs/EVALUATION.md#langsmith-api-migration)
+
+To clear the blocker, identify a supported read-only method scoped to the
+approved EU project. It must match every root ID to that project and verify
+Base retention, a TTL of 1,209,600 seconds, and no retention upgrade.
+Require offline regression coverage for missing or incorrect evidence and
+separate approval for hosted validation. Keep the existing export gate in force
+until those conditions are met.
+
+## B17 — Phase 13 Live operations snapshot publication
+
+**Status: deferred to Phase 13.** Local Advisor requests emit content-free terminal
+events. Live operations remains empty until those events are captured and published
+with the manual command. **Refresh snapshots** rereads the saved files. No usable
+capture was available for the latest requests. [Manual publication](docs/TECHNICAL_REFERENCE.md#analytics-dashboard)
+
+Reuse the existing event validation, aggregation and atomic writer for automatic
+publication outside the Advisor request path. Verify offline that valid local events
+update Live operations, missing measurements remain explicit, and the Mock and
+Historical snapshots retain their contents.

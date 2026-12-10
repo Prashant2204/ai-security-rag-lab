@@ -17,6 +17,7 @@ owns all unresolved work. Historical architectures are preserved at
 | Responsibility | Existing implementation |
 | --- | --- |
 | UI | React/TypeScript/Vite/Tailwind; ephemeral exchanges in tab memory |
+| Analytics | Deterministic charts from validated cohort snapshots through a separate loopback GET |
 | HTTP/lifecycle | FastAPI/Pydantic; strict schemas, one dedicated worker and shared resource set |
 | Ingestion | Manifest-approved PDF workers, immutable extraction/chunk snapshots |
 | Embeddings | Pinned BGE-small-en-v1.5, local CPU/FP32, 384 normalized dimensions |
@@ -119,10 +120,10 @@ flowchart LR
 ```
 
 `Resources.answer` invokes `rag.answer_question(..., interactive=True)`. Input/history
-checks and readiness precede retrieval/provider dispatch. `prepare_request` searches with
-the current question first. Familiar self-contained English requests use it alone.
-Dependent or ambiguous requests can append one confirmed user turn, preferring the most
-recent standalone request or correction. If the combined text exceeds the embedding
+checks and readiness precede retrieval/provider dispatch. `prepare_request` uses the
+current question alone by default. Recognized follow-up cues allow one confirmed user
+turn to be appended, preferring a recent standalone request or correction.
+If the combined text exceeds the embedding
 token limit, search uses the current question alone. The regular guard rejects any
 oversized current question. Assistant and unconfirmed user text stay out of search.
 The original bounded history is passed to generation as untrusted JSON reference data.
@@ -203,3 +204,15 @@ cached cooldown and post-response application rejection, retaining unknown count
 They do not retain question/history, evidence, raw provider/rejected output or reasoning.
 The fixed historical evaluation observer is separate and is not installed by the API.
 [Diagnostic fields](TECHNICAL_REFERENCE.md#content-free-development-diagnostics)
+
+The offline publisher reuses those projected records to create one bounded
+aggregate snapshot per cohort. The analytics route reads the snapshots outside
+the Advisor worker. The browser receives fixed categories, sample counts and
+measurements, with unavailable observations represented explicitly.
+[Analytics runbook](TECHNICAL_REFERENCE.md#analytics-dashboard)
+
+The Analyst binds a chat turn to the displayed revision using the same snapshot
+validator. Local intent selection and deterministic fact rendering are the normal
+path. A mock-only adapter can prioritize eligible investigations and choose a
+comparison for code to verify and render. Analyst admission is independent
+of Advisor admission. [Analyst contracts](API.md#contracts)

@@ -137,7 +137,10 @@ export default function App() {
             <h1>{title}</h1>
           </div>
         </div>
-        <span className="local-badge">Local development</span>
+        <nav className="workspace-links" aria-label="Workspace">
+          <a href="/analytics">Analytics</a>
+          <span className="local-badge">Local development</span>
+        </nav>
       </header>
       <main>
         <section className="status-bar" aria-label="Backend availability">
@@ -226,6 +229,11 @@ export default function App() {
               aria-describedby={`privacy-note context-note${validation ? ' question-error' : ''}`}
               aria-invalid={Boolean(validation)}
               onChange={event => { setQuestion(event.target.value); setValidation(''); }}
+              onKeyDown={event => {
+                if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+                event.preventDefault();
+                if (question.trim()) event.currentTarget.form?.requestSubmit();
+              }}
             />
             {validation && <p id="question-error" className="validation" role="alert">{validation}</p>}
             <div className="composer-footer">
