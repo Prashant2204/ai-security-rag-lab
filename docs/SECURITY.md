@@ -1,18 +1,20 @@
 # Security boundaries and limitations
 
-Phase 10 is the approved local development checkpoint. Public-service readiness and
-security or compliance assurance remain outside that approval. This document owns
-current controls and residual risks. [BACKLOG](../BACKLOG.md) is the sole list of
-unresolved problems and future improvements; [EVALUATION](EVALUATION.md) owns measured
-results/methods, [SOURCES](SOURCES.md) owns rights and processing permissions, and
+The [current checkpoint](PROGRESS.md#current-checkpoint) covers restricted local
+development use. Public-service readiness and security or compliance assurance
+remain open. This document owns application controls and trust boundaries.
+[BACKLOG](../BACKLOG.md) tracks unresolved work and [EVALUATION](EVALUATION.md)
+records methods and results. [SOURCES](SOURCES.md) owns permissions and
 [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md) owns operator procedures.
 No test count, mechanically valid citation or small manual sample establishes general
 answer accuracy, injection resistance or comprehensive privacy protection.
 
 The PR security workflow checks supported secret patterns and known dependency
-advisories. The baseline records the current exposure and remediation priorities.
+advisories. The restricted local release retains the scanned pins under the
+verified model-file and trace-suppression controls.
 [Scan procedure](TECHNICAL_REFERENCE.md#pr-security-scans) ·
-[Advisory triage](EVALUATION.md#phase-134--security-scanning-and-advisory-baseline)
+[Advisory triage](EVALUATION.md#phase-134--security-scanning-and-advisory-baseline) ·
+[Accepted residual risks and maintenance priorities](../BACKLOG.md#b18--dependency-advisory-maintenance)
 
 ## Trust model
 

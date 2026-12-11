@@ -2,7 +2,13 @@
 
 ## Current checkpoint
 
-Phase 10 is an independently approved **local development checkpoint**.
+The Phase 13 candidate passed final local verification and is ready for independent
+review of the restricted local release. The tested implementation is
+`28970273cb4c27127043dbfc7039328c5ba9004d`. Hosted checks await a separately
+approved run. [Closeout decision](#phase-135--final-local-closeout) ·
+[Acceptance evidence](EVALUATION.md#phase-135--final-local-closeout-verification)
+
+Phase 10 was an independently approved **local development checkpoint**.
 It merged on 2026-12-09 at `53603aca4ca87e58e01b317c97d910c1d2fc8f08` after the
 required **Offline quality checks** passed for the approved PR commit. Public-service
 readiness and comprehensive quality and security acceptance remain open. [Merged PR](https://github.com/Prashant2204/ai-security-rag-lab/pull/2) ·
@@ -24,13 +30,6 @@ candidate passed final review and fresh local checkout verification.
 [Judge closeout](#phase-122-closeout) · [Phase 12.3 closeout](#phase-123-closeout) ·
 [Phase 12.4 closeout](#phase-124--langgraph-and-langsmith-experiments) ·
 [Phase 12 final verification](#phase-12-final-review-handoff)
-
-Phase 13 is the approved final phase of the local development roadmap. Phases 13.1
-through 13.4 are complete locally. [Approved roadmap](#phase-13--final-local-development-roadmap) ·
-[Phase 13.1 closeout](#phase-131--reproducible-onboarding-and-local-workflow) ·
-[Phase 13.2 closeout](#phase-132--automatic-live-operations-publication) ·
-[Phase 13.3 closeout](#phase-133--continuous-evaluation-and-reusable-evidence) ·
-[Phase 13.4 closeout](#phase-134--security-scanning)
 
 Current architecture, operations and permissions are owned by
 [SYSTEM_DESIGN](SYSTEM_DESIGN.md), [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md),
@@ -667,8 +666,26 @@ The hosted summary is pending its first approved CI run.
 Completed locally on 2026-12-11. The separate PR workflow adds a redacted
 tracked-commit secret scan and advisory reports against the exact Python pins
 and npm lockfile. The synthetic canary and incomplete-scan controls passed.
-The initial advisory baseline was reviewed against the current local code paths.
-Hosted verification and remediation review remain open. The existing required
-offline job and repository security settings are unchanged.
+The maintainer accepted the reviewed advisory baseline for the restricted local
+release with the current pins. Hosted verification awaits separate approval.
 [Scan procedure](TECHNICAL_REFERENCE.md#pr-security-scans) ·
-[Verification and triage](EVALUATION.md#phase-134--security-scanning-and-advisory-baseline)
+[Verification and triage](EVALUATION.md#phase-134--security-scanning-and-advisory-baseline) ·
+[Dependency maintenance](../BACKLOG.md#b18--dependency-advisory-maintenance)
+
+## Phase 13.5 — Final local closeout
+
+Completed locally on 2026-12-11. The synthetic and corpus-backed clean
+checkouts passed. The normal launcher published Live operations within five
+seconds, and the dashboard stayed within its 100 ms p95 budget. The first
+memory comparison exposed provider SDK imports in the publisher. The focused
+fix keeps those imports out while reusing the same validation models. The
+controlled 96-request comparison met the p95 and RSS budgets. The evidence
+retains the sequential run whose peak RSS delta exceeded the budget.
+
+Close [B13](../BACKLOG.md#b13--phase-13-development-harness-safeguards) and
+[B17](../BACKLOG.md#b17--phase-13-live-operations-snapshot-publication) for the
+verified local scope. The model lock and tracing controls passed, and the
+approved dependency priorities remain in [B18](../BACKLOG.md#b18--dependency-advisory-maintenance).
+The original Phase 10 and Phase 12 plans remain at the [archived revision](#historical-plans).
+The restricted local candidate is ready for independent review.
+[Evidence, measurements and limits](EVALUATION.md#phase-135--final-local-closeout-verification)

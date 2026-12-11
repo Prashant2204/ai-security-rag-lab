@@ -248,25 +248,12 @@ separately in [B11](#b11--graphrag-and-knowledge-graph-exploration).
 
 ## B13 — Phase 13 development harness safeguards
 
-**Status: verification evidence and security scanning implemented locally.**
-Advisory remediation review and the final closeout remain open. Keep the existing
-protected-main approval flow and **Offline quality checks**. Phase 12 delivered
-the browser smoke, focused import check and first verification skill.
-[Phase 12 verification](docs/EVALUATION.md#phase-125--skills-trial-and-integration-verification)
-
-- **PR secret detection and dependency advisories.** Check existing repository-side
-  capabilities first. Scan tracked PR changes for secrets, leave private artifacts
-  outside the scan scope, and verify a synthetic canary is reported without printing
-  its value. Start with advisory reports against the Python pins and npm lockfile.
-  The synthetic canary and scan-failure controls passed. Review the model-stack
-  advisories and `orjson` mitigations before any dependency or required-check
-  change. [Phase 13.4 evidence and dispositions](docs/EVALUATION.md#phase-134--security-scanning-and-advisory-baseline)
-- **Reusable PR verification evidence.** Record scope, acceptance evidence, the
-  reviewed revision, exact checks and skips, and remaining findings in the existing
-  review workflow. For consequential bugs, retain a regression that fails on the
-  previous behavior and passes after the fix. The existing CI job generates summary
-  evidence and the local replay command covers private inputs. Hosted verification
-  awaits an approved CI run. [Phase 13.3 evidence](docs/EVALUATION.md#phase-133--continuous-verification-and-replay)
+**Status: closed for the local scope in Phase 13.5.** Fresh-checkout verification,
+revision-bound summaries, offline replays, redacted secret detection and dependency
+reports passed locally. The first hosted summaries and scans await a separately
+approved run under the existing protected-main workflow. Advisory maintenance
+continues in [B18](#b18--dependency-advisory-maintenance).
+[Acceptance evidence](docs/EVALUATION.md#phase-135--final-local-closeout-verification)
 
 ## B14 — Judge calibration and Advisor integration
 
@@ -334,11 +321,12 @@ until those conditions are met.
 
 ## B17 — Phase 13 Live operations snapshot publication
 
-**Status: implemented and verified locally in Phase 13.2.** The normal backend
-launcher publishes Live operations automatically. The final Phase 13 closeout
-will recheck it alongside the other harness changes.
+**Status: closed locally in Phase 13.5.** The normal backend launcher publishes
+Live operations automatically. The final checks verified publication timing,
+bounded capture, unchanged Mock and Historical snapshots and preservation of
+the last valid file on write failure.
 [Runbook](docs/TECHNICAL_REFERENCE.md#analytics-dashboard) ·
-[Verification](docs/EVALUATION.md#phase-132--automatic-live-operations-verification)
+[Acceptance evidence](docs/EVALUATION.md#phase-135--final-local-closeout-verification)
 
 ## B18 — Dependency advisory maintenance
 

@@ -477,13 +477,13 @@ Database:
 docker compose --env-file backend/.env up -d --wait db
 ```
 
-Backend:
+From the repository root, start the normal backend launcher so Live operations
+publication runs alongside the loopback API.
 
 ```sh
-cd backend
 # Let the reviewed backend .env values take effect; preserve the existing key.
 unset LOCAL_LIVE_INFERENCE_ENABLED GROQ_MODEL GROQ_MAX_COMPLETION_TOKENS
-.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 8 --no-access-log --no-proxy-headers
+npm run backend
 ```
 
 Frontend:

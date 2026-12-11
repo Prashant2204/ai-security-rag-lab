@@ -5,12 +5,11 @@ RAG systems and AI agents. It combines React, FastAPI, local BGE embeddings and
 PostgreSQL/pgvector hybrid retrieval with one structured Groq generation call.
 Answers expose original source passages so readers can inspect the evidence.
 
-**Status:** Phase 10 was independently approved and merged as a local development
-checkpoint. Phase 9 established the evaluation baseline, content-free request tracing
-and offline CI. Phase 10 retained the retrieval baseline and the verified guardrail
-improvements. The system prompt revision was reverted after the live answer-quality gate
-failed. Broader answer quality, security, multilingual reliability and public-service
-readiness remain unverified. [Current checkpoint and checks](docs/PROGRESS.md#current-checkpoint)
+**Status:** The Phase 13 candidate passed local closeout verification and is ready
+for independent review of the restricted local release. It includes reproducible
+setup, automatic Live operations snapshots, continuous offline verification and
+PR security scanning. Broader answer quality, security, multilingual reliability
+and public-service readiness remain open. [Current checkpoint and checks](docs/PROGRESS.md#current-checkpoint)
 
 ## Application preview
 

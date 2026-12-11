@@ -2746,8 +2746,8 @@ measurements without a clear conclusion, and omitted relevant available
 security, token and resource metrics. [Advisor follow-up](../BACKLOG.md#b1--contextual-applicability-and-semantic-citation-support) ·
 [Analyst follow-up](../BACKLOG.md#b15--performance-analyst-live-pilot)
 
-Phase 12.5 is closed and the local Phase 12 candidate is ready for final
-independent review and fresh-clone verification against the reviewed revision.
+Phase 12.5 closed at the manual checkpoint. The later independent review,
+fresh-clone verification and merge are recorded in [PROGRESS](PROGRESS.md#phase-12-final-review-handoff).
 Independent Judge adjudication remains outstanding, and the Analyst's live
 contextual-relevance gate remains failed. Independent skill activation and
 context savings are unverified. The per-trace retention gate continues to block
@@ -2865,6 +2865,71 @@ coverage of arbitrary credentials, Git LFS contents, container or OS packages.
 [Scan procedure](TECHNICAL_REFERENCE.md#pr-security-scans) ·
 [Approved residual risks](../BACKLOG.md#b18--dependency-advisory-maintenance)
 
+## Phase 13.5 — Final local closeout verification
+
+The tested implementation was `28970273cb4c27127043dbfc7039328c5ba9004d`.
+Both clean clones installed the pinned Python wheels and npm lockfile and
+passed `pip check`. The host was an 8 GiB Apple Silicon Mac with macOS 26.5.2,
+Python 3.12.3, Node 24.22.2 and npm 11.19.1. The browser check used Chrome
+158.0.8127.109 with Playwright 1.58.2. The corpus clone used Compose 5.7.0 and
+the pinned PostgreSQL 17.10 image in a fresh loopback database.
+
+| Check | Result |
+| --- | --- |
+| Synthetic quality gate and evidence | **1,001 backend tests passed**, with **64 expected skips** (48 PostgreSQL, 13 BGE, two generation tokenizer, and one PostgreSQL/BGE combination). All **62** frontend tests and the TypeScript/Vite build passed. The existing summary identified the checkout SHA, outcomes, skip reasons and tracked input digests. |
+| Browser fixture | Advisor citation and reset, dashboard/Analyst agreement, cohort switching and missing-data states passed. Chrome made **zero external page requests**. The deliberate negative control failed at the expected **42 ms** actual versus **99 ms** Analyst/chart assertion. Browser fixture dashboard p95 was **3.69 ms** over 30 reads. |
+| Corpus-backed setup and proxy | Re-extracted and chunked all five approved PDFs. Reused the separately supplied pinned assets and verified them locally. Preflight found **912 chunks**, maximum **495** complete-input tokens and **zero overflows**. One migration applied and all 912 chunks imported into the fresh database. All six normal Vite proxy checks passed. Health and readiness returned 200, with generation disabled. The full asset-backed suite passed **1,065 tests**, with zero skips. |
+| Automatic publication | The normal launcher published four local test requests in **0.49 s** through the proxy, within five seconds. The Live snapshot contained no test question or request IDs. Usage stayed unavailable and there were zero provider dispatches. Mock and Historical fixture bytes were identical before and after. The local operations dashboard measured **4.53 ms p95** over 30 proxy reads against the **100 ms** ceiling. The regression suite also covered late and duplicate records, bounded retention, restart and atomic write failure. |
+| Model integrity and trace suppression | All **11** files at the locked BGE revision matched the allowed members, sizes and hashes. The pinned generation tokenizer also verified. Negative controls rejected changed, missing, additional, oversized and symlinked model files. The embeddings settings overrode inherited tracing flags. The socket-denied SDK mock observed `tracing_context(enabled=False)` even with inherited tracing enabled. |
+| Offline replays | The locked 14-case retrieval replay used 912 full and 909 interactive chunks, with zero provider calls. Both scopes found held-out evidence in the top five for **5/7** supported cases, with MRR@5 **0.643**. Both Judge input digests matched. The scripted frozen-v2 scores replayed with **26/26 valid** and **12/12 critical findings** represented. |
+| Scan evidence | The redacted secret canary and incomplete-range controls passed. The tracked candidate range returned no supported secret-pattern findings. OSV completed all four manifest scans and reproduced the 17 Python advisory groups, with zero npm or additional isolated-experiment findings. |
+
+### Advisor paired resource check
+
+The Phase 11 mock harness reused the same 24 frozen cases, five warm-up
+requests and four rotated passes (96 measured requests per arm). The same
+implementation, corpus, tokenizer, mock replies and HTTP request path ran
+with capture off and on. Both arms used local BGE/PostgreSQL and denied provider
+network access. Outbound body digests matched across all 96 requests. Advisor
+p95 is the nearest-rank server-side ASGI duration. macOS process peak RSS
+includes startup and the warm batch. Publisher RSS is measured separately.
+
+The first implementation's sequential pairs included a backend RSS increase
+of **81.45 MiB**, above the **64 MiB** budget. The publisher separately used
+**81.86–83.72 MiB**. It loaded generation SDKs through shared validation models.
+The import regression failed on the prior implementation. The focused fix
+separates shared API models from the generation-specific schemas. The updated
+regression and 132 existing targeted checks passed. The OpenAPI and snapshot
+JSON schema digests matched before and after the fix. The final publisher
+measured **34.02–35.08 MiB** in sequential runs.
+
+| Final-code comparison | Advisor HTTP p95, capture off → on | Backend peak RSS, capture off → on | Publisher peak RSS |
+| --- | ---: | ---: | ---: |
+| Sequential, baseline first | 141.57 → 115.56 ms | 457.12 → 542.67 MiB (+85.55 MiB) | 34.02 MiB |
+| Sequential, publisher first | 120.71 → 113.82 ms | 530.39 → 571.72 MiB (+41.33 MiB) | 35.08 MiB |
+| **Alternating on the same warmed host** | **120.98 → 116.52 ms (−3.69%)** | **590.05 → 618.97 MiB (+28.92 MiB)** | **33.12 MiB** |
+
+The sequential peak deltas included a failed RSS gate. In the controlled
+repeat, both processes completed their warm-ups before measurement. One
+request ran at a time, alternating which arm went first for each pair.
+That repeat passed the 10% p95 and 64 MiB peak backend RSS gates. The sum of
+the separate backend and publisher peaks gives a conservative **+62.05 MiB**
+bound for that repeat. The collector published all **101** joined mock turns
+including warm-ups, with the final capture visible **0.92 s** after the final
+measurement barrier. These are local observations on an 8 GiB host and peak RSS is
+sensitive to host state. The Docker VM capacity was **3.82 GiB**, recorded
+separately from process RSS.
+
+The candidate is ready for independent review of the restricted local
+release. GitHub-hosted CI and the PR security workflow await separately
+approved execution. Deterministic fixtures and recorded scoring leave live
+answer quality, broader attack coverage and independent Judge adjudication
+open. Bounded collection can drop events and an abrupt stop can lose pending
+updates. Dependency advisories remain open under the accepted local controls.
+No live inference or hosted export ran.
+[Progress and decisions](PROGRESS.md#phase-135--final-local-closeout) ·
+[Residual dependency risks](../BACKLOG.md#b18--dependency-advisory-maintenance)
+
 ## Artifact and historical documentation map
 
 The following paths are **private local evidence**, not distribution links or current
@@ -2876,6 +2941,7 @@ reproduction requires their recorded code/environment and separate live approval
 
 | Evidence | Preserved location / historical code context |
 | --- | --- |
+| Phase 13.5 local evidence | `data/evaluation/phase13-5.kjZTXLZ1/`. Revision-bound summary, check logs, paired adapters and measurements, and private replay results. `pre-fix/` preserves the initial resource comparisons and the failed adapter launch. |
 | Frozen retrieval labels and pilot | `backend/evaluation/retrieval-v1.json`, `backend/evaluation/phase7-1.json`; production evaluator in `backend/app/embeddings/evaluation.py`; original baseline milestone `03d44ca` |
 | Frozen baseline report | `data/retrieval/evaluation-v1.json`; keep new outputs under different ignored names. SQL/memory milestone `388aafa`; full baseline methodology at [7afab22](https://github.com/Prashant2204/ai-security-rag-lab/blob/7afab22/backend/evaluation/README.md) |
 | Phase 3.5 initial failed case | `data/evaluation/phase3-5/case-1/`: attempt/audit/assessment and source/attribution ledger; no verified-result file or rejected output |
