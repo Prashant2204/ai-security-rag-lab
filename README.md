@@ -79,6 +79,7 @@ and local encoder run on the host.
 
 Use **Git, Node.js 24 LTS (24.15 or later) with npm, and Python 3.12**.
 Both setup paths were verified on Apple Silicon macOS.
+For Ubuntu x64 offline checks, use the [CPU-wheel install step](docs/TECHNICAL_REFERENCE.md#required-offline-checks).
 
 ### Install the pinned dependencies
 
