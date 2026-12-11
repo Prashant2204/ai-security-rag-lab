@@ -250,9 +250,10 @@ separately in [B11](#b11--graphrag-and-knowledge-graph-exploration).
 
 **Status: closed for the local scope in Phase 13.5.** Fresh-checkout verification,
 revision-bound summaries, offline replays, redacted secret detection and dependency
-reports passed locally. The first hosted summaries and scans await a separately
-approved run under the existing protected-main workflow. Advisory maintenance
-continues in [B18](#b18--dependency-advisory-maintenance).
+reports passed locally. Hosted offline checks and PR security scans passed on
+PR #6, and the tagged revision passed post-merge CI.
+[Release verification](docs/PROGRESS.md#current-checkpoint) ·
+[Advisory maintenance](#b18--dependency-advisory-maintenance)
 [Acceptance evidence](docs/EVALUATION.md#phase-135--final-local-closeout-verification)
 
 ## B14 — Judge calibration and Advisor integration

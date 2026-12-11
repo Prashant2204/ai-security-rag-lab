@@ -2,10 +2,13 @@
 
 ## Current checkpoint
 
-The Phase 13 candidate passed final local verification and is ready for independent
-review of the restricted local release. The tested implementation is
-`28970273cb4c27127043dbfc7039328c5ba9004d`. Hosted checks await a separately
-approved run. [Closeout decision](#phase-135--final-local-closeout) ·
+[v0.1.0](https://github.com/Prashant2204/ai-security-rag-lab/tree/v0.1.0)
+completed the Phase 0–13 roadmap on 2026-12-11 as an independently reviewed
+local MVP. PR #6 merged the approved candidate `1c53392` into `main`, preserving
+all 15 Phase 13 commits. The annotated tag points to
+`1aee0558f8046a5eb07f18de11a5eb77f4a3dd89`, where post-merge **Offline quality
+checks** passed. [Merged PR](https://github.com/Prashant2204/ai-security-rag-lab/pull/6) ·
+[Post-merge CI](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48841448435/job/150203372741) ·
 [Acceptance evidence](EVALUATION.md#phase-135--final-local-closeout-verification)
 
 Phase 10 was an independently approved **local development checkpoint**.
@@ -656,7 +659,7 @@ Completed locally on 2026-12-11. The existing required CI job now generates a
 revision-bound summary. The local offline evaluation command reuses the pinned
 corpus baseline and recorded Judge scorer. Local evidence covers aggregate
 counts and skip reasons, both replays and the deliberate regression controls.
-The hosted summary is pending its first approved CI run.
+The hosted summary step passed on [PR #6](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48839638751/job/150175783690).
 [CI procedure](TECHNICAL_REFERENCE.md#required-offline-checks) ·
 [Replay procedure](TECHNICAL_REFERENCE.md#offline-evaluation-replay) ·
 [Verification and limits](EVALUATION.md#phase-133--continuous-verification-and-replay)
@@ -667,7 +670,8 @@ Completed locally on 2026-12-11. The separate PR workflow adds a redacted
 tracked-commit secret scan and advisory reports against the exact Python pins
 and npm lockfile. The synthetic canary and incomplete-scan controls passed.
 The maintainer accepted the reviewed advisory baseline for the restricted local
-release with the current pins. Hosted verification awaits separate approval.
+release with the current pins. The hosted [PR security scans](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48839638845/job/150175783536)
+passed on PR #6.
 [Scan procedure](TECHNICAL_REFERENCE.md#pr-security-scans) ·
 [Verification and triage](EVALUATION.md#phase-134--security-scanning-and-advisory-baseline) ·
 [Dependency maintenance](../BACKLOG.md#b18--dependency-advisory-maintenance)
@@ -687,5 +691,6 @@ Close [B13](../BACKLOG.md#b13--phase-13-development-harness-safeguards) and
 verified local scope. The model lock and tracing controls passed, and the
 approved dependency priorities remain in [B18](../BACKLOG.md#b18--dependency-advisory-maintenance).
 The original Phase 10 and Phase 12 plans remain at the [archived revision](#historical-plans).
-The restricted local candidate is ready for independent review.
+Independent review approved the restricted local release, which is recorded in
+the [current checkpoint](#current-checkpoint).
 [Evidence, measurements and limits](EVALUATION.md#phase-135--final-local-closeout-verification)
