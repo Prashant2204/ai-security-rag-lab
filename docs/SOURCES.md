@@ -225,10 +225,10 @@ Approved scope by image:
 
 ### Screenshot publication notices
 
-These notices apply to the two named response images. README captions link their
-CC BY-SA/source credits to this single section;
-§3(a)(2) permits reasonable linked attribution rather than repeating all text under
-every image. Keep original PDF/creator/disclaimer links in the credit table above.
+These notices apply to the two named historical response images. The README links
+to the [screenshot publication record](#screenshot-publication-record) for their
+CC BY-SA terms and source credits. Section 3(a)(2) permits reasonable linked
+attribution. Keep original PDF, creator, and disclaimer links in the credit table above.
 
 **Common notice for `prompt-injection-guidance.png` and
 `least-privilege-human-approval.png`:**
@@ -289,8 +289,9 @@ The current previews were captured from the v0.1.0 application in Chrome using
 the [loopback browser fixture](../backend/tests/browser_smoke_server.py). They
 use [repository-authored passages](../backend/app/generation/__main__.py) and
 [synthetic snapshots](../backend/tests/analyst_fixtures.py). The Advisor used
-mock generation. The Analyst used the normal deterministic path with the
-synthetic Mock replay cohort. The displayed timings are fixture values.
+mock generation. For the Analyst capture, the browser fixture ran with its
+Analyst mock adapter disabled. This exercised the default deterministic path
+with the synthetic Mock replay cohort. The displayed timings are fixture values.
 
 | Image | Visible content |
 | --- | --- |

@@ -138,8 +138,8 @@ for the separate opt-in.
   Independent human adjudication of the Judge and broader answer-quality assessment remain open.
   [Judge closeout](docs/EVALUATION.md#phase-122-closeout)
 - **Isolated experiments.** LangGraph matched direct Python on 12 controlled fixtures. The LangSmith pilot
-  evaluated hosted trace export, and automatic Advisor tracing remains disabled. The live Analyst pilot
-  missed its relevance gate. The shipped Analyst uses deterministic analysis.
+  evaluated hosted trace export. In serving, the LangSmith SDK explicitly suppresses Advisor tracing.
+  The live Analyst pilot missed its relevance gate. The shipped Analyst uses deterministic analysis.
   [Orchestration and tracing](docs/PROGRESS.md#phase-124--langgraph-and-langsmith-experiments) ·
   [Analyst closeout](docs/EVALUATION.md#phase-123-closeout)
 
@@ -161,7 +161,7 @@ for the separate opt-in.
 **Research integrations**
 
 ![LangGraph](https://img.shields.io/badge/LangGraph-475569)
-![LangSmith](https://img.shields.io/badge/LangSmith-475569)
+![LangSmith hosted tracing](https://img.shields.io/badge/LangSmith%20hosted%20tracing-475569)
 
 ## Sources, security, and contributing
 
