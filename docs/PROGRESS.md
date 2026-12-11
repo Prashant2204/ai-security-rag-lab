@@ -441,7 +441,7 @@ live LLM calls. Reviewer adjudication and separate live approval are pending.
 [Rubric, budget and private evidence](EVALUATION.md#phase-122--judge-calibration-preparation)
 
 The approved harness recommendations are sequenced in the
-[Phase 12 plan](PHASE_12_PLAN.md) and [Phase 13 backlog](../BACKLOG.md#b13--phase-13-development-harness-safeguards).
+[Phase 13 roadmap](#phase-13--final-local-development-roadmap).
 
 ## Phase 12.2 v2 · Review findings addressed
 
@@ -509,7 +509,7 @@ available for offline experimentation, with follow-up work in
 browser verification passed. The dashboard and single-call Advisor provide the
 baseline for the separately scoped Phase 12.4 experiments.
 [Closeout checks](EVALUATION.md#phase-123-closeout) ·
-[Phase 12.4 scope](PHASE_12_PLAN.md#124--practical-langgraph-and-langsmith-experiments)
+[Phase 12.4 scope](#phase-124--langgraph-and-langsmith-experiments)
 
 ## Phase 12.4 · LangGraph and LangSmith experiments
 
@@ -529,7 +529,7 @@ Automatic Advisor tracing remains disabled.
 The per-trace retention gap blocks further hosted exports. Phase 12.5 can build
 on the local skill workflows and preserved experiment evidence.
 [Backlog B16](../BACKLOG.md#b16--langsmith-per-trace-retention-verification) ·
-[Phase 12.5 scope](PHASE_12_PLAN.md#125--developer-skills-and-progressive-disclosure)
+[Phase 12.5 scope](EVALUATION.md#phase-125--skills-trial-and-integration-verification)
 
 ## Phase 12.5 · Closeout
 
@@ -616,11 +616,20 @@ hosted exports.
 | 13.4 — Security scanning | Check existing repository capabilities. Scan tracked PR changes for secrets and report advisories against the Python pins and npm lockfile. Detect a synthetic canary without logging its value, distinguish incomplete scans, and triage the baseline before any separately approved change to required checks. |
 | 13.5 — Final local closeout | Repeat the clean-checkout paths against one reviewed revision and verify publication and evidence end to end. Warm Advisor p95 stays within 10% of a paired 96-request mock baseline, added backend peak RSS stays at or below 64 MiB, and dashboard p95 stays at or below 100 ms over 30 proxy reads. Close B13/B17 against their evidence and record residual limitations. |
 
-Keep phase status and decisions here, methods and evidence in [EVALUATION](EVALUATION.md),
-and current procedures in [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md). At closeout,
-preserve the original Phase 10 and Phase 12 plans at immutable revisions and move any
-unique acceptance criteria or protocol details into their owning documents before
-retiring the working copies. Update inbound links and preserve historical outcomes.
+### Historical plans
+
+Phase 10 needed an advance plan for blind holdout selection, locked acceptance
+gates and the separately approved live run. Phase 12 needed one for sequencing
+Judge calibration, dashboard work, isolated experiments and the skills trial.
+Other phases used the milestone and evaluation records directly. For future
+work, keep approved scope and decisions here, protocols and results in
+[EVALUATION](EVALUATION.md), current commands in [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md)
+and unresolved work in [BACKLOG](../BACKLOG.md).
+
+The original plans are preserved byte-for-byte at the merged Phase 12 revision.
+The evaluation record carries their criteria and historical results.
+[Phase 10 plan](https://github.com/Prashant2204/ai-security-rag-lab/blob/c40c3910ffdb1c3fd4ebd4e5b4c1d67e7ceae6af/docs/PHASE_10_PLAN.md) ·
+[Phase 12 plan](https://github.com/Prashant2204/ai-security-rag-lab/blob/c40c3910ffdb1c3fd4ebd4e5b4c1d67e7ceae6af/docs/PHASE_12_PLAN.md)
 
 ## Phase 13.1 — Reproducible onboarding and local workflow
 

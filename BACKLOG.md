@@ -191,8 +191,8 @@ expand it, invent a corrected notice or assume a source license is project autho
 
 ## B10 — Agent Skills and Progressive Context Disclosure
 
-**Status: offline RAG verification skill available.** The Phase 12 plan owns the
-repository-scoped skill and links to its runbooks. The broader items below remain
+**Status: offline RAG verification skill available.** The repository-scoped skill
+links to the existing runbooks. The broader items below remain
 exploratory until repetition or a product need justifies them.
 
 - Convert stable, repeated development workflows into reusable task-specific skills,
@@ -212,7 +212,7 @@ exploratory until repetition or a product need justifies them.
 
 A future proposal should identify a repeated task, reuse opportunity, activation boundary,
 validation method and required permissions. Application code owns security enforcement.
-[Phase 12.5 skill scope](docs/PHASE_12_PLAN.md#125--developer-skills-and-progressive-disclosure)
+[Phase 12.5 skill scope](docs/EVALUATION.md#phase-125--skills-trial-and-integration-verification)
 
 ## B11 — GraphRAG and Knowledge Graph Exploration
 
@@ -252,7 +252,7 @@ separately in [B11](#b11--graphrag-and-knowledge-graph-exploration).
 Advisory remediation review and the final closeout remain open. Keep the existing
 protected-main approval flow and **Offline quality checks**. Phase 12 delivered
 the browser smoke, focused import check and first verification skill.
-[Phase 12 plan](docs/PHASE_12_PLAN.md)
+[Phase 12 verification](docs/EVALUATION.md#phase-125--skills-trial-and-integration-verification)
 
 - **PR secret detection and dependency advisories.** Check existing repository-side
   capabilities first. Scan tracked PR changes for secrets, leave private artifacts

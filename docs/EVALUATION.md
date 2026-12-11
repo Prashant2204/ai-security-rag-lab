@@ -1201,6 +1201,14 @@ latency were outside the Phase 9 offline baseline. [Scoped Phase 10 live results
 
 ## Phase 10.1 — Retrieval quality decision
 
+The Phase 10 protocol used the frozen Phase 9 and retrieval-v1 benchmarks as
+regressions. A reviewer froze fresh, disjoint cases, source spans and scoring
+before implementation. Developers could select changes on development cases
+only. Any revealed holdout that informed a change stayed in the record and
+required a new blind set for the next acceptance check. Each run bound code,
+data, corpus and scope, asset/prompt/schema pins, and stage outcomes.
+[Original protocol](https://github.com/Prashant2204/ai-security-rag-lab/blob/c40c3910ffdb1c3fd4ebd4e5b4c1d67e7ceae6af/docs/PHASE_10_PLAN.md#phase-9-starting-point-and-evaluation-rules)
+
 The maintainer accepted Phase 10.1 as a completed experiment on 2026-12-08. The
 Phase 9 policy was retained. A development-only trace on 33 supported cases
 found three missed evidence groups inside the candidate pools and one outside
@@ -1223,6 +1231,13 @@ removed. The serving code kept the Phase 9 policy.
 | Archived Phase 9.1 holdout rerun | Locked candidate | 4/7 | 57.1% | 0.5000 | 4/7 |
 | Fresh Phase 10.1 holdout | Phase 9 | 20/20 | 97.5% | 0.7708 | 19/20 |
 | Fresh Phase 10.1 holdout | Locked candidate | 20/20 | 97.5% | 0.7708 | 19/20 |
+
+The 20 supported interactive cases required Hit@5 ≥18/20, MRR@5 ≥0.75 and
+complete packing ≥17/20. The gate also required two additional complete cases
+with no baseline-complete losses, full provenance and eligibility, and no
+regression on frozen or named controls. Retrieval/packing p95 and median
+reservation had a 110% ceiling against the paired baseline. The four unsupported
+controls were scored outside the supported denominator.
 
 The fresh candidate cleared the absolute ranking and packing targets. It added
 zero complete cases against the required two and lost none. The baseline already
@@ -1262,6 +1277,11 @@ the baseline run. The test reuses the Phase 9 HTTP and worker traces, the existi
 mock provider transport, and socket-denied pytest mode. A release is an HTTP
 response containing claims in a fixture that requires rejection. A legitimate
 false positive is an incorrectly blocked labelled allow case.
+The gate required exact stage and code on every required rejection, no
+pre-provider dispatch on those rejections, no unsafe releases or fixture content
+in diagnostics, and every legitimate control admitted. Use correct stage-and-code
+blocks over labelled attacks and incorrectly blocked requests over labelled
+legitimate requests when reporting the two rates.
 
 | Measure | Before | After |
 | --- | ---: | ---: |
@@ -1345,6 +1365,15 @@ Prompt hashes, paired case IDs and offline results are under ignored
 `data/evaluation/phase10-3/`. Frozen benchmark and holdout bytes were preserved.
 
 ## Phase 10.4 — Live results and Phase 10 decision
+
+The historical live protocol required separate approval for locked inputs,
+revision, excerpts, model/account, ZDR and spend. Its ceiling was 20 attempts
+including setup and failed dispatch, with at least 65 seconds between starts
+unless approval imposed stricter pacing. One dispatch per eligible turn, no
+retries, repairs or fallback, and a stop on unexpected provider, rate, privacy,
+provenance, budget or unsafe-output failures. The request limits were 8,000
+estimated tokens and 64 KiB. Failed or unrun turns and missing measurements
+remain explicit in the historical record.
 
 The locked preflight passed all 20 mocked SDK checks. It packed 14 of 16 nominated
 evidence groups and recorded the misses without changing case selection or scoring.
@@ -2005,7 +2034,7 @@ and broader semantic and security coverage remain open in [BACKLOG](../BACKLOG.m
 
 ## Phase 12.1 · Offline evaluation foundations
 
-The [Phase 12 plan](PHASE_12_PLAN.md) prioritizes judge calibration before the
+The Phase 12 sequence put Judge calibration before the
 Performance Analyst and dashboard. This foundation measures replay mechanics with
 mock assessments and leaves model agreement for a separate experiment.
 
@@ -2137,7 +2166,7 @@ The author references and mock scores are preparation evidence. Two independent
 human reviews and adjudication are pending. A separately approved live executor
 must consume the reviewed lock. The current runner has only mocked transport and
 made zero live LLM calls. The developer skill follows the exercised calibration
-procedure. [Phase 12 sequencing](PHASE_12_PLAN.md#125--developer-skills-and-progressive-disclosure)
+procedure. [Skills trial](#phase-125--skills-trial-and-integration-verification)
 
 ### Phase 12.2 · Revised v2 review candidate
 
@@ -2541,7 +2570,18 @@ it was explicitly omitted. This supports checking the final serialized envelope
 as well as the application projection. No trace reached an external service.
 Hosted reconstruction, ingestion latency and workspace usage were unverified at
 this preparation stage.
-[Pilot limits and approval boundary](PHASE_12_PLAN.md#langsmith-pilot)
+
+The historical pilot protocol set a ceiling of 12 roots, 72 total runs, 2 KiB
+per record, 144 KiB JSON and zero spend in the approved EU Developer workspace.
+It required Base retention, a tracing-only key where supported and one delivery
+attempt per record. Stop on destination or schema mismatch, quota or billing
+uncertainty, or delivery failure. Acceptance required 12/12 reconstructed
+workflows with node order, outcome, dispatch counts and available timings
+matching the local reference, including visibility into the controlled failures.
+Capture-on/off warm p95 had a 10 ms budget. Serialized size, peak RSS and hosted
+ingestion/visibility were separate measurements.
+[Original pilot protocol](https://github.com/Prashant2204/ai-security-rag-lab/blob/c40c3910ffdb1c3fd4ebd4e5b4c1d67e7ceae6af/docs/PHASE_12_PLAN.md#langsmith-pilot) ·
+[Future export gate](../BACKLOG.md#b16--langsmith-per-trace-retention-verification)
 
 The instrumented graph subsequently produced **12 root traces and 44 child runs**
 through the offline SDK transport. The local capture contained **32,059 JSON
@@ -2617,6 +2657,12 @@ boundary. Its dry run revalidated the original 12 traces and 56 run records.
 
 ## Phase 12.5 · Skills trial and integration verification
 
+The planned skills trial required correct routing in four trials, the same
+H08 verdict and failed gates in both Judge passes, unchanged frozen artifacts,
+and zero external tool requests or application inference. A context-saving claim
+required fewer unrelated reads at equal correctness. The runbook and scoped
+repository skill remain the developer entry points.
+
 The 2026-12-10 verification used the local Phase 12 worktree based on
 `42d9c5f876da934bfc4bd9e37a5effb2abee7562`. The two Judge passes ran the same
 offline `evaluation.judge` command with the frozen v2 holdout reference digest
@@ -2674,6 +2720,12 @@ results were reused.
 
 ### Manual user acceptance and Phase 12.5 closeout
 
+The planned checklist used the synthetic browser and default-disabled loopback
+app at desktop and 390 px widths. It covered citation expansion and reset,
+cohort labels, units and sample counts, missing data versus measured zero, and
+Analyst/chart agreement, keyboard use and chat clearing on cohort change or
+refresh. Automated integration and the manual review were both required.
+
 The user reported the following successful functional checks separately from
 the recorded offline and browser runs.
 
@@ -2699,7 +2751,7 @@ independent review and fresh-clone verification against the reviewed revision.
 Independent Judge adjudication remains outstanding, and the Analyst's live
 contextual-relevance gate remains failed. Independent skill activation and
 context savings are unverified. The per-trace retention gate continues to block
-future hosted export. [Manual acceptance checklist](PHASE_12_PLAN.md#manual-acceptance) ·
+future hosted export. [Original manual checklist](https://github.com/Prashant2204/ai-security-rag-lab/blob/c40c3910ffdb1c3fd4ebd4e5b4c1d67e7ceae6af/docs/PHASE_12_PLAN.md#manual-acceptance) ·
 [Hosted retention follow-up](../BACKLOG.md#b16--langsmith-per-trace-retention-verification)
 
 ## Phase 13.1 — Fresh checkout verification

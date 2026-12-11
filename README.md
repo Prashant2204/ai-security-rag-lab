@@ -156,9 +156,7 @@ Stop servers with Ctrl+C. Stop the database with
 | [Security](docs/SECURITY.md) | Current application-enforced boundaries and residual risks |
 | [Sources](docs/SOURCES.md) | Exact artifacts, licensing, processing permissions and screenshot notices |
 | [Evaluation](docs/EVALUATION.md) | Frozen methods, reproducibility, failed experiments and dated results |
-| [Progress](docs/PROGRESS.md) | Concise milestone/decision/commit record and current checkpoint |
-| [Phase 10 plan](docs/PHASE_10_PLAN.md) | Archived scope and acceptance criteria |
-| [Phase 12 plan](docs/PHASE_12_PLAN.md) | Judge calibration, analytics and orchestration research sequence |
+| [Progress](docs/PROGRESS.md) | Milestones, decisions, current checkpoint and links to original phase plans |
 | [Backlog](BACKLOG.md) | Sole list of unresolved problems and future improvements |
 | [Agent instructions](AGENTS.md) | Repository contribution and review workflow |
 
