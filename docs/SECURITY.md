@@ -181,7 +181,11 @@ category code and maps unknown values to `unclassified_bad_request`. Unknown usa
 null; reasoning/cache subsets are not double-counted. ContextVars isolate turns and reset
 on failure; logging failure cannot bypass or change validation. Private evaluation observers
 are separate trusted-Python seams, never enabled by HTTP/environment or normal API handling.
-Exact diagnostic fields and safe troubleshooting are in the handbook, not a debug endpoint.
+The local launcher relays the same two diagnostic events over a private inherited
+socket with no listening address. The companion keeps a bounded in-memory capture
+and publishes aggregates without request IDs or per-request records. It receives no
+provider or database credentials from the launching environment.
+[Diagnostic fields and troubleshooting](TECHNICAL_REFERENCE.md#content-free-development-diagnostics)
 
 ## Local HTTP, database and browser boundaries
 

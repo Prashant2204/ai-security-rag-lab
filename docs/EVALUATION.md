@@ -2725,6 +2725,23 @@ corpus-backed path used local embeddings and disabled live inference. End-to-end
 verification applies to the host and versions above. These checks cover installation,
 local operation and fixture behavior. [Onboarding runbooks](../README.md#getting-started)
 
+## Phase 13.2 — Automatic Live operations verification
+
+Verified 2026-12-11 on Apple Silicon macOS with the Phase 13.1 environments.
+The collector and launcher were verified at `f5b2fc3`, with browser coverage at
+`5783d5b`. All questions and provider replies in these checks were synthetic.
+
+| Check | Result |
+| --- | --- |
+| Normal launcher in a disposable checkout | `npm run backend` published a synthetic 422 rejection through `/api/v1/analytics` in **1.32 s** against the **5 s** criterion. Reported token usage stayed unavailable. A second rejection was retained on shutdown. Mock and Historical matched their original bytes, and the Live operations file contained neither the question canary nor request IDs. |
+| Collector regressions | Late events joined in either order. Duplicate events were counted once, and eviction kept request pairs together. Oversized or invalid records and a simulated atomic replace failure preserved the prior file. A later valid capture or a write retry recovered. Restart preserved the prior file until new events arrived. A full nonblocking socket left terminal diagnostics operational. |
+| Offline application and browser | Backend `pytest --offline-ci -ra` passed **998** with **64** expected asset/database skips. All **62** frontend tests and the build passed. Chrome checked the initial missing state, two successful mock Advisor turns published within the browser check's five-second wait, and display after refresh. There were **zero external page requests** and **3.26 ms** snapshot read p95 over 30 proxy reads. The negative control failed at the intended chart assertion. |
+
+The five-second criterion applies to the tested local path. Overflow can drop
+events and a restart starts a new capture window. No live inference ran. The
+paired resource and latency evaluation belongs to the final Phase 13 closeout.
+[Publication runbook](TECHNICAL_REFERENCE.md#analytics-dashboard)
+
 ## Artifact and historical documentation map
 
 The following paths are **private local evidence**, not distribution links or current

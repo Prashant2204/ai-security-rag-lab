@@ -136,7 +136,8 @@ through the frontend proxy with `npm --prefix frontend run test:integration`. It
 checks that generation is disabled. See the [startup and troubleshooting runbook](docs/TECHNICAL_REFERENCE.md#configuration-and-troubleshooting).
 
 Open [Analytics](http://127.0.0.1:5173/analytics) for deterministic charts and
-Performance Analyst chat over explicitly published local captures.
+Performance Analyst chat. `npm run backend` publishes Live operations from
+normal Advisor requests. Use **Refresh snapshots** to read the latest capture.
 [Snapshot runbook](docs/TECHNICAL_REFERENCE.md#analytics-dashboard)
 
 **Live inference defaults off.** For authorized nonsensitive private use, follow the

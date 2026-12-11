@@ -26,8 +26,9 @@ candidate passed final review and fresh local checkout verification.
 [Phase 12 final verification](#phase-12-final-review-handoff)
 
 Phase 13 is the approved final phase of the local development roadmap. Phase 13.1
-is complete. [Approved roadmap](#phase-13--final-local-development-roadmap) ·
-[Phase 13.1 closeout](#phase-131--reproducible-onboarding-and-local-workflow)
+and Phase 13.2 are complete. [Approved roadmap](#phase-13--final-local-development-roadmap) ·
+[Phase 13.1 closeout](#phase-131--reproducible-onboarding-and-local-workflow) ·
+[Phase 13.2 closeout](#phase-132--automatic-live-operations-publication)
 
 Current architecture, operations and permissions are owned by
 [SYSTEM_DESIGN](SYSTEM_DESIGN.md), [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md),
@@ -579,8 +580,8 @@ remain in ignored local paths.
 [LangSmith capture procedure](TECHNICAL_REFERENCE.md#offline-langsmith-tracing-rehearsal) ·
 [Offline RAG verification skill](../.agents/skills/offline-rag-verification/SKILL.md)
 
-Live operations is unpublished. Automatic publication is deferred to Phase 13.
-[Backlog B17](../BACKLOG.md#b17--phase-13-live-operations-snapshot-publication)
+Live operations had no published snapshot at the Phase 12 handoff. Automatic
+publication was deferred to [Phase 13.2](#phase-132--automatic-live-operations-publication).
 
 The approved candidate was verified in a fresh local checkout from `42d9c5f`,
 including all 27 untracked source files. README setup installed the pinned
@@ -628,3 +629,13 @@ runner reports missing Python or Playwright before starting servers. Both paths
 passed from fresh local checkouts. Local commits use the updated AGENTS workflow.
 [Getting started](../README.md#getting-started) ·
 [Verification and limits](EVALUATION.md#phase-131--fresh-checkout-verification)
+
+## Phase 13.2 — Automatic Live operations publication
+
+Completed 2026-12-11. The normal local backend launcher now starts a companion
+that publishes bounded, content-free Advisor aggregates with the existing atomic
+writer. Synthetic verification covered the normal launcher, the browser path,
+late events, bounded retention, restart and failed publication. Mock and
+Historical snapshots retained their original bytes.
+[Runbook](TECHNICAL_REFERENCE.md#analytics-dashboard) ·
+[Verification and limits](EVALUATION.md#phase-132--automatic-live-operations-verification)

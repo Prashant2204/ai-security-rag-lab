@@ -329,12 +329,8 @@ until those conditions are met.
 
 ## B17 — Phase 13 Live operations snapshot publication
 
-**Status: deferred to Phase 13.** Local Advisor requests emit content-free terminal
-events. Live operations remains empty until those events are captured and published
-with the manual command. **Refresh snapshots** rereads the saved files. No usable
-capture was available for the latest requests. [Manual publication](docs/TECHNICAL_REFERENCE.md#analytics-dashboard)
-
-Reuse the existing event validation, aggregation and atomic writer for automatic
-publication outside the Advisor request path. Verify offline that valid local events
-update Live operations, missing measurements remain explicit, and the Mock and
-Historical snapshots retain their contents.
+**Status: implemented and verified locally in Phase 13.2.** The normal backend
+launcher publishes Live operations automatically. The final Phase 13 closeout
+will recheck it alongside the other harness changes.
+[Runbook](docs/TECHNICAL_REFERENCE.md#analytics-dashboard) ·
+[Verification](docs/EVALUATION.md#phase-132--automatic-live-operations-verification)

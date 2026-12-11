@@ -580,8 +580,10 @@ meaning.
 No prompt, question/history, passage, generated/rejected response, reasoning text,
 credential, personal data or raw exception is logged. Metadata is scoped to the worker
 turn; logging failure cannot change the answer/security outcome. The app creates no
-log files; operator terminal capture may retain these numeric records. Existing raw
-trusted evaluation observation is separate and is never connected to this logger.
+log files. Operator terminal capture may retain these numeric records. The local
+launcher also uses these records for automatic aggregate publication. The raw
+trusted evaluation observer remains separate.
+[Live operations runbook](#analytics-dashboard)
 
 [Groq documents](https://console.groq.com/docs/rate-limits) request headers as **RPD**,
 token headers as **TPM**. They do not expose every bucket (e.g. RPM/TPD remaining).
@@ -754,15 +756,29 @@ Do not print the DSN or passwords. SQL tests create/drop a fresh uniquely named
 
 ## Analytics dashboard
 
-Open [Advisor analytics](http://127.0.0.1:5173/analytics) with the normal loopback
-frontend and backend running. Select a cohort or refresh after publishing a
-snapshot. The app reads three fixed files under ignored `data/evaluation/analytics/`
-on request and keeps the response uncached. Each file has a 256 KiB ceiling and
-is validated before release. Missing, invalid and available snapshots are
-independent. Navigation to the analytics view reloads the frontend and clears
-the current in-memory conversation.
+Start the backend with `npm run backend` for automatic **Live operations**
+publication. After using the Advisor, open [Analytics](http://127.0.0.1:5173/analytics)
+and select **Live operations**. If the view is already open, use **Refresh snapshots**
+to read the latest file. The API reads three fixed, uncached files under ignored
+`data/evaluation/analytics/`, with independent missing, invalid and available states
+and a 256 KiB limit per file. Navigation to Analytics reloads the frontend and
+clears the current in-memory conversation.
 
-Run the publisher from the repository root. It accepts a JSON array with
+The companion checks for updates once a second and retains up to 512 recent
+request IDs in memory. It pairs HTTP and worker events by generated ID, retains
+the first event of each kind per request and leaves missing measurements explicit.
+Events over 4 KiB or sent when the socket is full may be dropped. The capture
+window shows receipt times for retained events. Each launch keeps the last saved
+snapshot visible until it has events of its own. Only `local_operational.json` is
+replaced. On a write failure the companion preserves the previous file and retries.
+If the aggregate fails validation, it discards that capture and starts collecting
+again. An abrupt shutdown can lose unpublished events.
+
+### Manual snapshot publication
+
+Use the existing publisher to import saved events or replay fixtures. Stop the
+automatic collector first if importing into Live operations. From the repository
+root, the command below accepts a JSON array with
 `--traces` or one or more files of JSON event lines with `--trace-jsonl`. Select
 only matching `development_request` and `development_inference` records for
 one cohort. Captured terminal prefixes are outside the JSON. Inputs are limited
