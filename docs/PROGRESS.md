@@ -11,28 +11,12 @@ checks** passed. [Merged PR](https://github.com/Prashant2204/ai-security-rag-lab
 [Post-merge CI](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48841448435/job/150203372741) ·
 [Acceptance evidence](EVALUATION.md#phase-135--final-local-closeout-verification)
 
-Phase 10 was an independently approved **local development checkpoint**.
-It merged on 2026-12-09 at `53603aca4ca87e58e01b317c97d910c1d2fc8f08` after the
-required **Offline quality checks** passed for the approved PR commit. Public-service
-readiness and comprehensive quality and security acceptance remain open. [Merged PR](https://github.com/Prashant2204/ai-security-rag-lab/pull/2) ·
-[GitHub Actions](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48192943098/job/147925191375) ·
-[Final local checks](#independent-review-follow-up)
-
-Phase 11 experiments are closed. Independent review approved the optimization
-changes and their offline regression results.
-[Phase 11 closeout](#phase-11-closeout)
-
-Phase 12 merged on 2026-12-10 at `c40c3910ffdb1c3fd4ebd4e5b4c1d67e7ceae6af`.
-The Judge remains an offline experimental evaluator and
-independent human adjudication remains outstanding. The verification skill is
-available. Phase 12.3 is closed with the local dashboard and deterministic
-Performance Analyst. Phase 12.4 is closed with the offline LangGraph experiment
-and the scoped EU LangSmith pilot. Phase 12.5 is closed with offline integration
-verification and user-reported manual functional acceptance. The local Phase 12
-candidate passed final review and fresh local checkout verification.
-[Judge closeout](#phase-122-closeout) · [Phase 12.3 closeout](#phase-123-closeout) ·
-[Phase 12.4 closeout](#phase-124--langgraph-and-langsmith-experiments) ·
-[Phase 12 final verification](#phase-12-final-review-handoff)
+The latest recorded [post-release maintenance](#post-release-maintenance)
+reached `c296cf4` on `main` on 2026-12-12 and passed the required Ubuntu
+offline checks. Public-service readiness and comprehensive quality and security
+acceptance remain open.
+[Post-merge Ubuntu CI](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48896897688) ·
+[Security boundaries and limitations](SECURITY.md)
 
 Current architecture, operations and permissions are owned by
 [SYSTEM_DESIGN](SYSTEM_DESIGN.md), [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md),
@@ -53,6 +37,31 @@ a German contextual follow-up after an educational injection example; and rate-l
 recovery. These limited observations supersede the review's initial missing-manual-evidence
 statement, not the documented semantic, applicability, multilingual and security limits.
 Methods, unsuccessful attempts and result qualifications are in [EVALUATION](EVALUATION.md).
+
+### Historical Phase 10–12 checkpoints
+
+Phase 10 was an independently approved **local development checkpoint**.
+It merged on 2026-12-09 at `53603aca4ca87e58e01b317c97d910c1d2fc8f08` after the
+required **Offline quality checks** passed for the approved PR commit.
+[Merged PR](https://github.com/Prashant2204/ai-security-rag-lab/pull/2) ·
+[GitHub Actions](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48192943098/job/147925191375) ·
+[Final local checks](#independent-review-follow-up)
+
+Phase 11 experiments are closed. Independent review approved the optimization
+changes and their offline regression results.
+[Phase 11 closeout](#phase-11-closeout)
+
+Phase 12 merged on 2026-12-10 at `c40c3910ffdb1c3fd4ebd4e5b4c1d67e7ceae6af`.
+The Judge remains an offline experimental evaluator and
+independent human adjudication remains outstanding. The verification skill is
+available. Phase 12.3 is closed with the local dashboard and deterministic
+Performance Analyst. Phase 12.4 is closed with the offline LangGraph experiment
+and the scoped EU LangSmith pilot. Phase 12.5 is closed with offline integration
+verification and user-reported manual functional acceptance. The local Phase 12
+candidate passed final review and fresh local checkout verification.
+[Judge closeout](#phase-122-closeout) · [Phase 12.3 closeout](#phase-123-closeout) ·
+[Phase 12.4 closeout](#phase-124--langgraph-and-langsmith-experiments) ·
+[Phase 12 final verification](#phase-12-final-review-handoff)
 
 ## Milestones and decisions
 
@@ -439,7 +448,9 @@ Froze five development packets and 24 synthetic holdout packets with 60 substant
 claims. Reused the Phase 12.1 verifier and scorer. The offline preflight reproduced
 the lock byte for byte, and the 61 targeted tests passed. The holdout reserves an
 estimated **43,983 tokens** on the locked GPT-OSS-120B requests. There were zero
-live LLM calls. Reviewer adjudication and separate live approval are pending.
+live LLM calls. Reviewer adjudication and separate live approval were pending
+at this checkpoint. The [approved live calibration](#phase-122--scoped-live-v2-calibration)
+ran later.
 [Rubric, budget and private evidence](EVALUATION.md#phase-122--judge-calibration-preparation)
 
 The approved harness recommendations are sequenced in the
@@ -451,8 +462,10 @@ Preserved v1 and froze v2 with two additional holdout cases and more discriminat
 Judge gates. The 26-case holdout has 62 claims and reserves an estimated 51,954 tokens.
 The socket-denied preflight accepted the scripted reference and rejected all 12
 negative-control batches. All 61 targeted tests passed. The v1 lock and Advisor
-serving fingerprint matched, and zero live calls occurred. Independent adjudication
-and separate live approval remain pending. [Phase 12.2 v2 evidence](EVALUATION.md#phase-122--revised-v2-review-candidate)
+serving fingerprint matched, and zero live calls occurred. Separate live approval
+was pending at this checkpoint and was later granted for the
+[scoped v2 calibration](#phase-122--scoped-live-v2-calibration). Independent human
+adjudication remains outstanding. [Phase 12.2 v2 evidence](EVALUATION.md#phase-122--revised-v2-review-candidate)
 
 ## Phase 12.2 · Scoped live v2 calibration
 
@@ -686,21 +699,29 @@ fix keeps those imports out while reusing the same validation models. The
 controlled 96-request comparison met the p95 and RSS budgets. The evidence
 retains the sequential run whose peak RSS delta exceeded the budget.
 
-Close [B13](../BACKLOG.md#b13--phase-13-development-harness-safeguards) and
-[B17](../BACKLOG.md#b17--phase-13-live-operations-snapshot-publication) for the
-verified local scope. The model lock and tracing controls passed, and the
+[B13](../BACKLOG.md#b13--phase-13-development-harness-safeguards) and
+[B17](../BACKLOG.md#b17--phase-13-live-operations-snapshot-publication) were closed
+for the verified local scope. The model lock and tracing controls passed, and the
 approved dependency priorities remain in [B18](../BACKLOG.md#b18--dependency-advisory-maintenance).
 The original Phase 10 and Phase 12 plans remain at the [archived revision](#historical-plans).
 Independent review approved the restricted local release, which is recorded in
 the [current checkpoint](#current-checkpoint).
 [Evidence, measurements and limits](EVALUATION.md#phase-135--final-local-closeout-verification)
 
-## Ubuntu offline CI migration
+## Post-release maintenance
+
+| Merge date (Berlin) | PR and merge commit | Change |
+| --- | --- | --- |
+| 2026-12-11 | [#7](https://github.com/Prashant2204/ai-security-rag-lab/pull/7) · `7a99d38` | Refreshed the README, synthetic previews and release documentation. |
+| 2026-12-11 | [#9](https://github.com/Prashant2204/ai-security-rag-lab/pull/9) · `e142cb1` | Moved the required offline checks to Ubuntu 24.04 x64 using the official PyTorch CPU build. |
+| 2026-12-11 | [#8](https://github.com/Prashant2204/ai-security-rag-lab/pull/8) · `ba0e0b7` | Added the attributed live Advisor screenshot and clarified the diagram’s security checks and LangChain adapters. |
+| 2026-12-12 | [#10](https://github.com/Prashant2204/ai-security-rag-lab/pull/10) · `c296cf4` | Pinned the CPU wheel SHA-256 without changing dependency versions and clarified what citation verification establishes. |
 
 The required **Offline quality checks** workflow uses the standard Ubuntu 24.04
-x64 runner and the official CPU build of the existing PyTorch pin. The macOS
-parity baseline is 1,001 backend passes, 64 expected skips, 62 frontend passes,
-and a passing build. macOS remains the verified platform for local corpus-backed
+x64 runner. The Ubuntu run matched the macOS baseline with 1,001 backend passes,
+the same 64 expected skips, 62 frontend passes and a passing build.
+macOS remains the verified platform for local corpus-backed
 setup and the historical performance measurements.
 [Workflow and Ubuntu setup](TECHNICAL_REFERENCE.md#required-offline-checks) ·
-[Hosted macOS baseline](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48875464435/job/150302863211)
+[Hosted macOS baseline](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48875464435/job/150302863211) ·
+[Ubuntu parity run](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48880007390/job/150318757531)
