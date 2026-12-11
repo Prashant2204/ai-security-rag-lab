@@ -69,8 +69,8 @@ function start(command, args, cwd, env) {
   children.push({ child, stopped });
 }
 
-async function waitFor(url, check) {
-  const deadline = performance.now() + 30_000;
+async function waitFor(url, check, timeoutMs = 30_000) {
+  const deadline = performance.now() + timeoutMs;
   while (performance.now() < deadline) {
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(1000), redirect: 'error' });
@@ -127,7 +127,12 @@ try {
   page.on('request', request => {
     if (request.method() === 'POST') requests.push(new URL(request.url()).pathname);
   });
-  await page.goto(base);
+  const analyst = page.getByRole('region', { name: 'Performance Analyst' });
+  await page.goto(base + '/analytics');
+  await page.getByRole('button', { name: /Live operations No snapshot/ }).click();
+  await page.getByText('No snapshot published for this cohort.').waitFor();
+  await analyst.getByText('Analyst chat requires an available snapshot for this cohort.').waitFor();
+  await page.getByRole('link', { name: '← Advisor' }).click();
   await page.getByText('Live inference is disabled.', { exact: true }).waitFor();
   const advisorInput = page.getByLabel('Your AI security question');
   await advisorInput.press('Enter');
@@ -161,11 +166,16 @@ try {
   await advisorInput.fill('How can I verify least privilege?');
   await page.getByRole('button', { name: /Send question/ }).click();
   await page.locator('.citation').nth(1).waitFor();
+  await waitFor(base + '/api/v1/analytics', async response => {
+    const live = (await response.json()).cohorts.local_operational;
+    return live.status === 'available' && live.snapshot.summary.joined === 2;
+  }, 5000);
   await page.getByRole('button', { name: 'Clear conversation' }).click();
   await page.getByRole('log', { name: 'Conversation' }).waitFor({ state: 'detached' });
 
   await page.getByRole('link', { name: 'Analytics' }).click();
   await page.waitForURL(base + '/analytics');
+  await page.getByRole('button', { name: /Mock replay Snapshot available/ }).click();
   const chart = page.getByRole('region', { name: 'Pipeline latency' });
   await chart.waitFor();
   const httpRow = chart.getByRole('listitem').filter({ hasText: 'HTTP end to end' });
@@ -173,7 +183,6 @@ try {
   assert.equal(await httpRow.locator('.metric-p95').evaluate(bar => bar.style.width), '100%');
   assert.ok(await httpRow.locator('.metric-p50').evaluate(bar => Math.abs(parseFloat(bar.style.width) - 100 * 30 / 42) < 0.001));
   await page.getByRole('region', { name: 'Resource efficiency' }).getByText('Unavailable for this capture.').waitFor();
-  const analyst = page.getByRole('region', { name: 'Performance Analyst' });
   const askAnalyst = async question => {
     await analyst.getByLabel('Ask the Performance Analyst').fill(question);
     await analyst.getByRole('button', { name: 'Ask Analyst' }).click();
@@ -198,9 +207,10 @@ try {
   await askAnalyst('What should I investigate first?');
   await analyst.getByText('Mock AI prioritization', { exact: true }).waitFor();
   assert.match(await firstStep.innerText(), /Replay post-response verification/);
-  await page.getByRole('button', { name: /Live operations/ }).click();
-  await page.getByText('No snapshot published for this cohort.').waitFor();
-  await analyst.getByText('Analyst chat requires an available snapshot for this cohort.').waitFor();
+  await page.getByRole('button', { name: /Live operations Snapshot available/ }).click();
+  await page.getByRole('button', { name: 'Refresh snapshots' }).click();
+  await page.getByText('2 joined to a worker', { exact: true }).waitFor();
+  await page.getByText(/Capture window ·/).waitFor();
   await page.getByRole('button', { name: /Mock replay/ }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await chart.waitFor();

@@ -14,6 +14,7 @@ from app.api.runtime import Resources
 from app.generation import __main__ as cli, budget
 from app.main import create_app
 from analyst_fixtures import publish_analyst_fixtures, respond_to_analyst
+from run_local import capture_live_operations
 from support import DemoEmbeddings, SETTINGS, completion, response_for
 
 
@@ -40,7 +41,7 @@ def main(directory, run_id, port):
         raise AssertionError("Browser fixture attempted an outbound connection")
 
     tokenizer = SimpleNamespace(encode=lambda text, **kwargs: SimpleNamespace(ids=text.split()))
-    with (patch.object(budget, "load_tokenizer", lambda: tokenizer),
+    with (capture_live_operations(directory), patch.object(budget, "load_tokenizer", lambda: tokenizer),
           patch.object(socket.socket, "connect", deny_connect),
           patch.object(socket.socket, "connect_ex", deny_connect)):
         uvicorn.run(app, host="127.0.0.1", port=port, workers=1, limit_concurrency=8,
