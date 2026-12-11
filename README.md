@@ -60,7 +60,7 @@ passed on the tagged revision. [Release record](docs/PROGRESS.md#current-checkpo
 ```mermaid
 flowchart TB
     subgraph Local["Trusted local development"]
-        UI["React UI<br/>Advisor · Dashboard · Analyst"] --> API["FastAPI · loopback"]
+        UI["React UI<br/>Advisor · Dashboard · Analyst"] --> API["FastAPI · loopback<br/>Input and evidence checks<br/>Output and citation verification"]
         API --> Retrieval["Hybrid retrieval<br/>BGE · BM25 · control IDs"]
         Retrieval --> DB[("PostgreSQL / pgvector")]
         API -->|Advisor diagnostics| Publisher["Bounded snapshot publisher"]
@@ -70,10 +70,11 @@ flowchart TB
     API <-->|Opt-in generation| Groq["Groq · hosted GPT-OSS-120B"]
 ```
 
-When generation is enabled and evidence passes local checks, the backend makes one structured Groq
-call and verifies its response locally. Offline setup extracts, chunks, and embeds separately supplied
-PDFs before importing them into PostgreSQL. Docker Compose runs the database. The API, ingestion,
-and local encoder run on the host.
+The backend checks requests and evidence before an opt-in structured Groq call, then verifies the
+response and its citations locally. It uses LangChain’s `ChatGroq` for generation and
+`HuggingFaceEmbeddings` for local BGE embeddings. Offline setup extracts, chunks, and embeds
+separately supplied PDFs before importing them into PostgreSQL. Docker Compose runs the database.
+The API, ingestion, and local encoder run on the host.
 [Detailed system design](docs/SYSTEM_DESIGN.md) · [API contract](docs/API.md)
 
 ## Getting started
