@@ -2702,6 +2702,29 @@ context savings are unverified. The per-trace retention gate continues to block
 future hosted export. [Manual acceptance checklist](PHASE_12_PLAN.md#manual-acceptance) ·
 [Hosted retention follow-up](../BACKLOG.md#b16--langsmith-per-trace-retention-verification)
 
+## Phase 13.1 — Fresh checkout verification
+
+On 2026-12-11, both paths used fresh local clones from `7f171cf` with the
+onboarding changes verified against `3476fc27c484092cc354a4594fcb55065abfc673`.
+Both installed the pinned Python wheels and frontend dependencies from the npm
+lockfile and passed `pip check`.
+The host was Apple Silicon macOS 26.5.2 with Python 3.12.3, Node.js 24.22.2 and
+npm 11.19.1. Chrome 158.0.8127.109 used the isolated Playwright 1.58.2 module.
+The corpus path used Docker Compose 5.7.0 and PostgreSQL 17.10.
+
+| Check | Result |
+| --- | --- |
+| Synthetic backend `pytest --offline-ci -ra` | **993 passed**, **64 expected skips** for PostgreSQL, BGE weights or the pinned tokenizer. The initial restricted-shell run failed seven extraction tests because `/bin/ps` could not inspect child RSS. The full retry passed with process inspection available and the socket-denial checks enabled. |
+| Frontend and browser prerequisites | **62 tests passed** and TypeScript/Vite built. `node --check` passed for the browser runner. Missing Python and missing Playwright each exited with status 1 and a setup instruction. |
+| Synthetic Chrome smoke | Advisor citation and reset, dashboard/Analyst agreement, cohort switching and missing-data states passed. **Zero external page requests**, with **7.62 ms** snapshot read p95 over 30 proxy reads. The negative control failed at the intended 42 ms versus 99 ms Analyst/chart assertion. |
+| Corpus preparation and import | Read the five approved PDFs from their source directory and extracted them into the temporary checkout. Applied the existing source-specific chunk budgets and acquired and verified the pinned BGE and generation tokenizer. Preflight found **912 chunks**, **zero overflows**, and a maximum complete input of **495 tokens**. One migration applied and all 912 chunks imported into a fresh, isolated Compose database. |
+| Corpus-backed proxy smoke | All **six** checks in `test:integration` passed through the normal loopback app. `/health` and `/ready` returned 200, readiness reported `generation_enabled: false`, and valid question submissions returned `generation_not_enabled`. All three analytics cohorts reported missing on the fresh checkout before publication. |
+
+The synthetic path used no local corpus, model assets or provider key. The
+corpus-backed path used local embeddings and disabled live inference. End-to-end
+verification applies to the host and versions above. These checks cover installation,
+local operation and fixture behavior. [Onboarding runbooks](../README.md#getting-started)
+
 ## Artifact and historical documentation map
 
 The following paths are **private local evidence**, not distribution links or current

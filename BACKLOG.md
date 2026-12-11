@@ -1,9 +1,10 @@
 # Backlog
 
-This is the single list of unresolved problems and future improvements. Phase 10
-remains the merged checkpoint. The [Phase 11 closeout](docs/PROGRESS.md#phase-11-closeout)
-records the independent review approval. Entries are not authorization to
-implement, run inference, transmit additional sources or deploy publicly.
+This is the single list of unresolved problems and future improvements. See the
+[current checkpoint](docs/PROGRESS.md#current-checkpoint) and the
+[approved Phase 13 roadmap](docs/PROGRESS.md#phase-13--final-local-development-roadmap).
+Entries are not authorization to implement, run inference, transmit additional
+sources or deploy publicly.
 The current product is an evidence-bound AI security knowledge assistant, not a
 security certification service or general chatbot.
 

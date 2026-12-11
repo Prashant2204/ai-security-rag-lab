@@ -25,8 +25,9 @@ candidate passed final review and fresh local checkout verification.
 [Phase 12.4 closeout](#phase-124--langgraph-and-langsmith-experiments) ·
 [Phase 12 final verification](#phase-12-final-review-handoff)
 
-Phase 13 is the approved final phase of the local development roadmap.
-[Approved roadmap](#phase-13--final-local-development-roadmap)
+Phase 13 is the approved final phase of the local development roadmap. Phase 13.1
+is complete. [Approved roadmap](#phase-13--final-local-development-roadmap) ·
+[Phase 13.1 closeout](#phase-131--reproducible-onboarding-and-local-workflow)
 
 Current architecture, operations and permissions are owned by
 [SYSTEM_DESIGN](SYSTEM_DESIGN.md), [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md),
@@ -617,3 +618,13 @@ and current procedures in [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md). At clos
 preserve the original Phase 10 and Phase 12 plans at immutable revisions and move any
 unique acceptance criteria or protocol details into their owning documents before
 retiring the working copies. Update inbound links and preserve historical outcomes.
+
+## Phase 13.1 — Reproducible onboarding and local workflow
+
+Completed 2026-12-11. The README routes developers to synthetic verification or
+the corpus-backed app through one pinned dependency install. The technical
+reference owns browser setup and the corpus preparation checklist. The browser
+runner reports missing Python or Playwright before starting servers. Both paths
+passed from fresh local checkouts. Local commits use the updated AGENTS workflow.
+[Getting started](../README.md#getting-started) ·
+[Verification and limits](EVALUATION.md#phase-131--fresh-checkout-verification)
