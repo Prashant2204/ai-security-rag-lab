@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "dev": "npm run frontend",
+    "eval:offline": "cd backend && sh evaluation/replay.sh",
     "frontend": "npm --prefix frontend run dev",
     "backend": "cd backend && .venv/bin/python -m run_local",
     "db": "docker compose --env-file backend/.env up -d --wait db"
