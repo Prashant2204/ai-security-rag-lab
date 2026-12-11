@@ -2,7 +2,7 @@
 
 ## Current checkpoint
 
-Phase 10 is the current independently approved **local development checkpoint**.
+Phase 10 is an independently approved **local development checkpoint**.
 It merged on 2026-12-09 at `53603aca4ca87e58e01b317c97d910c1d2fc8f08` after the
 required **Offline quality checks** passed for the approved PR commit. Public-service
 readiness and comprehensive quality and security acceptance remain open. [Merged PR](https://github.com/Prashant2204/ai-security-rag-lab/pull/2) ·
@@ -13,10 +13,8 @@ Phase 11 experiments are closed. Independent review approved the optimization
 changes and their offline regression results.
 [Phase 11 closeout](#phase-11-closeout)
 
-Phase 12.1 is implemented locally for maintainer review. Judge calibration comes
-before the analytics dashboard and AI-powered Performance Analyst.
-[Phase 12 plan](PHASE_12_PLAN.md) · [Phase 12.1 results](#phase-121--offline-evaluation-foundations)
-Phase 12.2 is closed. The Judge remains an offline experimental evaluator and
+Phase 12 merged on 2026-12-10 at `c40c3910ffdb1c3fd4ebd4e5b4c1d67e7ceae6af`.
+The Judge remains an offline experimental evaluator and
 independent human adjudication remains outstanding. The verification skill is
 available. Phase 12.3 is closed with the local dashboard and deterministic
 Performance Analyst. Phase 12.4 is closed with the offline LangGraph experiment
@@ -25,7 +23,10 @@ verification and user-reported manual functional acceptance. The local Phase 12
 candidate passed final review and fresh local checkout verification.
 [Judge closeout](#phase-122-closeout) · [Phase 12.3 closeout](#phase-123-closeout) ·
 [Phase 12.4 closeout](#phase-124--langgraph-and-langsmith-experiments) ·
-[Phase 12.5 scope](PHASE_12_PLAN.md#125--developer-skills-and-progressive-disclosure)
+[Phase 12 final verification](#phase-12-final-review-handoff)
+
+Phase 13 is the approved final phase of the local development roadmap.
+[Approved roadmap](#phase-13--final-local-development-roadmap)
 
 Current architecture, operations and permissions are owned by
 [SYSTEM_DESIGN](SYSTEM_DESIGN.md), [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md),
@@ -592,3 +593,27 @@ The backend offline gate passed **993 tests** with **64 expected asset/database
 skips**. All **62 frontend tests** and the TypeScript/Vite build passed. The mock
 Chrome smoke passed with zero external page requests and **2.89 ms** snapshot
 read p95 over 30 requests. No provider inference ran.
+
+## Phase 13 — Final local development roadmap
+
+Approved 2026-12-11. Phase 13 closes the local development roadmap with reproducible
+onboarding, automatic operations snapshots and continuous offline verification.
+[B13](../BACKLOG.md#b13--phase-13-development-harness-safeguards) and
+[B17](../BACKLOG.md#b17--phase-13-live-operations-snapshot-publication) are required.
+The backlog owns optional improvements and future research. Keep the local-first,
+free-tier setup, approved corpus scope and separate approval for live inference or
+hosted exports.
+
+| Subphase | Acceptance criteria |
+| --- | --- |
+| 13.1 — Reproducible onboarding and local workflow | From fresh checkouts, run pinned installs and synthetic offline verification, including the browser fixture for Advisor citation/reset, dashboard/Analyst agreement and missing data. With separately supplied approved assets, prepare and import the corpus, start the normal loopback app, and pass the proxy smoke with health and readiness available and generation disabled. Record the platform and versions. |
+| 13.2 — Automatic Live operations publication | Start a bounded companion publisher from the normal local backend launcher. Reuse trace validation, aggregation and atomic publication outside the Advisor request path. In offline verification, valid events appear in Live operations within five seconds and missing measurements remain explicit. Cover late events, duplicates, limits, restart and failed publication. Preserve the last good snapshot on failure and leave the Mock and Historical snapshots byte-for-byte intact. |
+| 13.3 — Continuous evaluation and reusable evidence | Generate a revision-bound summary from the existing deterministic checks on PRs and pushes to `main`. Include modes, counts, skip reasons, applicable digests and unresolved findings. Verify a deliberate regression is caught. Document local pinned-asset and recorded-assessment replay. Keep private inputs local and semantic review distinct from automated fixture checks. |
+| 13.4 — Security scanning | Check existing repository capabilities. Scan tracked PR changes for secrets and report advisories against the Python pins and npm lockfile. Detect a synthetic canary without logging its value, distinguish incomplete scans, and triage the baseline before any separately approved change to required checks. |
+| 13.5 — Final local closeout | Repeat the clean-checkout paths against one reviewed revision and verify publication and evidence end to end. Warm Advisor p95 stays within 10% of a paired 96-request mock baseline, added backend peak RSS stays at or below 64 MiB, and dashboard p95 stays at or below 100 ms over 30 proxy reads. Close B13/B17 against their evidence and record residual limitations. |
+
+Keep phase status and decisions here, methods and evidence in [EVALUATION](EVALUATION.md),
+and current procedures in [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md). At closeout,
+preserve the original Phase 10 and Phase 12 plans at immutable revisions and move any
+unique acceptance criteria or protocol details into their owning documents before
+retiring the working copies. Update inbound links and preserve historical outcomes.
