@@ -99,17 +99,43 @@ _FAILURE_CODES = frozenset({
 })
 _TOKEN_FIELDS = ('prompt_tokens', 'completion_tokens', 'total_tokens', 'reasoning_tokens', 'cached_tokens')
 PROVIDER_ERROR_CATEGORIES = frozenset({'json_validate_failed', 'tool_use_failed', 'context_length_exceeded'})
+MAX_DEVELOPMENT_RECORD_BYTES = 4096
+_development_record_socket = None
 
 
 def elapsed_ms(started):
     return round((time.monotonic() - started) * 1000, 3)
 
 
+@contextmanager
+def relay_development_records(sender):
+    """Install the local launcher's nonblocking socket for both API threads."""
+    global _development_record_socket
+    previous = _development_record_socket
+    _development_record_socket = sender
+    try:
+        yield
+    finally:
+        _development_record_socket = previous
+
+
 def emit_development_record(event, fields):
     try:
         logger = logging.getLogger('uvicorn.error')
-        if logger.isEnabledFor(logging.INFO):
-            logger.info('%s %s', event, json.dumps({'event': event, **fields}, separators=(',', ':')))
+        log_enabled = logger.isEnabledFor(logging.INFO)
+        sender = _development_record_socket
+        if not log_enabled and sender is None:
+            return
+        record = json.dumps({'event': event, **fields}, separators=(',', ':'))
+        if sender is not None and event in ('development_request', 'development_inference'):
+            data = record.encode()
+            if len(data) <= MAX_DEVELOPMENT_RECORD_BYTES:
+                try:
+                    sender.send(data)
+                except OSError:
+                    pass  # A full or closed collector cannot delay or fail the request.
+        if log_enabled:
+            logger.info('%s %s', event, record)
     except Exception:
         pass  # Diagnostics must not change the answer/security outcome.
 

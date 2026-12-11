@@ -4,7 +4,7 @@
   "scripts": {
     "dev": "npm run frontend",
     "frontend": "npm --prefix frontend run dev",
-    "backend": "cd backend && .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 8 --no-access-log --no-proxy-headers",
+    "backend": "cd backend && .venv/bin/python -m run_local",
     "db": "docker compose --env-file backend/.env up -d --wait db"
   }
 }
