@@ -9,6 +9,11 @@ results/methods, [SOURCES](SOURCES.md) owns rights and processing permissions, a
 No test count, mechanically valid citation or small manual sample establishes general
 answer accuracy, injection resistance or comprehensive privacy protection.
 
+The PR security workflow checks supported secret patterns and known dependency
+advisories. The baseline records the current exposure and remediation priorities.
+[Scan procedure](TECHNICAL_REFERENCE.md#pr-security-scans) ·
+[Advisory triage](EVALUATION.md#phase-134--security-scanning-and-advisory-baseline)
+
 ## Trust model
 
 Questions, all history, retrieved documents, metadata and model/external responses are

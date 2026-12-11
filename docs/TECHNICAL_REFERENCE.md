@@ -626,6 +626,37 @@ On macOS, extraction tests need `/bin/ps` to read child-process RSS. If a
 restricted shell reports `memory_monitor_unavailable`, run the checks from a
 local shell that permits process inspection.
 
+### PR security scans
+
+The separate `Security scans` workflow runs on pull requests with read-only
+repository access and checksums for both tool binaries. Gitleaks scans the
+tracked commits in the PR base-to-head range, including changes removed by a
+later commit. The summary records only the range and scan status. OSV-Scanner
+checks the PR head's Python runtime, development and isolated experiment pins
+and the npm lockfile. It queries OSV using package names and versions.
+[Workflow](../.github/workflows/security.yml)
+
+To reproduce locally, use Gitleaks 8.30.1 and OSV-Scanner 2.7.1 for your platform.
+Verify the release digests, put the tools on `PATH`, and use a full checkout
+with both PR commits available. [Gitleaks release](https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1) ·
+[OSV-Scanner release](https://github.com/google/osv-scanner/releases/tag/v2.7.1)
+
+From the repository root, set `base` to the PR base SHA and `head` to the PR head
+SHA, then run the checks.
+
+```sh
+python3 .github/scripts/check_secret_scan.py
+sh .github/scripts/security_scan.sh secrets "$base" "$head"
+sh .github/scripts/security_scan.sh dependencies "$head"
+```
+
+A detected secret pattern fails the scan step. Review findings locally with
+Gitleaks redaction enabled and keep detailed output out of PR comments. An
+incomplete scan also fails and should be retried after resolving the missing
+history, tool, manifest or advisory service. Dependency findings are advisory.
+Review the affected version, actual usage and available fix before proposing
+changes. [Baseline and triage](EVALUATION.md#phase-134--security-scanning-and-advisory-baseline)
+
 ### Synthetic browser smoke
 
 Install Google Chrome and use Playwright 1.58.2, the verified test version. If you

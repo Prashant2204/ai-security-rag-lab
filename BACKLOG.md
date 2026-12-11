@@ -248,16 +248,19 @@ separately in [B11](#b11--graphrag-and-knowledge-graph-exploration).
 
 ## B13 — Phase 13 development harness safeguards
 
-**Status: verification evidence implemented locally in Phase 13.3.** Security
-scanning and the final closeout remain open. Keep the existing protected-main
-approval flow and **Offline quality checks**. Phase 12 delivered the browser smoke,
-focused import check and first verification skill. [Phase 12 plan](docs/PHASE_12_PLAN.md)
+**Status: verification evidence and security scanning implemented locally.**
+Advisory remediation review and the final closeout remain open. Keep the existing
+protected-main approval flow and **Offline quality checks**. Phase 12 delivered
+the browser smoke, focused import check and first verification skill.
+[Phase 12 plan](docs/PHASE_12_PLAN.md)
 
 - **PR secret detection and dependency advisories.** Check existing repository-side
   capabilities first. Scan tracked PR changes for secrets, leave private artifacts
   outside the scan scope, and verify a synthetic canary is reported without printing
   its value. Start with advisory reports against the Python pins and npm lockfile.
-  Triage the baseline and agree actionable findings before changing required checks.
+  The synthetic canary and scan-failure controls passed. Review the model-stack
+  advisories and `orjson` mitigations before any dependency or required-check
+  change. [Phase 13.4 evidence and dispositions](docs/EVALUATION.md#phase-134--security-scanning-and-advisory-baseline)
 - **Reusable PR verification evidence.** Record scope, acceptance evidence, the
   reviewed revision, exact checks and skips, and remaining findings in the existing
   review workflow. For consequential bugs, retain a regression that fails on the

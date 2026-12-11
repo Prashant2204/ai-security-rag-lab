@@ -2764,6 +2764,54 @@ live Judge calibration findings still apply.
 [Local procedures](TECHNICAL_REFERENCE.md#offline-evaluation-replay) ·
 [Phase 12.2 closeout](#phase-122-closeout)
 
+## Phase 13.4 — Security scanning and advisory baseline
+
+Verified locally on 2026-12-11 at `cceff618ae9c0a5335964d7bfd806ca7f52f6f6f`
+using checksum-verified Gitleaks 8.30.1 and OSV-Scanner 2.7.1 on Apple Silicon
+macOS. The repository is public and eligible for GitHub's free secret scanning
+and dependency review. The dependency review action focuses on changed
+dependencies. The public API did not expose the repository's optional security
+settings, and the anonymous dependency graph SBOM endpoint returned HTTP 404.
+The checkout contained no Dependabot configuration or security workflow before
+this change. The new job checks the full pinned dependency
+baseline and supports local PR-range verification. [GitHub secret scanning](https://docs.github.com/en/code-security/concepts/secret-security/about-alerts) ·
+[GitHub security settings](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-security-and-analysis-settings-for-your-repository) ·
+[GitHub dependency review](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependency-review)
+
+The canary passed in a disposable repository. An ignored copy produced no
+finding. A committed copy still produced a finding after a later commit removed
+it. The value stayed out of stdout and stderr. Unavailable Git refs, missing
+manifests and denied OSV network access produced incomplete results. The tracked range from
+Phase 12 main to the Phase 13.4 code commit returned no supported secret-pattern
+findings. YAML and shell validation passed. The GitHub-hosted run remains pending.
+
+| OSV input | Entries checked | Initial result |
+| --- | ---: | --- |
+| Python runtime pins | 72 | 17 distinct advisory groups across four packages |
+| Python development pins | 76 | Same 17 via the runtime include |
+| Isolated LangGraph experiment pins | 5 | No advisories returned for the five additional pins. The experiment also inherits the runtime pins. |
+| npm lockfile | 168 | No advisories returned |
+
+OSV reported two Critical, eight High, three Medium and four unscored groups.
+These are package/version matches and scanner-reported severities. The
+dispositions below use the repository's local code and component boundaries.
+
+| Finding at the current pin | Applicability and recommended disposition |
+| --- | --- |
+| `orjson 3.13.0` · four unscored groups: `PYSEC-2026-4403` through `PYSEC-2026-4406` | Parsing integrity, memory safety and serializer corruption findings with no fixed version returned. `orjson` is present through LangSmith. The API has no direct `orjson` use and normal embeddings disable tracing. Transitive exposure is unresolved. Prioritize a dependency-path review and evaluate a supported mitigation before expanding any use of untrusted data with tracing or `orjson`. CERT/CC identifies an additional related issue outside this scan response. [Disclosure](https://blog.trailofbits.com/2026/12/10/unpatched-critical-vulnerabilities-in-orjson/) · [CERT/CC](https://kb.cert.org/vuls/id/691395) |
+| `sentence-transformers 5.1.2` · Critical 9.8, `CVE-2026-68770` | The runtime uses the affected local model loader. Startup verifies the exact BGE file set, sizes and hashes before loading and accepts no user-supplied model. Retain those checks and prioritize a separately approved compatibility review of `5.6.0` or later. [Advisory](https://github.com/advisories/GHSA-jhr6-gm9c-rqjv) |
+| `torch 2.9.0` · High 8.8 and 7.8, `CVE-2026-24747` and `PYSEC-2026-139` | The app uses CPU inference with verified safetensors. No checkpoint or PT2 archive loading is present in the normal path. Keep checkpoint loading outside the accepted input scope and review patched wheels with the model stack. Confirm the affected range for `PYSEC-2026-139` before crediting an upgrade. [Checkpoint advisory](https://github.com/advisories/GHSA-63cw-57p8-fm3p) · [PT2 advisory](https://osv.dev/vulnerability/PYSEC-2026-139) |
+| `torch 2.9.0` · three Medium 5.3 findings, `CVE-2025-3001`, `CVE-2025-3000` and `CVE-2025-2999` | LSTM cell, JIT script and sequence-unpacking paths were not identified in the BGE serving path. Include these issues in the same wheel review. The recorded fixes differ by advisory. [LSTM cell](https://github.com/advisories/GHSA-qfhq-4f3w-5fph) · [JIT script](https://github.com/advisories/GHSA-rrmf-rvhw-rf47) · [Sequence unpacking](https://github.com/advisories/GHSA-vgrw-7cvw-pwgx) |
+| `transformers 4.57.1` · Critical 9.6, `CVE-2026-5241`, and six High 7.1–7.8 groups | Normal operation loads one pinned local BGE encoder, with no LightGlue, custom generation downloads, conversion, training or model export path identified. Keep that scope and review compatible v5 releases. GitHub lists `5.5.0` as patched for LightGlue, while the OSV group returned no fix for that item. Check each group independently before accepting a candidate. [LightGlue](https://github.com/advisories/GHSA-fgcw-684q-jj6r) · [X-CLIP conversion](https://osv.dev/vulnerability/PYSEC-2025-217) · [GLM4 loading](https://osv.dev/vulnerability/PYSEC-2025-218) · [Trainer](https://github.com/advisories/GHSA-69w3-r845-3855) · [Model configuration](https://github.com/advisories/GHSA-29pf-2h5f-8g72) · [Model export](https://github.com/advisories/GHSA-xrqw-3rrv-vx5w) · [Custom generation](https://github.com/advisories/GHSA-x9r9-c232-4q39) |
+
+Before accepting a model-stack change, verify the model assets, run the pinned
+offline baseline and regressions, and compare the results with the stored
+evidence. All dependency pins remain at the scanned versions. Findings and
+fix metadata may change as sources update. The scans cover Git patches and
+known package advisories. They provide no runtime reachability proof or
+coverage of arbitrary credentials, Git LFS contents, container or OS packages.
+[Scan procedure](TECHNICAL_REFERENCE.md#pr-security-scans)
+
 ## Artifact and historical documentation map
 
 The following paths are **private local evidence**, not distribution links or current

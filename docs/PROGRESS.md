@@ -26,10 +26,11 @@ candidate passed final review and fresh local checkout verification.
 [Phase 12 final verification](#phase-12-final-review-handoff)
 
 Phase 13 is the approved final phase of the local development roadmap. Phases 13.1
-through 13.3 are complete locally. [Approved roadmap](#phase-13--final-local-development-roadmap) ·
+through 13.4 are complete locally. [Approved roadmap](#phase-13--final-local-development-roadmap) ·
 [Phase 13.1 closeout](#phase-131--reproducible-onboarding-and-local-workflow) ·
 [Phase 13.2 closeout](#phase-132--automatic-live-operations-publication) ·
-[Phase 13.3 closeout](#phase-133--continuous-evaluation-and-reusable-evidence)
+[Phase 13.3 closeout](#phase-133--continuous-evaluation-and-reusable-evidence) ·
+[Phase 13.4 closeout](#phase-134--security-scanning)
 
 Current architecture, operations and permissions are owned by
 [SYSTEM_DESIGN](SYSTEM_DESIGN.md), [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md),
@@ -651,3 +652,14 @@ The hosted summary is pending its first approved CI run.
 [CI procedure](TECHNICAL_REFERENCE.md#required-offline-checks) ·
 [Replay procedure](TECHNICAL_REFERENCE.md#offline-evaluation-replay) ·
 [Verification and limits](EVALUATION.md#phase-133--continuous-verification-and-replay)
+
+## Phase 13.4 — Security scanning
+
+Completed locally on 2026-12-11. The separate PR workflow adds a redacted
+tracked-commit secret scan and advisory reports against the exact Python pins
+and npm lockfile. The synthetic canary and incomplete-scan controls passed.
+The initial advisory baseline was reviewed against the current local code paths.
+Hosted verification and remediation review remain open. The existing required
+offline job and repository security settings are unchanged.
+[Scan procedure](TECHNICAL_REFERENCE.md#pr-security-scans) ·
+[Verification and triage](EVALUATION.md#phase-134--security-scanning-and-advisory-baseline)
