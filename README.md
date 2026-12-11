@@ -19,10 +19,10 @@ passed on the tagged revision. [Release record](docs/PROGRESS.md#current-checkpo
 
 ## Application preview
 
-![Security Advisor showing an expanded citation with the original fixture passage and PDF page reference](docs/screenshots/security-advisor-synthetic.png)
+![Security Advisor showing a live response excerpt on prompt-injection defenses with three OWASP citations](docs/screenshots/security-advisor-live.png)
 
-*Security Advisor with an expanded citation. The browser fixture uses synthetic sources and mocked generation.*
-[Screenshot provenance and licenses](docs/SOURCES.md#synthetic-readme-previews)
+*Security Advisor response excerpt captured with live Groq inference enabled. The visible citations point to PDF page 8 of the OWASP Top 10 for LLM Applications (2025).*
+[OWASP attribution and CC BY-SA 4.0 notice](docs/SOURCES.md#live-security-advisor-preview)
 
 <details>
 <summary>Analytics Dashboard and Performance Analyst</summary>
@@ -34,6 +34,7 @@ passed on the tagged revision. [Release record](docs/PROGRESS.md#current-checkpo
 ![Performance Analyst showing deterministic analysis and matching the mock dashboard’s 42 ms p95](docs/screenshots/performance-analyst-mock.png)
 
 *The Analyst explains the selected mock snapshot using the same measurements as the chart.*
+[Synthetic preview provenance](docs/SOURCES.md#synthetic-readme-previews)
 
 </details>
 
@@ -59,7 +60,7 @@ passed on the tagged revision. [Release record](docs/PROGRESS.md#current-checkpo
 ```mermaid
 flowchart TB
     subgraph Local["Trusted local development"]
-        UI["React UI<br/>Advisor · Dashboard · Analyst"] --> API["FastAPI · loopback"]
+        UI["React UI<br/>Advisor · Dashboard · Analyst"] --> API["FastAPI · loopback<br/>Input and evidence checks<br/>Output and citation verification"]
         API --> Retrieval["Hybrid retrieval<br/>BGE · BM25 · control IDs"]
         Retrieval --> DB[("PostgreSQL / pgvector")]
         API -->|Advisor diagnostics| Publisher["Bounded snapshot publisher"]
@@ -69,10 +70,11 @@ flowchart TB
     API <-->|Opt-in generation| Groq["Groq · hosted GPT-OSS-120B"]
 ```
 
-When generation is enabled and evidence passes local checks, the backend makes one structured Groq
-call and verifies its response locally. Offline setup extracts, chunks, and embeds separately supplied
-PDFs before importing them into PostgreSQL. Docker Compose runs the database. The API, ingestion,
-and local encoder run on the host.
+The backend checks requests and evidence before an opt-in structured Groq call, then verifies the
+response and its citations locally. It uses LangChain’s `ChatGroq` for generation and
+`HuggingFaceEmbeddings` for local BGE embeddings. Offline setup extracts, chunks, and embeds
+separately supplied PDFs before importing them into PostgreSQL. Docker Compose runs the database.
+The API, ingestion, and local encoder run on the host.
 [Detailed system design](docs/SYSTEM_DESIGN.md) · [API contract](docs/API.md)
 
 ## Getting started

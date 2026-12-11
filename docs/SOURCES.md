@@ -197,7 +197,7 @@ restrictions. ShareAlike applies when protected expression is adapted. Under
 review does not claim that all model answers, ideas or general security facts are
 copyright adaptations or that source licenses clear unrelated third-party rights.
 
-The approved publication uses a conservative **CC BY-SA 4.0 asset license for the two response PNGs**,
+The 2026-11-30 publication used a conservative **CC BY-SA 4.0 asset license for the two historical response PNGs**,
 covering only rights the project holds in those image adaptations/contributions and
 retaining the source material's existing CC terms. This avoids relying on a final
 copyright determination about the generated wording. The maintainer approved this asset choice; it is not a finding that CC necessarily
@@ -283,19 +283,36 @@ additional permission requirement for downstream CC licensees. The three histori
 PNGs remain in `docs/screenshots/`. No full PDF, corpus, model artifact or license-page
 rendering is added to the repository.
 
+### Live Security Advisor preview
+
+The [maintainer-supplied capture](screenshots/security-advisor-live.png) shows an
+excerpt of a Groq-generated answer about prompt-injection defenses. All three
+visible citations refer to PDF page 8 of *OWASP Top 10 for Large Language Model
+Applications*, 2025 edition. Credit the OWASP Foundation and the OWASP GenAI
+Security Project, including the project leads and contributors.
+[Original publication](https://genai.owasp.org/resource/owasp-top-10-for-llm-applications-2025/) ·
+[Edition and original notices](#exact-owasp-publications-and-original-notices)
+
+The screenshot is distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+for the project's contributions to the adaptation. The source retains its
+original terms and disclaimer. The displayed answer paraphrases retrieved
+guidance. The project makes no claim of OWASP authorship or endorsement.
+Preparation removed EXIF and text metadata from the supplied 1031 × 885 image
+without changing its pixels or color encoding.
+
 ### Synthetic README previews
 
-The current previews were captured from the v0.1.0 application in Chrome using
+These previews were captured from the v0.1.0 application in Chrome using
 the [loopback browser fixture](../backend/tests/browser_smoke_server.py). They
 use [repository-authored passages](../backend/app/generation/__main__.py) and
-[synthetic snapshots](../backend/tests/analyst_fixtures.py). The Advisor used
+[synthetic snapshots](../backend/tests/analyst_fixtures.py). The former Advisor preview used
 mock generation. For the Analyst capture, the browser fixture ran with its
 Analyst mock adapter disabled. This exercised the default deterministic path
 with the synthetic Mock replay cohort. The displayed timings are fixture values.
 
 | Image | Visible content |
 | --- | --- |
-| [Security Advisor](screenshots/security-advisor-synthetic.png) | Advisor response excerpt with one expanded citation to an authored synthetic passage |
+| [Former Security Advisor preview](screenshots/security-advisor-synthetic.png) | Advisor response excerpt with one expanded citation to an authored synthetic passage |
 | [Analytics Dashboard](screenshots/analytics-dashboard-mock.png) | Mock replay summary and chart panels, including unavailable reported token counts |
 | [Performance Analyst](screenshots/performance-analyst-mock.png) | Deterministic analysis of the mock snapshot and its recorded facts |
 
