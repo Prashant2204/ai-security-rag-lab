@@ -107,16 +107,15 @@ who controls both metadata and originals.
 ## Single-call question pipeline
 
 ```mermaid
-flowchart LR
-    UI[React question and bounded context] --> API[FastAPI validation and readiness]
-    API --> RET[Authorized-source hybrid retrieval]
-    RET <--> DB[(Local PostgreSQL corpus)]
-    RET --> CHECK[Independent source privacy and provenance checks]
-    CHECK --> PACK[Whole-span request packing]
-    PACK --> LLM[One structured Groq call]
-    LLM --> VERIFY[Status citation and visible-output verification]
-    VERIFY --> OUT[Cited claims or fixed application notice/questions]
-    OUT --> UI
+flowchart TB
+    UI["React sends the question and bounded context"] --> API["FastAPI validation and readiness"]
+    API -->|Generation enabled| RET["Authorized-source hybrid retrieval"]
+    RET <--> DB[("Local PostgreSQL corpus")]
+    RET --> CHECK["Independent source, privacy, and provenance checks"]
+    CHECK --> PACK["Whole-span request packing"]
+    PACK --> LLM["One structured Groq call"]
+    LLM --> VERIFY["Status, citation, and visible-output verification"]
+    VERIFY --> OUT["React displays cited claims, fixed notices, or clarification questions"]
 ```
 
 `Resources.answer` invokes `rag.answer_question(..., interactive=True)`. Input/history

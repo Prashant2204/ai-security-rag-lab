@@ -155,8 +155,10 @@ on 2026-11-30. Visual review found no visible credentials, personal/account info
 local paths or desktop chrome. Preparation removed metadata and used lossless PNG
 compression without resampling or changing application pixels. The first two were
 already partial response views; captions must describe excerpts, not complete safe answers.
-`prompt-injection-guidance.png` and `least-privilege-human-approval.png` retain native
-1029 × 914 pixels; `insufficient-evidence.png` retains its 1009 × 554 content with ten
+[Prompt injection guidance](screenshots/prompt-injection-guidance.png) and
+[least privilege and human approval](screenshots/least-privilege-human-approval.png)
+retain native 1029 × 914 pixels. The [insufficient-evidence capture](screenshots/insufficient-evidence.png)
+retains its 1009 × 554 content with ten
 background pixels added on each side. Prepared sizes were 117,310 / 129,078 / 40,605
 bytes. Originals were unchanged. The application-only insufficient-evidence image is
 repository-authored MIT material, separately from the two response PNGs' CC terms.
@@ -223,10 +225,10 @@ Approved scope by image:
 
 ### Screenshot publication notices
 
-These notices apply to the two named response images. README captions link their
-CC BY-SA/source credits to this single section;
-§3(a)(2) permits reasonable linked attribution rather than repeating all text under
-every image. Keep original PDF/creator/disclaimer links in the credit table above.
+These notices apply to the two named historical response images. The README links
+to the [screenshot publication record](#screenshot-publication-record) for their
+CC BY-SA terms and source credits. Section 3(a)(2) permits reasonable linked
+attribution. Keep original PDF, creator, and disclaimer links in the credit table above.
 
 **Common notice for `prompt-injection-guidance.png` and
 `least-privilege-human-approval.png`:**
@@ -277,9 +279,30 @@ asset credit. Seek clarification from the project if that residual ambiguity is
 unacceptable; this review sends no external message and grants no new source rights.
 
 The maintainer's approval governs this repository's release decision; it is not an
-additional permission requirement for downstream CC licensees. All three prepared
-PNGs are now in `docs/screenshots/`. No full PDF, corpus, model artifact or license-page
+additional permission requirement for downstream CC licensees. The three historical
+PNGs remain in `docs/screenshots/`. No full PDF, corpus, model artifact or license-page
 rendering is added to the repository.
+
+### Synthetic README previews
+
+The current previews were captured from the v0.1.0 application in Chrome using
+the [loopback browser fixture](../backend/tests/browser_smoke_server.py). They
+use [repository-authored passages](../backend/app/generation/__main__.py) and
+[synthetic snapshots](../backend/tests/analyst_fixtures.py). The Advisor used
+mock generation. For the Analyst capture, the browser fixture ran with its
+Analyst mock adapter disabled. This exercised the default deterministic path
+with the synthetic Mock replay cohort. The displayed timings are fixture values.
+
+| Image | Visible content |
+| --- | --- |
+| [Security Advisor](screenshots/security-advisor-synthetic.png) | Advisor response excerpt with one expanded citation to an authored synthetic passage |
+| [Analytics Dashboard](screenshots/analytics-dashboard-mock.png) | Mock replay summary and chart panels, including unavailable reported token counts |
+| [Performance Analyst](screenshots/performance-analyst-mock.png) | Deterministic analysis of the mock snapshot and its recorded facts |
+
+These are browser screenshots of repository-authored UI and fixture content
+under [MIT](../LICENSE). The captures were cropped at UI boundaries and checked
+for visible private content and embedded metadata. No real corpus excerpts,
+provider responses, credentials or private operational data are included.
 
 ## Historical record
 

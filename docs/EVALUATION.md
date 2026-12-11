@@ -2808,11 +2808,11 @@ clean checkout `f0d0e21198424983f4f18ef3fb80c21c9327c602`. No live inference ran
 | Pinned-asset retrieval baseline | The frozen **14 cases** ran on **912 full** and **909 interactive** chunks with zero provider calls. Both scopes found held-out evidence in the top five for **5/7** supported cases, with MRR@5 **0.643**. The baseline preserved the frozen inputs and refused to replace an existing report. |
 | Recorded Judge scoring | Both frozen-v2 input digests matched their lock. The author-scripted mock scored **26/26 valid** with **12/12 critical findings** represented. Replay rejected a mismatched reference digest. This verifies the scoring procedure on scripted grades. |
 
-The workflow's results and Markdown summary were verified locally. GitHub-hosted
-rendering awaits an approved PR or push. The synthetic gate leaves Chrome and
-private replays to the local procedures. Retrieval coverage on the frozen set
-remains incomplete. Independent human adjudication remains open and the prior
-live Judge calibration findings still apply.
+The workflow's results and Markdown summary were verified locally. The summary
+step then passed in [GitHub Actions on PR #6](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48839638751/job/150175783690).
+Chrome and private replays remain local procedures. Retrieval coverage on the
+frozen set is incomplete. Independent human adjudication remains open and the
+prior live Judge calibration findings still apply.
 [Local procedures](TECHNICAL_REFERENCE.md#offline-evaluation-replay) ·
 [Phase 12.2 closeout](#phase-122-closeout)
 
@@ -2835,7 +2835,8 @@ finding. A committed copy still produced a finding after a later commit removed
 it. The value stayed out of stdout and stderr. Unavailable Git refs, missing
 manifests and denied OSV network access produced incomplete results. The tracked range from
 Phase 12 main to the Phase 13.4 code commit returned no supported secret-pattern
-findings. YAML and shell validation passed. The GitHub-hosted run remains pending.
+findings. YAML and shell validation passed. The hosted [PR #6 security job](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48839638845/job/150175783536)
+also passed the canary, tracked-commit scan and dependency report steps.
 
 | OSV input | Entries checked | Initial result |
 | --- | ---: | --- |
@@ -2920,9 +2921,12 @@ measurement barrier. These are local observations on an 8 GiB host and peak RSS 
 sensitive to host state. The Docker VM capacity was **3.82 GiB**, recorded
 separately from process RSS.
 
-The candidate is ready for independent review of the restricted local
-release. GitHub-hosted CI and the PR security workflow await separately
-approved execution. Deterministic fixtures and recorded scoring leave live
+Independent review approved `1c53392` for the restricted local release.
+Offline quality checks and PR security scans passed before merge. Post-merge
+offline CI passed on attempt 3 for the tagged revision. [Release record](PROGRESS.md#current-checkpoint) ·
+[Post-merge job](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48841448435/job/150203372741)
+
+Deterministic fixtures and recorded scoring leave live
 answer quality, broader attack coverage and independent Judge adjudication
 open. Bounded collection can drop events and an abrupt stop can lose pending
 updates. Dependency advisories remain open under the accepted local controls.

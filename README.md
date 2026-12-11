@@ -1,99 +1,92 @@
 # AI Security & Trust Platform
 
-A local AI security knowledge assistant for developers building LLM applications,
-RAG systems and AI agents. It combines React, FastAPI, local BGE embeddings and
-PostgreSQL/pgvector hybrid retrieval with one structured Groq generation call.
-Answers expose original source passages so readers can inspect the evidence.
+[![Local MVP v0.1.0](https://img.shields.io/badge/Local%20MVP-v0.1.0-176b78)](https://github.com/Prashant2204/ai-security-rag-lab/tree/v0.1.0)
+[![Offline quality checks on main](https://github.com/Prashant2204/ai-security-rag-lab/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/Prashant2204/ai-security-rag-lab/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush)
+[![Code license MIT](https://img.shields.io/badge/Code%20license-MIT-334155)](LICENSE)
 
-**Status:** The Phase 13 candidate passed local closeout verification and is ready
-for independent review of the restricted local release. It includes reproducible
-setup, automatic Live operations snapshots, continuous offline verification and
-PR security scanning. Broader answer quality, security, multilingual reliability
-and public-service readiness remain open. [Current checkpoint and checks](docs/PROGRESS.md#current-checkpoint)
+A local **AI Security Advisor** for developers building LLM applications, RAG systems, and AI agents.
+Ask about a risk or control and inspect the source passage behind each cited claim. Use the suggested
+controls and verification steps to review your own implementation.
+
+The repository is also an **AI engineering research lab**. It records how retrieval, answer validation,
+observability, and performance behave under reproducible tests and experiments, including failed results.
+
+**v0.1.0 is the independently reviewed local MVP**, completing the Phase 0–13 roadmap. Post-merge CI
+passed on the tagged revision. [Release record](docs/PROGRESS.md#current-checkpoint) ·
+[Verified CI run](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48841448435/job/150203372741)
+
+[Getting started](#getting-started) · [Architecture](#architecture) · [Validation and research](#validation-and-research)
 
 ## Application preview
 
-These historical captures show earlier UI wording and limits. Current limits are in
-the [API contract](docs/API.md#bounds-and-errors).
+![Security Advisor showing an expanded citation with the original fixture passage and PDF page reference](docs/screenshots/security-advisor-synthetic.png)
 
-![AI security advisor explaining prompt injection with OWASP citations](docs/screenshots/prompt-injection-guidance.png)
-
-*Prompt injection guidance with source citations (response excerpt).
-[CC BY-SA 4.0 · credits and modifications](docs/SOURCES.md#screenshot-publication-notices).*
+*Security Advisor with an expanded citation. The browser fixture uses synthetic sources and mocked generation.*
+[Screenshot provenance and licenses](docs/SOURCES.md#synthetic-readme-previews)
 
 <details>
-<summary>More examples</summary>
+<summary>Analytics Dashboard and Performance Analyst</summary>
 
-![AI security advisor showing least privilege and human approval recommendations](docs/screenshots/least-privilege-human-approval.png)
+![Advisor analytics on Mock replay with latency, sample counts, and unavailable reported tokens](docs/screenshots/analytics-dashboard-mock.png)
 
-*Least privilege and human approval recommendations (response excerpt).
-[CC BY-SA 4.0 · credits and Agentic attribution note](docs/SOURCES.md#screenshot-publication-notices).*
+*The dashboard can display Live operations, Mock replay, or Historical evaluation. The selected mock snapshot reports 42 ms p95 over two requests.*
 
-![Insufficient-evidence notice for an unsupported compliance assessment](docs/screenshots/insufficient-evidence.png)
+![Performance Analyst showing deterministic analysis and matching the mock dashboard’s 42 ms p95](docs/screenshots/performance-analyst-mock.png)
 
-*Application-controlled notice for an unsupported AISVS compliance assessment.
-Repository-authored material in this image remains MIT.*
+*The Analyst explains the selected mock snapshot using the same measurements as the chart.*
 
 </details>
 
-## Product scope
+## Engineering highlights
 
-- Security-focused explanations, controls, checklists and suggested verification tests,
-  grounded in authorized evidence when available; these are not executed tests or
-  findings about the user's deployed system.
-- Cited claims with expandable original excerpts, source editions and PDF page references.
-- Fixed partial/insufficient-evidence notices and bounded clarification questions;
-  genuine provider, privacy and validation failures remain separate errors.
-- English-first operation, with contextual follow-ups and best-effort answers in other
-  languages. Recent successful exchanges stay in tab memory. Clear or reload to remove
-  them. Omission counts expose bounds.
-- One evidence-bound generation request, without an LLM router, general-answer/free-refusal
-  prose channel, tools, agent loop, retry/repair calls or persistent chat history.
-
-The assistant is not a general chatbot, scanner, autonomous agent or compliance certification
-service. No employee-advisor, multi-tenant, GraphRAG or public-service feature is implied by
-this local checkpoint. Practical relevance, correct clarification and grounded test outcomes
-are product objectives still subject to the [documented limitations](docs/SECURITY.md).
-All unresolved problems and future improvements are centralized in [BACKLOG.md](BACKLOG.md).
+- **Reproducible corpus.** Verify approved PDFs against a source manifest, extract pages, and chunk by section
+  and control while preserving original citation spans. Generate pinned BGE embeddings on the local CPU.
+  [Ingestion and embedding design](docs/SYSTEM_DESIGN.md#ingestion-and-embedding-preparation)
+- **Hybrid retrieval and verified citations.** Fuse pgvector cosine results with local BM25 and exact control
+  matches. Application code checks source eligibility, privacy, and provenance before packing evidence, then
+  validates structured output and resolves citations against the original passages.
+  [Request flow](docs/SYSTEM_DESIGN.md#single-call-question-pipeline)
+- **Local observability.** The standard backend launcher starts a bounded process that publishes
+  content-free aggregates to Live operations. The dashboard identifies missing measurements. The default
+  Performance Analyst reads the selected snapshot and answers deterministically.
+  [Analytics runbook](docs/TECHNICAL_REFERENCE.md#analytics-dashboard)
+- **Measured optimization.** The exact query-embedding cache reduced encoder calls from **96 to 20**
+  in a paired 96-request mock replay. The recorded request bodies and retrieval comparisons matched.
+  [Cache measurements](docs/EVALUATION.md#phase-114--serving-query-embedding-cache)
 
 ## Architecture
 
 ```mermaid
-flowchart LR
-    UI[React chat] --> API[FastAPI]
-    API --> RET[Authorized-source dense and BM25 retrieval]
-    RET <--> DB[(Local PostgreSQL / pgvector)]
-    RET --> CHECK[Source privacy provenance and passage packing]
-    CHECK --> LLM[One structured Groq call]
-    LLM --> VERIFY[Status citation and output checks]
-    VERIFY --> UI
+flowchart TB
+    subgraph Local["Trusted local development"]
+        UI["React UI<br/>Advisor · Dashboard · Analyst"] --> API["FastAPI · loopback"]
+        API --> Retrieval["Hybrid retrieval<br/>BGE · BM25 · control IDs"]
+        Retrieval --> DB[("PostgreSQL / pgvector")]
+        API -->|Advisor diagnostics| Publisher["Bounded snapshot publisher"]
+        Publisher --> Snapshots[("Local analytics snapshots")]
+        Snapshots -->|Validated snapshots| API
+    end
+    API <-->|Opt-in generation| Groq["Groq · hosted GPT-OSS-120B"]
 ```
 
-Private interactive RAG can use **909 chunks across five publications**.
-
-- OWASP Top 10 for LLM Applications (2025)
-- OWASP Artificial Intelligence Security Verification Standard (AISVS 1.01)
-- OWASP Top 10 for Agentic Applications (2026)
-- NCSC Guidelines for Secure AI System Development (v1.0)
-- NIST AI 600-1, Generative Artificial Intelligence Profile (July 2024)
-
-Two NCSC chunks with branding and one NIST contact block containing a publisher email stay
-local. Offline retrieval retains all 912 chunks.
-Only explicit trusted startup enables provider processing. [Design](docs/SYSTEM_DESIGN.md)
-and [source permissions](docs/SOURCES.md) describe the separate boundaries.
+When generation is enabled and evidence passes local checks, the backend makes one structured Groq
+call and verifies its response locally. Offline setup extracts, chunks, and embeds separately supplied
+PDFs before importing them into PostgreSQL. Docker Compose runs the database. The API, ingestion,
+and local encoder run on the host.
+[Detailed system design](docs/SYSTEM_DESIGN.md) · [API contract](docs/API.md)
 
 ## Getting started
 
-Start with **Git, Node.js 24 LTS (24.15 or later) with npm, and Python 3.12**. The steps
-below were verified on Apple Silicon macOS. Choose synthetic verification for a
-clean checkout, or prepare the approved corpus to run the local application.
+Use **Git, Node.js 24 LTS (24.15 or later) with npm, and Python 3.12**.
+Both setup paths were verified on Apple Silicon macOS.
 
 ### Install the pinned dependencies
 
-Clone [the repository](https://github.com/Prashant2204/ai-security-rag-lab). If you use
-nvm, run `nvm use` from the repository root. Then run:
-
 ```sh
+git clone https://github.com/Prashant2204/ai-security-rag-lab.git
+cd ai-security-rag-lab
+# To reproduce the tagged release: git switch --detach v0.1.0
+# If you use nvm: nvm use
 (
   cd backend &&
   python3.12 -m venv .venv &&
@@ -105,21 +98,18 @@ npm --prefix frontend ci --no-audit --no-fund
 
 ### Synthetic verification
 
-Run the [offline quality checks](docs/TECHNICAL_REFERENCE.md#required-offline-checks)
-and the [synthetic browser smoke](docs/TECHNICAL_REFERENCE.md#synthetic-browser-smoke).
-The browser check uses Chrome and a separately installed Playwright module. It
-starts and stops its own loopback servers and checks Advisor citations and reset,
-dashboard and Analyst agreement, and missing-data states. This path uses fixtures
-in place of Docker, PDFs, model assets and a provider key.
+Run the [offline quality checks](docs/TECHNICAL_REFERENCE.md#required-offline-checks) and the
+[synthetic browser smoke](docs/TECHNICAL_REFERENCE.md#synthetic-browser-smoke). The scripted Chrome and
+Playwright smoke checks citations, conversation reset, and dashboard–Analyst agreement, then shuts down
+its loopback servers. These checks use fixtures in place of Docker, PDFs, model assets, and provider credentials.
 
 ### Corpus-backed application
 
-Install Docker with Compose and obtain the [five approved PDFs](docs/SOURCES.md#selected-editions-and-exact-identities)
-separately. Complete [corpus, model, tokenizer and database preparation](docs/TECHNICAL_REFERENCE.md#first-time-corpus-and-asset-preparation).
-That checklist starts PostgreSQL and imports the verified local corpus. Preserve
-existing environment files. The backend uses `backend/.env`; `VITE_` values are public.
+Install Docker with Compose and obtain the [five pinned PDFs](docs/SOURCES.md#selected-editions-and-exact-identities)
+separately. Follow the [corpus, model, tokenizer, and database setup](docs/TECHNICAL_REFERENCE.md#first-time-corpus-and-asset-preparation).
+Preserve existing environment files and keep credentials in the backend.
 
-From the repository root, start the backend and frontend in separate terminals:
+From the repository root, start the servers in separate terminals:
 
 ```sh
 HF_HUB_OFFLINE=1 LOCAL_LIVE_INFERENCE_ENABLED=false npm run backend
@@ -129,51 +119,66 @@ HF_HUB_OFFLINE=1 LOCAL_LIVE_INFERENCE_ENABLED=false npm run backend
 npm run frontend
 ```
 
-Open [the Advisor](http://127.0.0.1:5173) and select **Check connection**. `/health`
-reports process health and `/ready` checks initialized local resources. Verify both
-through the frontend proxy with `npm --prefix frontend run test:integration`. It also
-checks that generation is disabled. See the [startup and troubleshooting runbook](docs/TECHNICAL_REFERENCE.md#configuration-and-troubleshooting).
+Open [the Advisor](http://127.0.0.1:5173) and select **Check connection**. Run
+`npm --prefix frontend run test:integration` to verify local health, readiness, and disabled generation
+through the frontend proxy. [Analytics](http://127.0.0.1:5173/analytics) reads saved snapshots through
+**Refresh snapshots**. See the [startup runbook](docs/TECHNICAL_REFERENCE.md#configuration-and-troubleshooting)
+for troubleshooting and the [private inference procedure](docs/TECHNICAL_REFERENCE.md#private-interactive-inference)
+for the separate opt-in.
 
-Open [Analytics](http://127.0.0.1:5173/analytics) for deterministic charts and
-Performance Analyst chat. `npm run backend` publishes Live operations from
-normal Advisor requests. Use **Refresh snapshots** to read the latest capture.
-[Snapshot runbook](docs/TECHNICAL_REFERENCE.md#analytics-dashboard)
+## Validation and research
 
-**Live inference defaults off.** For authorized nonsensitive private use, follow the
-[opt-in/restart procedure](docs/TECHNICAL_REFERENCE.md#private-interactive-inference).
-Credentials remain backend-only; readiness cannot verify Groq availability, quota or ZDR.
-Stop servers with Ctrl+C. Stop the database with
-`docker compose --env-file backend/.env stop db`; its volume remains intact.
+- **Release verification.** Clean-checkout backend and frontend regression suites, the build, and the synthetic
+  Chrome smoke passed. GitHub Actions records a revision-bound CI summary and runs separate PR secret and
+  dependency scans. Known dependency advisories remain tracked for restricted local use.
+  [Acceptance evidence](docs/EVALUATION.md#phase-135--final-local-closeout-verification) ·
+  [Dependency maintenance](BACKLOG.md#b18--dependency-advisory-maintenance)
+- **Evaluation outcomes.** Frozen datasets measure retrieval and evidence coverage, and recorded Judge
+  assessments can be replayed offline. The experimental LLM-as-a-Judge missed calibration gates.
+  Independent human adjudication of the Judge and broader answer-quality assessment remain open.
+  [Judge closeout](docs/EVALUATION.md#phase-122-closeout)
+- **Isolated experiments.** LangGraph matched direct Python on 12 controlled fixtures. The LangSmith pilot
+  evaluated hosted trace export. In serving, the LangSmith SDK explicitly suppresses Advisor tracing.
+  The live Analyst pilot missed its relevance gate. The shipped Analyst uses deterministic analysis.
+  [Orchestration and tracing](docs/PROGRESS.md#phase-124--langgraph-and-langsmith-experiments) ·
+  [Analyst closeout](docs/EVALUATION.md#phase-123-closeout)
 
-## Documentation
+## Technology stack
 
-| Document | Purpose |
+**Core**
+
+![Python](https://img.shields.io/badge/Python-334155?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-334155?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-334155?logo=react&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-334155?logo=postgresql&logoColor=white)
+
+| Layer | Technologies |
 | --- | --- |
-| [Technical reference](docs/TECHNICAL_REFERENCE.md) | Current preparation, database/import, operation, diagnostics and checks |
-| [System design](docs/SYSTEM_DESIGN.md) | Components, data flow, hybrid retrieval and context lifecycle |
-| [API](docs/API.md) | Strict HTTP contracts, limits and failure semantics |
-| [Security](docs/SECURITY.md) | Current application-enforced boundaries and residual risks |
-| [Sources](docs/SOURCES.md) | Exact artifacts, licensing, processing permissions and screenshot notices |
-| [Evaluation](docs/EVALUATION.md) | Frozen methods, reproducibility, failed experiments and dated results |
-| [Progress](docs/PROGRESS.md) | Milestones, decisions, current checkpoint and links to original phase plans |
-| [Backlog](BACKLOG.md) | Sole list of unresolved problems and future improvements |
-| [Agent instructions](AGENTS.md) | Repository contribution and review workflow |
+| UI and API | React, TypeScript, Vite, Tailwind CSS · Python, FastAPI, Pydantic, Uvicorn |
+| Retrieval and generation | pypdf, LangChain integrations, BGE with Sentence Transformers and PyTorch on CPU, Groq |
+| Data and verification | PostgreSQL, pgvector, Psycopg, Docker Compose · pytest, Vitest, Playwright, GitHub Actions |
 
-## Security and license scope
+**Research integrations**
 
-Treat questions, history, sources and model output as untrusted. Do not submit secrets,
-personal data or confidential material; heuristics can miss them or reject legitimate text.
-Every generated claim requires current citations, but provenance does not prove relevance,
-entailment, truth, completeness or compliance. The English retrieval pipeline makes
-multilingual support best effort. Shared provider quotas and context bounds still apply.
-Never expose local dev servers through public binds, tunnels or an unreviewed proxy.
+![LangGraph](https://img.shields.io/badge/LangGraph-475569)
+![LangSmith hosted tracing](https://img.shields.io/badge/LangSmith%20hosted%20tracing-475569)
 
-Code and independent repository-authored documentation are [MIT](LICENSE). OWASP prose
-is CC BY-SA 4.0, NCSC text OGL v3.0 and NIST material subject to the recorded Technical
-Series terms. Publication/source licenses and project permissions are distinct. The two
-response screenshots have separate approved CC BY-SA notices; that does not authorize
-corpus/transcript release or imply source-project endorsement. Preserve the Agentic
-attribution ambiguity and [exact source notices](docs/SOURCES.md).
+## Sources, security, and contributing
 
-Historical documentation is preserved at [commit 7afab22](https://github.com/Prashant2204/ai-security-rag-lab/tree/7afab22).
-See the [contribution workflow](AGENTS.md). Use [GitHub private vulnerability reporting](https://github.com/Prashant2204/ai-security-rag-lab/security) for sensitive findings.
+The selected corpus uses five separately supplied publications: OWASP Top 10 for LLM Applications,
+OWASP AISVS, OWASP Top 10 for Agentic Applications, NCSC secure AI system development guidelines,
+and NIST AI 600-1. The source ledger records exact editions, licenses, and the distinction between local
+ingestion, approved private transmission, and publication. [Source ledger](docs/SOURCES.md)
+
+Use the MVP on trusted loopback for local development. Live generation defaults off. Explicit opt-in
+allows the backend to send eligible questions, recent context, and selected source excerpts to Groq.
+Keep secrets, personal data, and confidential material out of requests. Citation checks establish
+provenance. Review applicability and correctness yourself. English retrieval is the verified focus,
+with broader multilingual behavior and public-service readiness still open.
+[Security boundaries and limitations](docs/SECURITY.md)
+
+Application code and independent repository-authored documentation are [MIT](LICENSE).
+Third-party sources and historical screenshots retain their [separate terms and credits](docs/SOURCES.md#screenshot-publication-record).
+Use the [backlog](BACKLOG.md) to find open work and the [repository workflow](AGENTS.md) to prepare a change.
+Use [GitHub private vulnerability reporting](https://github.com/Prashant2204/ai-security-rag-lab/security)
+for sensitive findings.
