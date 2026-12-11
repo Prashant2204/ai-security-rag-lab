@@ -339,3 +339,46 @@ launcher publishes Live operations automatically. The final Phase 13 closeout
 will recheck it alongside the other harness changes.
 [Runbook](docs/TECHNICAL_REFERENCE.md#analytics-dashboard) ·
 [Verification](docs/EVALUATION.md#phase-132--automatic-live-operations-verification)
+
+## B18 — Dependency advisory maintenance
+
+**Status: residual risks accepted for the restricted local release on 2026-12-11.**
+The maintainer approved the 17-finding review and retained the scanned pins.
+Serving remains loopback-only under the trusted local operator, with the exact
+hash-verified BGE bundle, no user-supplied model or checkpoint, and LangSmith
+tracing disabled. Reassess applicability before changing any of those boundaries.
+[Trust model](docs/SECURITY.md#trust-model) ·
+[Phase 13.4 baseline](docs/EVALUATION.md#phase-134--security-scanning-and-advisory-baseline)
+
+1. **First maintenance priority — remove transitive `orjson`.** There is no
+   verified upstream `orjson` release with fixes for the four matched groups.
+   Normal serving uses other JSON paths and suppresses LangSmith tracing.
+   Evaluate LangSmith **0.16.11** or a compatible maintained successor that
+   removes `orjson`. The 0.16.11 release replaces it with `meteorjson`, which
+   has a security maintenance commitment through 2027-05-31. In a separately
+   approved change, check a clean pinned install, confirm `orjson` is absent,
+   and run the existing offline provider, trace suppression and isolated
+   SDK checks. Review the long-term serializer before the fork's support ends.
+   [LangSmith release](https://github.com/langchain-ai/langsmith-python/releases/tag/v0.16.11) ·
+   [Fork support window](https://pypi.org/project/meteorjson/)
+2. **Model-loader defense in depth.** The current Sentence Transformers loader
+   relies on the mandatory model lock and on the operator protecting the files
+   through startup. Version **5.6.0** warns about implicit local-code trust.
+   **6.0.0** enforces the trust check. The upgrade needs compatible Transformers,
+   Hub, Tokenizers and LangChain wrapper pins. Check CPU wheels and wrapper
+   compatibility, rebuild and import vectors for the changed embedding
+   fingerprint, and repeat the existing offline token, retrieval and resource
+   gates before accepting a candidate. Keep exact-file verification in place.
+   [5.6.0 warning](https://github.com/huggingface/sentence-transformers/releases/tag/v5.6.0#deprecation-loading-local-custom-code-without-trust_remote_code-3807) ·
+   [6.0.0 enforcement](https://github.com/huggingface/sentence-transformers/commit/626eb60)
+3. **Routine model-stack maintenance.** The other 12 findings involve checkpoint
+   and PT2 loading, unused RNN and JIT paths, or Transformers conversion, training,
+   export and model-specific paths outside the fixed BGE encoder. Confirm each
+   advisory against a candidate and rerun the pin scan. Keep PT2 deserialization,
+   GLM4 weight loading and X-CLIP conversion open until upstream fixed releases
+   are confirmed. Lookup results with an affected upper bound alone do not
+   establish a fix. Transformers **5.17.0** contains the custom-generation
+   download fix. [PT2 record](https://osv.dev/vulnerability/PYSEC-2026-139) ·
+   [GLM4 record](https://osv.dev/vulnerability/PYSEC-2025-218) ·
+   [X-CLIP record](https://osv.dev/vulnerability/PYSEC-2025-217) ·
+   [Custom-generation fix](https://github.com/huggingface/transformers/commit/cbc1651)
