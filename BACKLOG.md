@@ -1,9 +1,10 @@
 # Backlog
 
-This is the single list of unresolved problems and future improvements. Phase 10
-remains the merged checkpoint. The [Phase 11 closeout](docs/PROGRESS.md#phase-11-closeout)
-records the independent review approval. Entries are not authorization to
-implement, run inference, transmit additional sources or deploy publicly.
+This is the single list of unresolved problems and future improvements. See the
+[current checkpoint](docs/PROGRESS.md#current-checkpoint) and the
+[approved Phase 13 roadmap](docs/PROGRESS.md#phase-13--final-local-development-roadmap).
+Entries are not authorization to implement, run inference, transmit additional
+sources or deploy publicly.
 The current product is an evidence-bound AI security knowledge assistant, not a
 security certification service or general chatbot.
 
@@ -190,8 +191,8 @@ expand it, invent a corrected notice or assume a source license is project autho
 
 ## B10 — Agent Skills and Progressive Context Disclosure
 
-**Status: offline RAG verification skill available.** The Phase 12 plan owns the
-repository-scoped skill and links to its runbooks. The broader items below remain
+**Status: offline RAG verification skill available.** The repository-scoped skill
+links to the existing runbooks. The broader items below remain
 exploratory until repetition or a product need justifies them.
 
 - Convert stable, repeated development workflows into reusable task-specific skills,
@@ -211,7 +212,7 @@ exploratory until repetition or a product need justifies them.
 
 A future proposal should identify a repeated task, reuse opportunity, activation boundary,
 validation method and required permissions. Application code owns security enforcement.
-[Phase 12.5 skill scope](docs/PHASE_12_PLAN.md#125--developer-skills-and-progressive-disclosure)
+[Phase 12.5 skill scope](docs/EVALUATION.md#phase-125--skills-trial-and-integration-verification)
 
 ## B11 — GraphRAG and Knowledge Graph Exploration
 
@@ -247,20 +248,12 @@ separately in [B11](#b11--graphrag-and-knowledge-graph-exploration).
 
 ## B13 — Phase 13 development harness safeguards
 
-**Status: roadmap accepted, implementation pending.** Keep the existing protected-main
-approval flow and **Offline quality checks**. Phase 12 delivered the browser smoke,
-focused import check and first verification skill. [Phase 12 plan](docs/PHASE_12_PLAN.md)
-
-- **PR secret detection and dependency advisories.** Check existing repository-side
-  capabilities first. Scan tracked PR changes for secrets, leave private artifacts
-  outside the scan scope, and verify a synthetic canary is reported without printing
-  its value. Start with advisory reports against the Python pins and npm lockfile.
-  Triage the baseline and agree actionable findings before changing required checks.
-- **Reusable PR verification evidence.** Record scope, acceptance evidence, the
-  reviewed revision, exact checks and skips, and remaining findings in the existing
-  review workflow. For consequential bugs, retain a regression that fails on the
-  previous behavior and passes after the fix. Keep procedures in the technical
-  reference or evaluation record and keep `AGENTS.md` concise.
+**Status: closed for the local scope in Phase 13.5.** Fresh-checkout verification,
+revision-bound summaries, offline replays, redacted secret detection and dependency
+reports passed locally. The first hosted summaries and scans await a separately
+approved run under the existing protected-main workflow. Advisory maintenance
+continues in [B18](#b18--dependency-advisory-maintenance).
+[Acceptance evidence](docs/EVALUATION.md#phase-135--final-local-closeout-verification)
 
 ## B14 — Judge calibration and Advisor integration
 
@@ -328,12 +321,52 @@ until those conditions are met.
 
 ## B17 — Phase 13 Live operations snapshot publication
 
-**Status: deferred to Phase 13.** Local Advisor requests emit content-free terminal
-events. Live operations remains empty until those events are captured and published
-with the manual command. **Refresh snapshots** rereads the saved files. No usable
-capture was available for the latest requests. [Manual publication](docs/TECHNICAL_REFERENCE.md#analytics-dashboard)
+**Status: closed locally in Phase 13.5.** The normal backend launcher publishes
+Live operations automatically. The final checks verified publication timing,
+bounded capture, unchanged Mock and Historical snapshots and preservation of
+the last valid file on write failure.
+[Runbook](docs/TECHNICAL_REFERENCE.md#analytics-dashboard) ·
+[Acceptance evidence](docs/EVALUATION.md#phase-135--final-local-closeout-verification)
 
-Reuse the existing event validation, aggregation and atomic writer for automatic
-publication outside the Advisor request path. Verify offline that valid local events
-update Live operations, missing measurements remain explicit, and the Mock and
-Historical snapshots retain their contents.
+## B18 — Dependency advisory maintenance
+
+**Status: residual risks accepted for the restricted local release on 2026-12-11.**
+The maintainer approved the 17-finding review and retained the scanned pins.
+Serving remains loopback-only under the trusted local operator, with the exact
+hash-verified BGE bundle, no user-supplied model or checkpoint, and LangSmith
+tracing disabled. Reassess applicability before changing any of those boundaries.
+[Trust model](docs/SECURITY.md#trust-model) ·
+[Phase 13.4 baseline](docs/EVALUATION.md#phase-134--security-scanning-and-advisory-baseline)
+
+1. **First maintenance priority — remove transitive `orjson`.** There is no
+   verified upstream `orjson` release with fixes for the four matched groups.
+   Normal serving uses other JSON paths and suppresses LangSmith tracing.
+   Evaluate LangSmith **0.16.11** or a compatible maintained successor that
+   removes `orjson`. The 0.16.11 release replaces it with `meteorjson`, which
+   has a security maintenance commitment through 2027-05-31. In a separately
+   approved change, check a clean pinned install, confirm `orjson` is absent,
+   and run the existing offline provider, trace suppression and isolated
+   SDK checks. Review the long-term serializer before the fork's support ends.
+   [LangSmith release](https://github.com/langchain-ai/langsmith-python/releases/tag/v0.16.11) ·
+   [Fork support window](https://pypi.org/project/meteorjson/)
+2. **Model-loader defense in depth.** The current Sentence Transformers loader
+   relies on the mandatory model lock and on the operator protecting the files
+   through startup. Version **5.6.0** warns about implicit local-code trust.
+   **6.0.0** enforces the trust check. The upgrade needs compatible Transformers,
+   Hub, Tokenizers and LangChain wrapper pins. Check CPU wheels and wrapper
+   compatibility, rebuild and import vectors for the changed embedding
+   fingerprint, and repeat the existing offline token, retrieval and resource
+   gates before accepting a candidate. Keep exact-file verification in place.
+   [5.6.0 warning](https://github.com/huggingface/sentence-transformers/releases/tag/v5.6.0#deprecation-loading-local-custom-code-without-trust_remote_code-3807) ·
+   [6.0.0 enforcement](https://github.com/huggingface/sentence-transformers/commit/626eb60)
+3. **Routine model-stack maintenance.** The other 12 findings involve checkpoint
+   and PT2 loading, unused RNN and JIT paths, or Transformers conversion, training,
+   export and model-specific paths outside the fixed BGE encoder. Confirm each
+   advisory against a candidate and rerun the pin scan. Keep PT2 deserialization,
+   GLM4 weight loading and X-CLIP conversion open until upstream fixed releases
+   are confirmed. Lookup results with an affected upper bound alone do not
+   establish a fix. Transformers **5.17.0** contains the custom-generation
+   download fix. [PT2 record](https://osv.dev/vulnerability/PYSEC-2026-139) ·
+   [GLM4 record](https://osv.dev/vulnerability/PYSEC-2025-218) ·
+   [X-CLIP record](https://osv.dev/vulnerability/PYSEC-2025-217) ·
+   [Custom-generation fix](https://github.com/huggingface/transformers/commit/cbc1651)

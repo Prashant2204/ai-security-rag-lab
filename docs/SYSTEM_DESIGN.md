@@ -205,10 +205,12 @@ They do not retain question/history, evidence, raw provider/rejected output or r
 The fixed historical evaluation observer is separate and is not installed by the API.
 [Diagnostic fields](TECHNICAL_REFERENCE.md#content-free-development-diagnostics)
 
-The offline publisher reuses those projected records to create one bounded
-aggregate snapshot per cohort. The analytics route reads the snapshots outside
-the Advisor worker. The browser receives fixed categories, sample counts and
-measurements, with unavailable observations represented explicitly.
+The local backend launcher starts a companion that receives those diagnostics
+over an inherited nonblocking socket and reuses the aggregate publisher for
+Live operations. The companion owns aggregation and atomic publication. The
+analytics route reads the snapshots independently of the Advisor worker. The
+browser receives fixed categories, sample counts and measurements, with
+unavailable observations represented explicitly.
 [Analytics runbook](TECHNICAL_REFERENCE.md#analytics-dashboard)
 
 The Analyst binds a chat turn to the displayed revision using the same snapshot

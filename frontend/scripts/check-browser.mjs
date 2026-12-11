@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { access, constants, mkdtemp, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -10,10 +10,27 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const frontend = fileURLToPath(new URL('../', import.meta.url));
 const backend = fileURLToPath(new URL('../../backend/', import.meta.url));
+const python = join(backend, '.venv', 'bin', 'python');
+
+try {
+  await access(python, constants.X_OK);
+} catch {
+  console.error('Browser smoke needs backend/.venv/bin/python. Follow “Install the pinned dependencies” in README.md.');
+  process.exit(1);
+}
+
+const require = createRequire(import.meta.url);
+let playwrightPath;
+try {
+  playwrightPath = require.resolve(process.env.PLAYWRIGHT_MODULE || 'playwright');
+} catch (error) {
+  if (error.code !== 'MODULE_NOT_FOUND') throw error;
+  console.error('Browser smoke needs Playwright. Follow “Synthetic browser smoke” in docs/TECHNICAL_REFERENCE.md.');
+  process.exit(1);
+}
+const { chromium } = require(playwrightPath);
 const runId = randomUUID();
 const children = [];
 
@@ -52,8 +69,8 @@ function start(command, args, cwd, env) {
   children.push({ child, stopped });
 }
 
-async function waitFor(url, check) {
-  const deadline = performance.now() + 30_000;
+async function waitFor(url, check, timeoutMs = 30_000) {
+  const deadline = performance.now() + timeoutMs;
   while (performance.now() < deadline) {
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(1000), redirect: 'error' });
@@ -76,7 +93,7 @@ const env = { ...process.env, PYTHONPATH: '.', HF_HUB_OFFLINE: '1', LOCAL_LIVE_I
 delete env.GROQ_API_KEY;
 let browser;
 try {
-  start('.venv/bin/python', ['-B', 'tests/browser_smoke_server.py', directory, runId, String(backendPort)], backend, env);
+  start(python, ['-B', 'tests/browser_smoke_server.py', directory, runId, String(backendPort)], backend, env);
   start(process.execPath, ['--input-type=module', '-e', smokeVite, String(browserPort), backendBase,
     join(directory, 'vite-cache')], frontend, env);
   await waitFor(base + '/__browser_smoke', async response => (await response.json()).run_id === runId);
@@ -110,7 +127,12 @@ try {
   page.on('request', request => {
     if (request.method() === 'POST') requests.push(new URL(request.url()).pathname);
   });
-  await page.goto(base);
+  const analyst = page.getByRole('region', { name: 'Performance Analyst' });
+  await page.goto(base + '/analytics');
+  await page.getByRole('button', { name: /Live operations No snapshot/ }).click();
+  await page.getByText('No snapshot published for this cohort.').waitFor();
+  await analyst.getByText('Analyst chat requires an available snapshot for this cohort.').waitFor();
+  await page.getByRole('link', { name: '← Advisor' }).click();
   await page.getByText('Live inference is disabled.', { exact: true }).waitFor();
   const advisorInput = page.getByLabel('Your AI security question');
   await advisorInput.press('Enter');
@@ -144,11 +166,16 @@ try {
   await advisorInput.fill('How can I verify least privilege?');
   await page.getByRole('button', { name: /Send question/ }).click();
   await page.locator('.citation').nth(1).waitFor();
+  await waitFor(base + '/api/v1/analytics', async response => {
+    const live = (await response.json()).cohorts.local_operational;
+    return live.status === 'available' && live.snapshot.summary.joined === 2;
+  }, 5000);
   await page.getByRole('button', { name: 'Clear conversation' }).click();
   await page.getByRole('log', { name: 'Conversation' }).waitFor({ state: 'detached' });
 
   await page.getByRole('link', { name: 'Analytics' }).click();
   await page.waitForURL(base + '/analytics');
+  await page.getByRole('button', { name: /Mock replay Snapshot available/ }).click();
   const chart = page.getByRole('region', { name: 'Pipeline latency' });
   await chart.waitFor();
   const httpRow = chart.getByRole('listitem').filter({ hasText: 'HTTP end to end' });
@@ -156,7 +183,6 @@ try {
   assert.equal(await httpRow.locator('.metric-p95').evaluate(bar => bar.style.width), '100%');
   assert.ok(await httpRow.locator('.metric-p50').evaluate(bar => Math.abs(parseFloat(bar.style.width) - 100 * 30 / 42) < 0.001));
   await page.getByRole('region', { name: 'Resource efficiency' }).getByText('Unavailable for this capture.').waitFor();
-  const analyst = page.getByRole('region', { name: 'Performance Analyst' });
   const askAnalyst = async question => {
     await analyst.getByLabel('Ask the Performance Analyst').fill(question);
     await analyst.getByRole('button', { name: 'Ask Analyst' }).click();
@@ -181,9 +207,10 @@ try {
   await askAnalyst('What should I investigate first?');
   await analyst.getByText('Mock AI prioritization', { exact: true }).waitFor();
   assert.match(await firstStep.innerText(), /Replay post-response verification/);
-  await page.getByRole('button', { name: /Live operations/ }).click();
-  await page.getByText('No snapshot published for this cohort.').waitFor();
-  await analyst.getByText('Analyst chat requires an available snapshot for this cohort.').waitFor();
+  await page.getByRole('button', { name: /Live operations Snapshot available/ }).click();
+  await page.getByRole('button', { name: 'Refresh snapshots' }).click();
+  await page.getByText('2 joined to a worker', { exact: true }).waitFor();
+  await page.getByText(/Capture window ·/).waitFor();
   await page.getByRole('button', { name: /Mock replay/ }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await chart.waitFor();

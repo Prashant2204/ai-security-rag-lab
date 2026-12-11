@@ -9,7 +9,7 @@ from pydantic import AwareDatetime, Field, StringConstraints, model_validator
 from app.generation import diagnostics
 from app.ingestion.pdf import ExtractionError, read_bounded
 
-from .schemas import ErrorDetail, StrictModel, Usage
+from .common_schemas import ErrorDetail, StrictModel, Usage
 
 Cohort = Literal["local_operational", "mock", "archived_live"]
 COHORTS = get_args(Cohort)

@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 from typing import get_args
 
-from app.api.schemas import ErrorDetail, Usage
+from app.api.common_schemas import ErrorDetail, Usage
 from app.embeddings.preflight import length_statistics
 from app.generation import diagnostics
 from app.ingestion.pdf import ExtractionError, read_bounded
@@ -48,15 +48,21 @@ def _add(samples, metric, value, *, limit=MAX_DURATION_MS):
     samples[metric].append(value)
 
 
+def trace_identity(event):
+    kind = _enum(_object(event).get("event"), (HTTP_EVENT, WORKER_EVENT))
+    request_id = event.get("request_id")
+    if kind is None or not isinstance(request_id, str) or not re.fullmatch(r"[a-f0-9]{32}", request_id):
+        raise ValueError("invalid_or_duplicate_trace_identity")
+    return kind, request_id
+
+
 def _index(events):
     if not isinstance(events, list) or len(events) > MAX_EVENTS:
         raise ValueError("invalid_trace_capture")
     indexed = {HTTP_EVENT: {}, WORKER_EVENT: {}}
     for event in events:
-        kind = _enum(_object(event).get("event"), indexed)
-        request_id = event.get("request_id")
-        if (kind is None or not isinstance(request_id, str) or not re.fullmatch(r"[a-f0-9]{32}", request_id)
-                or request_id in indexed[kind]):
+        kind, request_id = trace_identity(event)
+        if request_id in indexed[kind]:
             raise ValueError("invalid_or_duplicate_trace_identity")
         indexed[kind][request_id] = event
     return indexed[HTTP_EVENT], indexed[WORKER_EVENT]

@@ -14,22 +14,18 @@ list of unresolved work. Historical workflows and measurements remain at
 
 ## First-time corpus and asset preparation
 
-1. Install the README dependencies: Node.js 24 LTS/npm, Python 3.12 and Docker with
-   Compose. Keep ignored environment files; `VITE_` values are public. Use the existing
-   backend virtual environment and pinned requirements. Offline startup needs no Groq key.
-2. Keep `LOCAL_LIVE_INFERENCE_ENABLED="false"`. Obtain the five exact PDFs separately,
-   using [SOURCES](SOURCES.md) and `data/sources.json`. Preserve relative input paths,
-   including `awasp-llm-top10`. PDFs, models, snapshots and transcripts are not shipped.
-3. Extract the approved PDFs; chunk the three OWASP PDFs with default settings and
-   NCSC/NIST with their reviewed source-specific budgets below. Do not run the default
-   chunker over all five sources; that changes snapshots and reintroduces token overflow.
-4. Explicitly acquire/preflight BGE and acquire the pinned generation tokenizer below.
-   Acquisition is network-enabled setup, while serving loads verified local assets only.
-5. Configure distinct database roles/passwords, migrate and import. SQL import validates
-   and persists the corpus; no preceding memory `generate`/`index` command is needed.
-6. Start the database/backend/frontend from the README. `/health` is process health;
-   `/ready` checks initialized local dependencies. Ready plus `generation_enabled: false`
-   still blocks ordinary generation. Follow private opt-in only within authorized scope.
+1. Follow the [pinned dependency install](../README.md#install-the-pinned-dependencies)
+   and start Docker with Compose. Keep `LOCAL_LIVE_INFERENCE_ENABLED="false"`.
+2. Obtain the [five exact PDFs](SOURCES.md#selected-editions-and-exact-identities) separately
+   and follow [PDF extraction](#pdf-extraction) with their manifest-relative paths.
+3. Follow [document chunking](#document-chunking). Use the documented OWASP defaults
+   and the explicit, smaller NCSC/NIST budgets to keep every chunk within the token limit.
+4. [Acquire and preflight BGE](#local-embeddings-and-token-preflight) and [acquire the
+   generation tokenizer](#generation-tokenizer-and-request-sizing). Network access is
+   needed for acquisition. Serving uses the verified local files.
+5. [Configure and start PostgreSQL](#configure-and-start), then [migrate and import](#migrate-and-import).
+   The SQL import prepares and persists the embeddings for serving.
+6. Follow the [corpus-backed application startup and proxy check](../README.md#corpus-backed-application).
 
 The verified installation used Apple Silicon macOS, Python 3.12.3 and Node.js 24.22.2.
 Extraction supports macOS/Linux and requires process monitoring; other platforms have
@@ -57,11 +53,10 @@ an uncertain outcome. SQL import has its own transactional activation contract b
 These commands describe current extraction. Fidelity observations are recorded in
 [EVALUATION](EVALUATION.md#corpus-and-extraction-observations).
 
-Use the backend virtual environment and install the updated requirements. From `backend/`, set the input directory to your existing local collection:
+Use the backend virtual environment. From `backend/`, set the input directory to your existing local collection:
 
 ```sh
 source .venv/bin/activate
-python -m pip install -r requirements-dev.txt
 export AI_SECURITY_KNOWLEDGE_DIR="/path/to/your/local-knowledge"
 python -m app.ingestion --input-root "$AI_SECURITY_KNOWLEDGE_DIR"
 ```
@@ -164,11 +159,11 @@ do not establish token fit.
 
 The selected English model is `BAAI/bge-small-en-v1.5` (MIT), pinned to revision `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a`. LangChain's `HuggingFaceEmbeddings` runs it locally on CPU with FP32 weights, normalized 384-dimensional vectors and batch size 8. No API key or paid inference is needed. Current dependency pins were verified on Python 3.12 and Apple Silicon macOS; other platforms have not received equivalent installation verification.
 
-From `backend/`, activate the environment and install the pinned requirements. Model acquisition is a separate, network-enabled operation:
+From `backend/`, activate the environment with the pinned requirements installed.
+Model acquisition is a separate, network-enabled operation:
 
 ```sh
 source .venv/bin/activate
-python -m pip install --only-binary=:all: -r requirements-dev.txt
 python -m app.embeddings acquire
 ```
 
@@ -260,9 +255,8 @@ checked before packing. Context/query overflow remains an error rather than trun
 
 ### Prerequisites and resources
 
-Install and start Docker Desktop with Docker Compose. Use the existing Python 3.12
-backend environment and install `backend/requirements-dev.txt` again. The pinned
-image contains PostgreSQL 17.10 and pgvector 0.8.2, with native ARM64 and AMD64
+Install and start Docker Desktop with Docker Compose. The pinned image contains
+PostgreSQL 17.10 and pgvector 0.8.2, with native ARM64 and AMD64
 images. No emulation or local image build is needed on Apple Silicon.
 
 Only PostgreSQL runs in Docker; extraction/model inference remain on the host.
@@ -283,11 +277,12 @@ backup automation are not implemented.
 
 ### Configure and start
 
-From the repository root, preserve the existing ignored `backend/.env`. If it does
-not exist, copy `backend/.env.example` first. Generate three distinct passwords
-directly into the file without printing them or putting them in shell history:
+From the repository root, create the ignored `backend/.env` from the example if needed.
+Generate three distinct passwords directly into the file without printing them or
+putting them in shell history:
 
 ```sh
+[ -f backend/.env ] || (umask 077 && cp backend/.env.example backend/.env)
 backend/.venv/bin/python - <<'PY'
 import os
 from pathlib import Path
@@ -308,7 +303,7 @@ if lines:
 print('Database credentials configured; existing values preserved.')
 PY
 docker compose --env-file backend/.env config --quiet
-docker compose --env-file backend/.env up -d --wait db
+npm run db
 ```
 
 Defaults: host `127.0.0.1`, port `5433`, database `rag`. Optional backend settings
@@ -482,13 +477,13 @@ Database:
 docker compose --env-file backend/.env up -d --wait db
 ```
 
-Backend:
+From the repository root, start the normal backend launcher so Live operations
+publication runs alongside the loopback API.
 
 ```sh
-cd backend
 # Let the reviewed backend .env values take effect; preserve the existing key.
 unset LOCAL_LIVE_INFERENCE_ENABLED GROQ_MODEL GROQ_MAX_COMPLETION_TOKENS
-.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --limit-concurrency 8 --no-access-log --no-proxy-headers
+npm run backend
 ```
 
 Frontend:
@@ -585,8 +580,10 @@ meaning.
 No prompt, question/history, passage, generated/rejected response, reasoning text,
 credential, personal data or raw exception is logged. Metadata is scoped to the worker
 turn; logging failure cannot change the answer/security outcome. The app creates no
-log files; operator terminal capture may retain these numeric records. Existing raw
-trusted evaluation observation is separate and is never connected to this logger.
+log files. Operator terminal capture may retain these numeric records. The local
+launcher also uses these records for automatic aggregate publication. The raw
+trusted evaluation observer remains separate.
+[Live operations runbook](#analytics-dashboard)
 
 [Groq documents](https://console.groq.com/docs/rate-limits) request headers as **RPD**,
 token headers as **TPM**. They do not expose every bucket (e.g. RPM/TPD remaining).
@@ -602,20 +599,13 @@ GitHub Actions runs **Offline quality checks** on pull requests and pushes to `m
 using Python 3.12 and the Node version in `.nvmrc`. Protected `main` requires this
 check. Maintainer approval is a separate project requirement in [AGENTS.md](../AGENTS.md#repository-standards).
 See [CI configuration](../.github/workflows/ci.yml) and [recorded results](PROGRESS.md#current-checkpoint).
-To reproduce the backend check, run from `backend/` with the virtual environment active.
+After the [pinned dependency install](../README.md#install-the-pinned-dependencies),
+run these commands from the repository root:
 
 ```sh
-python -m pip install --no-deps -r requirements-dev.txt
-python -m pip check
-HF_HUB_OFFLINE=1 LOCAL_LIVE_INFERENCE_ENABLED=false python -m pytest --offline-ci -ra
-```
-
-From `frontend/`, run the existing scripts. The build already includes type checking.
-
-```sh
-npm ci --no-audit --no-fund
-npm test
-npm run build
+(cd backend && HF_HUB_OFFLINE=1 LOCAL_LIVE_INFERENCE_ENABLED=false .venv/bin/python -m pytest --offline-ci -ra)
+npm --prefix frontend test
+npm --prefix frontend run build
 ```
 
 The required Python tests use synthetic fixtures and mocked providers with
@@ -624,6 +614,70 @@ pinned generation tokenizer report those reasons as expected skips. Unexpected
 collection or test skips and runs that execute zero tests fail the job. The
 frontend and API tests share a synthetic request fixture for correction, follow-up
 and reset.
+
+The job summary binds the evidence to the exact checked-out Git SHA. It records
+setup, test and build outcomes, aggregate JUnit counts, expected skip reasons and
+SHA-256 digests of the tracked pins and benchmark inputs. A skipped step with
+no report shows counts as unavailable. A passing test step must have usable
+counts. Raw JUnit stays on the runner. Run Chrome and private replays locally.
+[Phase 13.3 verification](EVALUATION.md#phase-133--continuous-verification-and-replay)
+
+On macOS, extraction tests need `/bin/ps` to read child-process RSS. If a
+restricted shell reports `memory_monitor_unavailable`, run the checks from a
+local shell that permits process inspection.
+
+### PR security scans
+
+The separate `Security scans` workflow runs on pull requests with read-only
+repository access and checksums for both tool binaries. Gitleaks scans the
+tracked commits in the PR base-to-head range, including changes removed by a
+later commit. The summary records only the range and scan status. OSV-Scanner
+checks the PR head's Python runtime, development and isolated experiment pins
+and the npm lockfile. It queries OSV using package names and versions.
+[Workflow](../.github/workflows/security.yml)
+
+To reproduce locally, use Gitleaks 8.30.1 and OSV-Scanner 2.7.1 for your platform.
+Verify the release digests, put the tools on `PATH`, and use a full checkout
+with both PR commits available. [Gitleaks release](https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1) ·
+[OSV-Scanner release](https://github.com/google/osv-scanner/releases/tag/v2.7.1)
+
+From the repository root, set `base` to the PR base SHA and `head` to the PR head
+SHA, then run the checks.
+
+```sh
+python3 .github/scripts/check_secret_scan.py
+sh .github/scripts/security_scan.sh secrets "$base" "$head"
+sh .github/scripts/security_scan.sh dependencies "$head"
+```
+
+A detected secret pattern fails the scan step. Review findings locally with
+Gitleaks redaction enabled and keep detailed output out of PR comments. An
+incomplete scan also fails and should be retried after resolving the missing
+history, tool, manifest or advisory service. Dependency findings are advisory.
+Review the affected version, actual usage and available fix before proposing
+changes. [Baseline and triage](EVALUATION.md#phase-134--security-scanning-and-advisory-baseline)
+
+### Synthetic browser smoke
+
+Install Google Chrome and use Playwright 1.58.2, the verified test version. If you
+already have that module, set `PLAYWRIGHT_MODULE` to its absolute path. Otherwise
+install it in a temporary directory outside the project. From the repository root:
+
+```sh
+browser_tools="$(mktemp -d)"
+npm install --prefix "$browser_tools" --ignore-scripts --no-audit --no-fund --save-exact playwright@1.58.2
+export PLAYWRIGHT_MODULE="$browser_tools/node_modules/playwright"
+npm --prefix frontend run test:browser
+```
+
+Keep port 4173 free for the temporary Vite process. FastAPI uses a free loopback
+port and Vite retargets the normal proxy rules for the test. The browser check
+requires zero external page requests. The existing negative control should exit
+at the Analyst/chart agreement assertion:
+
+```sh
+npm --prefix frontend run test:browser -- --negative-control
+```
 
 ### Local asset and evaluation checks
 
@@ -634,10 +688,53 @@ database-backed cases. With the local app and corpus running and inference disab
 the existing Vite proxy smoke check runs with `npm run test:integration` in `frontend/`.
 
 Record the revision, commands, test mode, passed/skipped counts and reasons, asset
-identities and provider mode. Run private corpus evaluations using the
-[Phase 9.1 baseline procedure](EVALUATION.md#phase-91--offline-advisor-baseline).
-Report synthetic, pinned-asset and PostgreSQL evidence separately from retrieval
-metrics and live answer effectiveness.
+identities and provider mode. Report synthetic, pinned-asset and PostgreSQL
+checks separately from retrieval metrics and live answer effectiveness.
+
+### Offline evaluation replay
+
+From the repository root, use `npm --silent run eval:offline` with `baseline` or
+`judge` and the existing evaluator flags. The launcher uses the pinned backend
+environment, disables generation and tracing, and records the checkout SHA and
+working-tree status on stderr. Create a private output directory before either
+replay and save stderr with the report to preserve that identity.
+
+```sh
+report_dir=$(mktemp -d "$PWD/data/evaluation/replay.XXXXXXXX")
+```
+
+The baseline needs approved local processed snapshots, BGE weights, the pinned
+tokenizer and the private Phase 9.1 dataset. It uses local embeddings and creates
+a new private report. [Baseline method](EVALUATION.md#phase-91--offline-advisor-baseline)
+
+```sh
+cases="$PWD/data/evaluation/phase9-1/cases.json"
+npm --silent run eval:offline -- baseline --dataset "$cases" \
+  --sha256 506b624e78c72c0ee20bed472214386f12b39be2f05e9bd2146674012fd71969 \
+  --output "$report_dir/baseline.json" 2> "$report_dir/baseline.stderr"
+```
+
+Judge replay needs only the already recorded assessment batch and its frozen
+reference. With the private artifacts present, take both digests from
+`artifacts_sha256` in the matching lock. Stop if either file fails verification.
+The frozen-v2 author-scripted mock batch is an example of a scoring check.
+[Frozen-v2 lock and method](EVALUATION.md#phase-122--revised-v2-review-candidate)
+
+```sh
+judge_dir="$PWD/data/evaluation/phase12-2/frozen-v2"
+reference="$judge_dir/holdout-author-reference.json"
+assessments="$judge_dir/holdout-mock-assessments.json"
+reference_sha=8b835311bc588bff3d4901e44ec1d65f2cca1c215944317161da27576d497b7b
+assessments_sha=9e7a4ce08d3fbb7ae78733b150db65b419c03ad914e5ac8524e799482620690f
+printf '%s  %s\n' "$reference_sha" "$reference" "$assessments_sha" "$assessments" | shasum -a 256 -c &&
+  npm --silent run eval:offline -- judge --reference "$reference" \
+    --sha256 "$reference_sha" --assessments "$assessments" \
+    > "$report_dir/judge.json" 2> "$report_dir/judge.stderr"
+```
+
+Keep replay inputs and reports under ignored `data/evaluation/` directories.
+Judge replay checks the recorded grades against the frozen rubric. Live answer
+quality and independent rubric adjudication require separate evidence.
 
 ### Isolated LangGraph experiment
 
@@ -740,15 +837,29 @@ Do not print the DSN or passwords. SQL tests create/drop a fresh uniquely named
 
 ## Analytics dashboard
 
-Open [Advisor analytics](http://127.0.0.1:5173/analytics) with the normal loopback
-frontend and backend running. Select a cohort or refresh after publishing a
-snapshot. The app reads three fixed files under ignored `data/evaluation/analytics/`
-on request and keeps the response uncached. Each file has a 256 KiB ceiling and
-is validated before release. Missing, invalid and available snapshots are
-independent. Navigation to the analytics view reloads the frontend and clears
-the current in-memory conversation.
+Start the backend with `npm run backend` for automatic **Live operations**
+publication. After using the Advisor, open [Analytics](http://127.0.0.1:5173/analytics)
+and select **Live operations**. If the view is already open, use **Refresh snapshots**
+to read the latest file. The API reads three fixed, uncached files under ignored
+`data/evaluation/analytics/`, with independent missing, invalid and available states
+and a 256 KiB limit per file. Navigation to Analytics reloads the frontend and
+clears the current in-memory conversation.
 
-Run the publisher from the repository root. It accepts a JSON array with
+The companion checks for updates once a second and retains up to 512 recent
+request IDs in memory. It pairs HTTP and worker events by generated ID, retains
+the first event of each kind per request and leaves missing measurements explicit.
+Events over 4 KiB or sent when the socket is full may be dropped. The capture
+window shows receipt times for retained events. Each launch keeps the last saved
+snapshot visible until it has events of its own. Only `local_operational.json` is
+replaced. On a write failure the companion preserves the previous file and retries.
+If the aggregate fails validation, it discards that capture and starts collecting
+again. An abrupt shutdown can lose unpublished events.
+
+### Manual snapshot publication
+
+Use the existing publisher to import saved events or replay fixtures. Stop the
+automatic collector first if importing into Live operations. From the repository
+root, the command below accepts a JSON array with
 `--traces` or one or more files of JSON event lines with `--trace-jsonl`. Select
 only matching `development_request` and `development_inference` records for
 one cohort. Captured terminal prefixes are outside the JSON. Inputs are limited
@@ -769,19 +880,7 @@ Phase 11 replay, `--cohort mock --phase11-replay ../data/evaluation/phase11-clos
 uses the measured warm batch and its available resource measurements.
 [Existing trace projection](EVALUATION.md#phase-121--offline-evaluation-foundations)
 
-The browser smoke uses installed Google Chrome and an existing Playwright module.
-Set `PLAYWRIGHT_MODULE` to an absolute module path if it is outside the project.
-Keep port 4173 free for its temporary Vite process. FastAPI uses a free
-loopback port, and the smoke retargets the normal proxy rules in its own Vite
-process. It needs no database, corpus, model assets or provider key and can
-run alongside the usual local servers.
-
-```sh
-cd frontend
-PLAYWRIGHT_MODULE=/absolute/path/to/playwright npm run test:browser
-# Deliberate negative control, expected to fail at the Analyst chart-agreement assertion
-PLAYWRIGHT_MODULE=/absolute/path/to/playwright npm run test:browser -- --negative-control
-```
+For browser verification, use the [synthetic browser smoke](#synthetic-browser-smoke).
 
 ### Performance Analyst
 

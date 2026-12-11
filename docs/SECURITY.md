@@ -1,13 +1,20 @@
 # Security boundaries and limitations
 
-Phase 10 is the approved local development checkpoint. Public-service readiness and
-security or compliance assurance remain outside that approval. This document owns
-current controls and residual risks. [BACKLOG](../BACKLOG.md) is the sole list of
-unresolved problems and future improvements; [EVALUATION](EVALUATION.md) owns measured
-results/methods, [SOURCES](SOURCES.md) owns rights and processing permissions, and
+The [current checkpoint](PROGRESS.md#current-checkpoint) covers restricted local
+development use. Public-service readiness and security or compliance assurance
+remain open. This document owns application controls and trust boundaries.
+[BACKLOG](../BACKLOG.md) tracks unresolved work and [EVALUATION](EVALUATION.md)
+records methods and results. [SOURCES](SOURCES.md) owns permissions and
 [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md) owns operator procedures.
 No test count, mechanically valid citation or small manual sample establishes general
 answer accuracy, injection resistance or comprehensive privacy protection.
+
+The PR security workflow checks supported secret patterns and known dependency
+advisories. The restricted local release retains the scanned pins under the
+verified model-file and trace-suppression controls.
+[Scan procedure](TECHNICAL_REFERENCE.md#pr-security-scans) ·
+[Advisory triage](EVALUATION.md#phase-134--security-scanning-and-advisory-baseline) ·
+[Accepted residual risks and maintenance priorities](../BACKLOG.md#b18--dependency-advisory-maintenance)
 
 ## Trust model
 
@@ -181,7 +188,11 @@ category code and maps unknown values to `unclassified_bad_request`. Unknown usa
 null; reasoning/cache subsets are not double-counted. ContextVars isolate turns and reset
 on failure; logging failure cannot bypass or change validation. Private evaluation observers
 are separate trusted-Python seams, never enabled by HTTP/environment or normal API handling.
-Exact diagnostic fields and safe troubleshooting are in the handbook, not a debug endpoint.
+The local launcher relays the same two diagnostic events over a private inherited
+socket with no listening address. The companion keeps a bounded in-memory capture
+and publishes aggregates without request IDs or per-request records. It receives no
+provider or database credentials from the launching environment.
+[Diagnostic fields and troubleshooting](TECHNICAL_REFERENCE.md#content-free-development-diagnostics)
 
 ## Local HTTP, database and browser boundaries
 

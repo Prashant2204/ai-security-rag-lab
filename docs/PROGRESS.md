@@ -2,7 +2,13 @@
 
 ## Current checkpoint
 
-Phase 10 is the current independently approved **local development checkpoint**.
+The Phase 13 candidate passed final local verification and is ready for independent
+review of the restricted local release. The tested implementation is
+`28970273cb4c27127043dbfc7039328c5ba9004d`. Hosted checks await a separately
+approved run. [Closeout decision](#phase-135--final-local-closeout) ·
+[Acceptance evidence](EVALUATION.md#phase-135--final-local-closeout-verification)
+
+Phase 10 was an independently approved **local development checkpoint**.
 It merged on 2026-12-09 at `53603aca4ca87e58e01b317c97d910c1d2fc8f08` after the
 required **Offline quality checks** passed for the approved PR commit. Public-service
 readiness and comprehensive quality and security acceptance remain open. [Merged PR](https://github.com/Prashant2204/ai-security-rag-lab/pull/2) ·
@@ -13,10 +19,8 @@ Phase 11 experiments are closed. Independent review approved the optimization
 changes and their offline regression results.
 [Phase 11 closeout](#phase-11-closeout)
 
-Phase 12.1 is implemented locally for maintainer review. Judge calibration comes
-before the analytics dashboard and AI-powered Performance Analyst.
-[Phase 12 plan](PHASE_12_PLAN.md) · [Phase 12.1 results](#phase-121--offline-evaluation-foundations)
-Phase 12.2 is closed. The Judge remains an offline experimental evaluator and
+Phase 12 merged on 2026-12-10 at `c40c3910ffdb1c3fd4ebd4e5b4c1d67e7ceae6af`.
+The Judge remains an offline experimental evaluator and
 independent human adjudication remains outstanding. The verification skill is
 available. Phase 12.3 is closed with the local dashboard and deterministic
 Performance Analyst. Phase 12.4 is closed with the offline LangGraph experiment
@@ -25,7 +29,7 @@ verification and user-reported manual functional acceptance. The local Phase 12
 candidate passed final review and fresh local checkout verification.
 [Judge closeout](#phase-122-closeout) · [Phase 12.3 closeout](#phase-123-closeout) ·
 [Phase 12.4 closeout](#phase-124--langgraph-and-langsmith-experiments) ·
-[Phase 12.5 scope](PHASE_12_PLAN.md#125--developer-skills-and-progressive-disclosure)
+[Phase 12 final verification](#phase-12-final-review-handoff)
 
 Current architecture, operations and permissions are owned by
 [SYSTEM_DESIGN](SYSTEM_DESIGN.md), [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md),
@@ -436,7 +440,7 @@ live LLM calls. Reviewer adjudication and separate live approval are pending.
 [Rubric, budget and private evidence](EVALUATION.md#phase-122--judge-calibration-preparation)
 
 The approved harness recommendations are sequenced in the
-[Phase 12 plan](PHASE_12_PLAN.md) and [Phase 13 backlog](../BACKLOG.md#b13--phase-13-development-harness-safeguards).
+[Phase 13 roadmap](#phase-13--final-local-development-roadmap).
 
 ## Phase 12.2 v2 · Review findings addressed
 
@@ -504,7 +508,7 @@ available for offline experimentation, with follow-up work in
 browser verification passed. The dashboard and single-call Advisor provide the
 baseline for the separately scoped Phase 12.4 experiments.
 [Closeout checks](EVALUATION.md#phase-123-closeout) ·
-[Phase 12.4 scope](PHASE_12_PLAN.md#124--practical-langgraph-and-langsmith-experiments)
+[Phase 12.4 scope](#phase-124--langgraph-and-langsmith-experiments)
 
 ## Phase 12.4 · LangGraph and LangSmith experiments
 
@@ -524,7 +528,7 @@ Automatic Advisor tracing remains disabled.
 The per-trace retention gap blocks further hosted exports. Phase 12.5 can build
 on the local skill workflows and preserved experiment evidence.
 [Backlog B16](../BACKLOG.md#b16--langsmith-per-trace-retention-verification) ·
-[Phase 12.5 scope](PHASE_12_PLAN.md#125--developer-skills-and-progressive-disclosure)
+[Phase 12.5 scope](EVALUATION.md#phase-125--skills-trial-and-integration-verification)
 
 ## Phase 12.5 · Closeout
 
@@ -577,8 +581,8 @@ remain in ignored local paths.
 [LangSmith capture procedure](TECHNICAL_REFERENCE.md#offline-langsmith-tracing-rehearsal) ·
 [Offline RAG verification skill](../.agents/skills/offline-rag-verification/SKILL.md)
 
-Live operations is unpublished. Automatic publication is deferred to Phase 13.
-[Backlog B17](../BACKLOG.md#b17--phase-13-live-operations-snapshot-publication)
+Live operations had no published snapshot at the Phase 12 handoff. Automatic
+publication was deferred to [Phase 13.2](#phase-132--automatic-live-operations-publication).
 
 The approved candidate was verified in a fresh local checkout from `42d9c5f`,
 including all 27 untracked source files. README setup installed the pinned
@@ -592,3 +596,96 @@ The backend offline gate passed **993 tests** with **64 expected asset/database
 skips**. All **62 frontend tests** and the TypeScript/Vite build passed. The mock
 Chrome smoke passed with zero external page requests and **2.89 ms** snapshot
 read p95 over 30 requests. No provider inference ran.
+
+## Phase 13 — Final local development roadmap
+
+Approved 2026-12-11. Phase 13 closes the local development roadmap with reproducible
+onboarding, automatic operations snapshots and continuous offline verification.
+[B13](../BACKLOG.md#b13--phase-13-development-harness-safeguards) and
+[B17](../BACKLOG.md#b17--phase-13-live-operations-snapshot-publication) are required.
+The backlog owns optional improvements and future research. Keep the local-first,
+free-tier setup, approved corpus scope and separate approval for live inference or
+hosted exports.
+
+| Subphase | Acceptance criteria |
+| --- | --- |
+| 13.1 — Reproducible onboarding and local workflow | From fresh checkouts, run pinned installs and synthetic offline verification, including the browser fixture for Advisor citation/reset, dashboard/Analyst agreement and missing data. With separately supplied approved assets, prepare and import the corpus, start the normal loopback app, and pass the proxy smoke with health and readiness available and generation disabled. Record the platform and versions. |
+| 13.2 — Automatic Live operations publication | Start a bounded companion publisher from the normal local backend launcher. Reuse trace validation, aggregation and atomic publication outside the Advisor request path. In offline verification, valid events appear in Live operations within five seconds and missing measurements remain explicit. Cover late events, duplicates, limits, restart and failed publication. Preserve the last good snapshot on failure and leave the Mock and Historical snapshots byte-for-byte intact. |
+| 13.3 — Continuous evaluation and reusable evidence | Generate a revision-bound summary from the existing deterministic checks on PRs and pushes to `main`. Include modes, counts, skip reasons, applicable digests and unresolved findings. Verify a deliberate regression is caught. Document local pinned-asset and recorded-assessment replay. Keep private inputs local and semantic review distinct from automated fixture checks. |
+| 13.4 — Security scanning | Check existing repository capabilities. Scan tracked PR changes for secrets and report advisories against the Python pins and npm lockfile. Detect a synthetic canary without logging its value, distinguish incomplete scans, and triage the baseline before any separately approved change to required checks. |
+| 13.5 — Final local closeout | Repeat the clean-checkout paths against one reviewed revision and verify publication and evidence end to end. Warm Advisor p95 stays within 10% of a paired 96-request mock baseline, added backend peak RSS stays at or below 64 MiB, and dashboard p95 stays at or below 100 ms over 30 proxy reads. Close B13/B17 against their evidence and record residual limitations. |
+
+### Historical plans
+
+Phase 10 needed an advance plan for blind holdout selection, locked acceptance
+gates and the separately approved live run. Phase 12 needed one for sequencing
+Judge calibration, dashboard work, isolated experiments and the skills trial.
+Other phases used the milestone and evaluation records directly. For future
+work, keep approved scope and decisions here, protocols and results in
+[EVALUATION](EVALUATION.md), current commands in [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md)
+and unresolved work in [BACKLOG](../BACKLOG.md).
+
+The original plans are preserved byte-for-byte at the merged Phase 12 revision.
+The evaluation record carries their criteria and historical results.
+[Phase 10 plan](https://github.com/Prashant2204/ai-security-rag-lab/blob/c40c3910ffdb1c3fd4ebd4e5b4c1d67e7ceae6af/docs/PHASE_10_PLAN.md) ·
+[Phase 12 plan](https://github.com/Prashant2204/ai-security-rag-lab/blob/c40c3910ffdb1c3fd4ebd4e5b4c1d67e7ceae6af/docs/PHASE_12_PLAN.md)
+
+## Phase 13.1 — Reproducible onboarding and local workflow
+
+Completed 2026-12-11. The README routes developers to synthetic verification or
+the corpus-backed app through one pinned dependency install. The technical
+reference owns browser setup and the corpus preparation checklist. The browser
+runner reports missing Python or Playwright before starting servers. Both paths
+passed from fresh local checkouts. Local commits use the updated AGENTS workflow.
+[Getting started](../README.md#getting-started) ·
+[Verification and limits](EVALUATION.md#phase-131--fresh-checkout-verification)
+
+## Phase 13.2 — Automatic Live operations publication
+
+Completed 2026-12-11. The normal local backend launcher now starts a companion
+that publishes bounded, content-free Advisor aggregates with the existing atomic
+writer. Synthetic verification covered the normal launcher, the browser path,
+late events, bounded retention, restart and failed publication. Mock and
+Historical snapshots retained their original bytes.
+[Runbook](TECHNICAL_REFERENCE.md#analytics-dashboard) ·
+[Verification and limits](EVALUATION.md#phase-132--automatic-live-operations-verification)
+
+## Phase 13.3 — Continuous evaluation and reusable evidence
+
+Completed locally on 2026-12-11. The existing required CI job now generates a
+revision-bound summary. The local offline evaluation command reuses the pinned
+corpus baseline and recorded Judge scorer. Local evidence covers aggregate
+counts and skip reasons, both replays and the deliberate regression controls.
+The hosted summary is pending its first approved CI run.
+[CI procedure](TECHNICAL_REFERENCE.md#required-offline-checks) ·
+[Replay procedure](TECHNICAL_REFERENCE.md#offline-evaluation-replay) ·
+[Verification and limits](EVALUATION.md#phase-133--continuous-verification-and-replay)
+
+## Phase 13.4 — Security scanning
+
+Completed locally on 2026-12-11. The separate PR workflow adds a redacted
+tracked-commit secret scan and advisory reports against the exact Python pins
+and npm lockfile. The synthetic canary and incomplete-scan controls passed.
+The maintainer accepted the reviewed advisory baseline for the restricted local
+release with the current pins. Hosted verification awaits separate approval.
+[Scan procedure](TECHNICAL_REFERENCE.md#pr-security-scans) ·
+[Verification and triage](EVALUATION.md#phase-134--security-scanning-and-advisory-baseline) ·
+[Dependency maintenance](../BACKLOG.md#b18--dependency-advisory-maintenance)
+
+## Phase 13.5 — Final local closeout
+
+Completed locally on 2026-12-11. The synthetic and corpus-backed clean
+checkouts passed. The normal launcher published Live operations within five
+seconds, and the dashboard stayed within its 100 ms p95 budget. The first
+memory comparison exposed provider SDK imports in the publisher. The focused
+fix keeps those imports out while reusing the same validation models. The
+controlled 96-request comparison met the p95 and RSS budgets. The evidence
+retains the sequential run whose peak RSS delta exceeded the budget.
+
+Close [B13](../BACKLOG.md#b13--phase-13-development-harness-safeguards) and
+[B17](../BACKLOG.md#b17--phase-13-live-operations-snapshot-publication) for the
+verified local scope. The model lock and tracing controls passed, and the
+approved dependency priorities remain in [B18](../BACKLOG.md#b18--dependency-advisory-maintenance).
+The original Phase 10 and Phase 12 plans remain at the [archived revision](#historical-plans).
+The restricted local candidate is ready for independent review.
+[Evidence, measurements and limits](EVALUATION.md#phase-135--final-local-closeout-verification)

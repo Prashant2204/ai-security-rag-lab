@@ -45,11 +45,15 @@
 
 ## Repository standards
 
-- Branch from current `main` for approved work and open a PR against protected
-  `main`. Before merging, obtain explicit maintainer approval and wait for every
-  required GitHub check, including **Offline quality checks**. Use the PR merge
-  flow and preserve branch protection. [Workflow and checks](docs/TECHNICAL_REFERENCE.md#required-offline-checks)
-- Use descriptive Conventional Commit messages.
+- Branch from current `main` for approved implementation. After each verified
+  implementation step, make a small, meaningful local commit using a descriptive
+  Conventional Commit message. Run the relevant checks and inspect the staged diff
+  before committing.
+- Obtain separate explicit approval for each push, for opening or updating a pull
+  request, and for merging. Target protected `main` through the pull request workflow.
+  Before merging, obtain explicit maintainer approval and confirm that every required
+  GitHub check, including **Offline quality checks**, passed for the revision being
+  merged. [Workflow and checks](docs/TECHNICAL_REFERENCE.md#required-offline-checks)
 - Keep documentation concise, accurate and synchronized with implementation.
 - Never commit secrets, private data, unauthorized third-party content or unnecessary generated artifacts.
 - Avoid unsupported claims about security, accuracy or production readiness.
