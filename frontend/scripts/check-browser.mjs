@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { access, constants, mkdtemp, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -10,10 +10,27 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const frontend = fileURLToPath(new URL('../', import.meta.url));
 const backend = fileURLToPath(new URL('../../backend/', import.meta.url));
+const python = join(backend, '.venv', 'bin', 'python');
+
+try {
+  await access(python, constants.X_OK);
+} catch {
+  console.error('Browser smoke needs backend/.venv/bin/python. Follow “Install the pinned dependencies” in README.md.');
+  process.exit(1);
+}
+
+const require = createRequire(import.meta.url);
+let playwrightPath;
+try {
+  playwrightPath = require.resolve(process.env.PLAYWRIGHT_MODULE || 'playwright');
+} catch (error) {
+  if (error.code !== 'MODULE_NOT_FOUND') throw error;
+  console.error('Browser smoke needs Playwright. Follow “Synthetic browser smoke” in docs/TECHNICAL_REFERENCE.md.');
+  process.exit(1);
+}
+const { chromium } = require(playwrightPath);
 const runId = randomUUID();
 const children = [];
 
@@ -76,7 +93,7 @@ const env = { ...process.env, PYTHONPATH: '.', HF_HUB_OFFLINE: '1', LOCAL_LIVE_I
 delete env.GROQ_API_KEY;
 let browser;
 try {
-  start('.venv/bin/python', ['-B', 'tests/browser_smoke_server.py', directory, runId, String(backendPort)], backend, env);
+  start(python, ['-B', 'tests/browser_smoke_server.py', directory, runId, String(backendPort)], backend, env);
   start(process.execPath, ['--input-type=module', '-e', smokeVite, String(browserPort), backendBase,
     join(directory, 'vite-cache')], frontend, env);
   await waitFor(base + '/__browser_smoke', async response => (await response.json()).run_id === runId);

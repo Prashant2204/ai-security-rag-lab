@@ -85,59 +85,59 @@ and [source permissions](docs/SOURCES.md) describe the separate boundaries.
 
 ## Getting started
 
-Prerequisites: **Node.js 24 LTS/npm, Python 3.12, Git and Docker with Compose**.
-The verified environment was Apple Silicon macOS. Obtain exact PDFs separately and
-confirm applicable rights; the repository contains no corpus, model assets or transcripts.
-The local-first €0 budget is not a promise of free hardware, provider quota or hosting.
+Start with **Git, Node.js 24 LTS (24.15 or later) with npm, and Python 3.12**. The steps
+below were verified on Apple Silicon macOS. Choose synthetic verification for a
+clean checkout, or prepare the approved corpus to run the local application.
 
-Clone [the repository](https://github.com/Prashant2204/ai-security-rag-lab). With nvm,
-run `nvm use` first. Preserve existing environment files; `VITE_` values are public.
+### Install the pinned dependencies
 
-Backend dependencies, from the repository root:
+Clone [the repository](https://github.com/Prashant2204/ai-security-rag-lab). If you use
+nvm, run `nvm use` from the repository root. Then run:
 
 ```sh
-cd backend
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install --only-binary=:all: -r requirements-dev.txt
-[ -f .env ] || cp .env.example .env
+(
+  cd backend &&
+  python3.12 -m venv .venv &&
+  .venv/bin/python -m pip install --only-binary=:all: --no-deps -r requirements-dev.txt &&
+  .venv/bin/python -m pip check
+)
+npm --prefix frontend ci --no-audit --no-fund
 ```
 
-Frontend dependencies, from another terminal at the repository root:
+### Synthetic verification
+
+Run the [offline quality checks](docs/TECHNICAL_REFERENCE.md#required-offline-checks)
+and the [synthetic browser smoke](docs/TECHNICAL_REFERENCE.md#synthetic-browser-smoke).
+The browser check uses Chrome and a separately installed Playwright module. It
+starts and stops its own loopback servers and checks Advisor citations and reset,
+dashboard and Analyst agreement, and missing-data states. This path uses fixtures
+in place of Docker, PDFs, model assets and a provider key.
+
+### Corpus-backed application
+
+Install Docker with Compose and obtain the [five approved PDFs](docs/SOURCES.md#selected-editions-and-exact-identities)
+separately. Complete [corpus, model, tokenizer and database preparation](docs/TECHNICAL_REFERENCE.md#first-time-corpus-and-asset-preparation).
+That checklist starts PostgreSQL and imports the verified local corpus. Preserve
+existing environment files. The backend uses `backend/.env`; `VITE_` values are public.
+
+From the repository root, start the backend and frontend in separate terminals:
 
 ```sh
-cd frontend
-npm ci
-[ -f .env ] || cp .env.example .env
-```
-
-Complete [first-time source/model/tokenizer and database preparation](docs/TECHNICAL_REFERENCE.md#first-time-corpus-and-asset-preparation)
-before starting the API. Offline startup needs no Groq key; keep inference disabled.
-Prepare NCSC/NIST with their documented chunk budgets, not the default all-source chunker.
-Do not run memory generation/index commands as a prerequisite to SQL import.
-
-Run these from the repository root in separate terminals after setup:
-
-```sh
-npm run db
-```
-
-```sh
-npm run backend
+HF_HUB_OFFLINE=1 LOCAL_LIVE_INFERENCE_ENABLED=false npm run backend
 ```
 
 ```sh
 npm run frontend
 ```
 
-No root `npm install` is needed. `npm run dev` aliases the frontend. The scripts keep
-local-only settings and do not enable inference. Open [the chat](http://127.0.0.1:5173)
-and select **Check connection**. `/health` is process health; `/ready` checks initialized
-local resources. Failed dependency setup requires correction and backend restart.
+Open [the Advisor](http://127.0.0.1:5173) and select **Check connection**. `/health`
+reports process health and `/ready` checks initialized local resources. Verify both
+through the frontend proxy with `npm --prefix frontend run test:integration`. It also
+checks that generation is disabled. See the [startup and troubleshooting runbook](docs/TECHNICAL_REFERENCE.md#configuration-and-troubleshooting).
 
 Open [Analytics](http://127.0.0.1:5173/analytics) for deterministic charts and
 Performance Analyst chat over explicitly published local captures.
-[Snapshot and browser smoke runbook](docs/TECHNICAL_REFERENCE.md#analytics-dashboard)
+[Snapshot runbook](docs/TECHNICAL_REFERENCE.md#analytics-dashboard)
 
 **Live inference defaults off.** For authorized nonsensitive private use, follow the
 [opt-in/restart procedure](docs/TECHNICAL_REFERENCE.md#private-interactive-inference).
