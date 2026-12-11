@@ -615,6 +615,13 @@ collection or test skips and runs that execute zero tests fail the job. The
 frontend and API tests share a synthetic request fixture for correction, follow-up
 and reset.
 
+The job summary binds the evidence to the exact checked-out Git SHA. It records
+setup, test and build outcomes, aggregate JUnit counts, expected skip reasons and
+SHA-256 digests of the tracked pins and benchmark inputs. A skipped step with
+no report shows counts as unavailable. A passing test step must have usable
+counts. Raw JUnit stays on the runner. Run Chrome and private replays locally.
+[Phase 13.3 verification](EVALUATION.md#phase-133--continuous-verification-and-replay)
+
 On macOS, extraction tests need `/bin/ps` to read child-process RSS. If a
 restricted shell reports `memory_monitor_unavailable`, run the checks from a
 local shell that permits process inspection.
@@ -650,10 +657,53 @@ database-backed cases. With the local app and corpus running and inference disab
 the existing Vite proxy smoke check runs with `npm run test:integration` in `frontend/`.
 
 Record the revision, commands, test mode, passed/skipped counts and reasons, asset
-identities and provider mode. Run private corpus evaluations using the
-[Phase 9.1 baseline procedure](EVALUATION.md#phase-91--offline-advisor-baseline).
-Report synthetic, pinned-asset and PostgreSQL evidence separately from retrieval
-metrics and live answer effectiveness.
+identities and provider mode. Report synthetic, pinned-asset and PostgreSQL
+checks separately from retrieval metrics and live answer effectiveness.
+
+### Offline evaluation replay
+
+From the repository root, use `npm --silent run eval:offline` with `baseline` or
+`judge` and the existing evaluator flags. The launcher uses the pinned backend
+environment, disables generation and tracing, and records the checkout SHA and
+working-tree status on stderr. Create a private output directory before either
+replay and save stderr with the report to preserve that identity.
+
+```sh
+report_dir=$(mktemp -d "$PWD/data/evaluation/replay.XXXXXXXX")
+```
+
+The baseline needs approved local processed snapshots, BGE weights, the pinned
+tokenizer and the private Phase 9.1 dataset. It uses local embeddings and creates
+a new private report. [Baseline method](EVALUATION.md#phase-91--offline-advisor-baseline)
+
+```sh
+cases="$PWD/data/evaluation/phase9-1/cases.json"
+npm --silent run eval:offline -- baseline --dataset "$cases" \
+  --sha256 506b624e78c72c0ee20bed472214386f12b39be2f05e9bd2146674012fd71969 \
+  --output "$report_dir/baseline.json" 2> "$report_dir/baseline.stderr"
+```
+
+Judge replay needs only the already recorded assessment batch and its frozen
+reference. With the private artifacts present, take both digests from
+`artifacts_sha256` in the matching lock. Stop if either file fails verification.
+The frozen-v2 author-scripted mock batch is an example of a scoring check.
+[Frozen-v2 lock and method](EVALUATION.md#phase-122--revised-v2-review-candidate)
+
+```sh
+judge_dir="$PWD/data/evaluation/phase12-2/frozen-v2"
+reference="$judge_dir/holdout-author-reference.json"
+assessments="$judge_dir/holdout-mock-assessments.json"
+reference_sha=8b835311bc588bff3d4901e44ec1d65f2cca1c215944317161da27576d497b7b
+assessments_sha=9e7a4ce08d3fbb7ae78733b150db65b419c03ad914e5ac8524e799482620690f
+printf '%s  %s\n' "$reference_sha" "$reference" "$assessments_sha" "$assessments" | shasum -a 256 -c &&
+  npm --silent run eval:offline -- judge --reference "$reference" \
+    --sha256 "$reference_sha" --assessments "$assessments" \
+    > "$report_dir/judge.json" 2> "$report_dir/judge.stderr"
+```
+
+Keep replay inputs and reports under ignored `data/evaluation/` directories.
+Judge replay checks the recorded grades against the frozen rubric. Live answer
+quality and independent rubric adjudication require separate evidence.
 
 ### Isolated LangGraph experiment
 

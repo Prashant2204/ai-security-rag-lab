@@ -25,10 +25,11 @@ candidate passed final review and fresh local checkout verification.
 [Phase 12.4 closeout](#phase-124--langgraph-and-langsmith-experiments) ·
 [Phase 12 final verification](#phase-12-final-review-handoff)
 
-Phase 13 is the approved final phase of the local development roadmap. Phase 13.1
-and Phase 13.2 are complete. [Approved roadmap](#phase-13--final-local-development-roadmap) ·
+Phase 13 is the approved final phase of the local development roadmap. Phases 13.1
+through 13.3 are complete locally. [Approved roadmap](#phase-13--final-local-development-roadmap) ·
 [Phase 13.1 closeout](#phase-131--reproducible-onboarding-and-local-workflow) ·
-[Phase 13.2 closeout](#phase-132--automatic-live-operations-publication)
+[Phase 13.2 closeout](#phase-132--automatic-live-operations-publication) ·
+[Phase 13.3 closeout](#phase-133--continuous-evaluation-and-reusable-evidence)
 
 Current architecture, operations and permissions are owned by
 [SYSTEM_DESIGN](SYSTEM_DESIGN.md), [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md),
@@ -639,3 +640,14 @@ late events, bounded retention, restart and failed publication. Mock and
 Historical snapshots retained their original bytes.
 [Runbook](TECHNICAL_REFERENCE.md#analytics-dashboard) ·
 [Verification and limits](EVALUATION.md#phase-132--automatic-live-operations-verification)
+
+## Phase 13.3 — Continuous evaluation and reusable evidence
+
+Completed locally on 2026-12-11. The existing required CI job now generates a
+revision-bound summary. The local offline evaluation command reuses the pinned
+corpus baseline and recorded Judge scorer. Local evidence covers aggregate
+counts and skip reasons, both replays and the deliberate regression controls.
+The hosted summary is pending its first approved CI run.
+[CI procedure](TECHNICAL_REFERENCE.md#required-offline-checks) ·
+[Replay procedure](TECHNICAL_REFERENCE.md#offline-evaluation-replay) ·
+[Verification and limits](EVALUATION.md#phase-133--continuous-verification-and-replay)

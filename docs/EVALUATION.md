@@ -2742,6 +2742,28 @@ events and a restart starts a new capture window. No live inference ran. The
 paired resource and latency evaluation belongs to the final Phase 13 closeout.
 [Publication runbook](TECHNICAL_REFERENCE.md#analytics-dashboard)
 
+## Phase 13.3 — Continuous verification and replay
+
+Verified locally on 2026-12-11 using the Phase 13.1 macOS environments. The CI
+summary was exercised from clean checkout `7996d205ef525d182a45c9245da39a31b6a0a39b`
+using JUnit from the existing test commands. Both local replays completed from
+clean checkout `f0d0e21198424983f4f18ef3fb80c21c9327c602`. No live inference ran.
+
+| Mode | Evidence |
+| --- | --- |
+| Deterministic CI commands | **1,000 backend tests passed** with outbound sockets denied. **64 expected skips** comprised 48 PostgreSQL, 13 BGE weights, two generation tokenizer and one combined PostgreSQL/BGE case. **62 frontend tests** and TypeScript/Vite build passed. |
+| Summary and negative controls | Confirmed the tested Git SHA, step outcomes, counts and skip categories, and tracked input digests. A temporary unexpected pytest skip failed the gate and appeared as **one failure** in the summary. Skipped frontend checks showed unavailable counts, and raw test text stayed out. Chrome smoke passed with **zero external page requests**, and the existing 99 ms negative control failed at the expected Analyst/chart assertion. |
+| Pinned-asset retrieval baseline | The frozen **14 cases** ran on **912 full** and **909 interactive** chunks with zero provider calls. Both scopes found held-out evidence in the top five for **5/7** supported cases, with MRR@5 **0.643**. The baseline preserved the frozen inputs and refused to replace an existing report. |
+| Recorded Judge scoring | Both frozen-v2 input digests matched their lock. The author-scripted mock scored **26/26 valid** with **12/12 critical findings** represented. Replay rejected a mismatched reference digest. This verifies the scoring procedure on scripted grades. |
+
+The workflow's results and Markdown summary were verified locally. GitHub-hosted
+rendering awaits an approved PR or push. The synthetic gate leaves Chrome and
+private replays to the local procedures. Retrieval coverage on the frozen set
+remains incomplete. Independent human adjudication remains open and the prior
+live Judge calibration findings still apply.
+[Local procedures](TECHNICAL_REFERENCE.md#offline-evaluation-replay) ·
+[Phase 12.2 closeout](#phase-122-closeout)
+
 ## Artifact and historical documentation map
 
 The following paths are **private local evidence**, not distribution links or current

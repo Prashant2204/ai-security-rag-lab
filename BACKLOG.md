@@ -248,7 +248,8 @@ separately in [B11](#b11--graphrag-and-knowledge-graph-exploration).
 
 ## B13 — Phase 13 development harness safeguards
 
-**Status: roadmap accepted, implementation pending.** Keep the existing protected-main
+**Status: verification evidence implemented locally in Phase 13.3.** Security
+scanning and the final closeout remain open. Keep the existing protected-main
 approval flow and **Offline quality checks**. Phase 12 delivered the browser smoke,
 focused import check and first verification skill. [Phase 12 plan](docs/PHASE_12_PLAN.md)
 
@@ -260,8 +261,9 @@ focused import check and first verification skill. [Phase 12 plan](docs/PHASE_12
 - **Reusable PR verification evidence.** Record scope, acceptance evidence, the
   reviewed revision, exact checks and skips, and remaining findings in the existing
   review workflow. For consequential bugs, retain a regression that fails on the
-  previous behavior and passes after the fix. Keep procedures in the technical
-  reference or evaluation record and keep `AGENTS.md` concise.
+  previous behavior and passes after the fix. The existing CI job generates summary
+  evidence and the local replay command covers private inputs. Hosted verification
+  awaits an approved CI run. [Phase 13.3 evidence](docs/EVALUATION.md#phase-133--continuous-verification-and-replay)
 
 ## B14 — Judge calibration and Advisor integration
 
