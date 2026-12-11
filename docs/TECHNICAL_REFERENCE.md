@@ -157,7 +157,7 @@ Run these commands after approved extraction/chunking. Local model loading never
 acquires files implicitly. Preflight measures actual inputs; character bounds alone
 do not establish token fit.
 
-The selected English model is `BAAI/bge-small-en-v1.5` (MIT), pinned to revision `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a`. LangChain's `HuggingFaceEmbeddings` runs it locally on CPU with FP32 weights, normalized 384-dimensional vectors and batch size 8. No API key or paid inference is needed. Current dependency pins were verified on Python 3.12 and Apple Silicon macOS; other platforms have not received equivalent installation verification.
+The selected English model is `BAAI/bge-small-en-v1.5` (MIT), pinned to revision `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a`. LangChain's `HuggingFaceEmbeddings` runs it locally on CPU with FP32 weights, normalized 384-dimensional vectors and batch size 8. No API key or paid inference is needed. The real-model and corpus-backed setup was verified on Python 3.12 and Apple Silicon macOS. Hosted Ubuntu CI runs the [synthetic offline gate](#required-offline-checks).
 
 From `backend/`, activate the environment with the pinned requirements installed.
 Model acquisition is a separate, network-enabled operation:
@@ -596,10 +596,22 @@ same ID. The worker keeps its slot until the operation finishes.
 ### Required offline checks
 
 GitHub Actions runs **Offline quality checks** on pull requests and pushes to `main`
-using Python 3.12 and the Node version in `.nvmrc`. Protected `main` requires this
-check. Maintainer approval is a separate project requirement in [AGENTS.md](../AGENTS.md#repository-standards).
+on the standard `ubuntu-24.04` x64 runner with Python 3.12 and the Node version in
+`.nvmrc`. Protected `main` requires this check. Maintainer approval is a separate
+project requirement in [AGENTS.md](../AGENTS.md#repository-standards).
 See [CI configuration](../.github/workflows/ci.yml) and [recorded results](PROGRESS.md#current-checkpoint).
-After the [pinned dependency install](../README.md#install-the-pinned-dependencies),
+
+For local Ubuntu x64 verification, run this from the repository root after
+creating `backend/.venv` and before installing `requirements-dev.txt`. The official
+CPU build satisfies the same `torch==2.9.0` pin. The CI job checks the installed
+build and runs `pip check`.
+
+```sh
+backend/.venv/bin/python -m pip install --only-binary=:all: --no-deps \
+  --index-url https://download.pytorch.org/whl/cpu 'torch==2.9.0+cpu'
+```
+
+After completing the [pinned dependency install](../README.md#install-the-pinned-dependencies),
 run these commands from the repository root:
 
 ```sh
@@ -622,7 +634,7 @@ no report shows counts as unavailable. A passing test step must have usable
 counts. Raw JUnit stays on the runner. Run Chrome and private replays locally.
 [Phase 13.3 verification](EVALUATION.md#phase-133--continuous-verification-and-replay)
 
-On macOS, extraction tests need `/bin/ps` to read child-process RSS. If a
+On Ubuntu and macOS, extraction tests need `/bin/ps` to read child-process RSS. If a
 restricted shell reports `memory_monitor_unavailable`, run the checks from a
 local shell that permits process inspection.
 

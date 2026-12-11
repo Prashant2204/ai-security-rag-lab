@@ -694,3 +694,13 @@ The original Phase 10 and Phase 12 plans remain at the [archived revision](#hist
 Independent review approved the restricted local release, which is recorded in
 the [current checkpoint](#current-checkpoint).
 [Evidence, measurements and limits](EVALUATION.md#phase-135--final-local-closeout-verification)
+
+## Ubuntu offline CI migration
+
+The required **Offline quality checks** workflow uses the standard Ubuntu 24.04
+x64 runner and the official CPU build of the existing PyTorch pin. The macOS
+parity baseline is 1,001 backend passes, 64 expected skips, 62 frontend passes,
+and a passing build. macOS remains the verified platform for local corpus-backed
+setup and the historical performance measurements.
+[Workflow and Ubuntu setup](TECHNICAL_REFERENCE.md#required-offline-checks) ·
+[Hosted macOS baseline](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48875464435/job/150302863211)
