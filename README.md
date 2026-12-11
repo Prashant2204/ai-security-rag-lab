@@ -71,7 +71,9 @@ flowchart TB
 ```
 
 The backend checks requests and evidence before an opt-in structured Groq call, then verifies the
-response and its citations locally. It uses LangChain’s `ChatGroq` for generation and
+response and its citations locally. Citation verification confirms that cited passages come from
+the evidence sent with the request. Assessing whether those passages support each claim still
+requires judgment. The backend uses LangChain’s `ChatGroq` for generation and
 `HuggingFaceEmbeddings` for local BGE embeddings. Offline setup extracts, chunks, and embeds
 separately supplied PDFs before importing them into PostgreSQL. Docker Compose runs the database.
 The API, ingestion, and local encoder run on the host.
