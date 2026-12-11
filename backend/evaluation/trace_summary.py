@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 from typing import get_args
 
-from app.api.schemas import ErrorDetail, Usage
+from app.api.common_schemas import ErrorDetail, Usage
 from app.embeddings.preflight import length_statistics
 from app.generation import diagnostics
 from app.ingestion.pdf import ExtractionError, read_bounded

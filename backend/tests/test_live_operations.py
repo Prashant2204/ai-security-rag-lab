@@ -5,6 +5,8 @@ import json
 import logging
 from pathlib import Path
 import socket
+import subprocess
+import sys
 import time
 
 from fastapi.testclient import TestClient
@@ -18,6 +20,19 @@ from run_local import capture_live_operations
 
 from analyst_fixtures import publish_analyst_fixtures
 from test_trace_summary import http, worker
+
+
+def test_publisher_import_does_not_load_generation_dependencies():
+    script = (
+        "import sys\n"
+        "import evaluation.live_operations\n"
+        "unexpected = {'groq', 'langchain_core', 'langchain_groq', 'langsmith'} & sys.modules.keys()\n"
+        "assert not unexpected, unexpected\n"
+    )
+    subprocess.run(
+        [sys.executable, "-B", "-c", script],
+        cwd=Path(__file__).resolve().parents[1], check=True, timeout=15,
+    )
 
 
 def receive(capture, *events):
