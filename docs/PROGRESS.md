@@ -757,3 +757,23 @@ with three rules. Full backend lint and offline verification passed. ESLint and
 automatic hooks remain deferred. Phase 14.2 awaits separate authorization.
 [Workflow verification](EVALUATION.md#phase-141--development-workflow-verification) ·
 [Lint evidence](EVALUATION.md#local-lint-trial-and-adoption)
+
+### Phase 14.2 — Task specification
+
+- **Goal and evidence.** Revisit the verified Phase 6 S1 answer, where PR-bot and
+  tool controls were applied to a read-only public-manual assistant. The archive
+  preserves the input, citations, assessment and four source-first labels.
+  [Original scenario and worksheet](EVALUATION.md#exact-development-scenarios)
+- **Approach.** Check which stage first loses applicability. Freeze the original
+  case and labels, known working controls and the evaluation inputs before editing
+  behavior. Evaluate one narrow retrieval-input change if the evidence points to
+  retrieval. Keep the question and history delivered to generation intact.
+- **Acceptance.** Pack at least one additional direct trust-boundary group among
+  S1 A1–A3. Preserve every group already packed on the selected case and frozen
+  controls, all expected guardrail outcomes, and verified original provenance and
+  scope within existing request limits. Treat the archived answer as historical
+  evidence and name the limits of an offline packing result.
+- **Change budget and exclusions.** One retrieval change and focused tests, with
+  the replay procedure and evidence in the owning documents. Live inference,
+  prompt changes, indexes, source scope, new dependencies and Phase 14.3 are out of
+  scope. Record any rejected candidate and retain the baseline if a gate fails.
