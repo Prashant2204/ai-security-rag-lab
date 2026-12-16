@@ -2949,8 +2949,10 @@ No live inference or hosted export ran.
 - **Review handoff.** The new skill passed frontmatter validation. A walkthrough
   used it to prepare this change's local review with revision-specific evidence.
   A recorded Judge replay routes to the existing RAG skill, and a UI smoke or
-  app launch routes to the existing runbooks. Fresh-session skill selection and
-  time savings remain unmeasured. [Workshop review guide](https://github.com/ianeiko/afa-ship-it/blob/step-6/.claude/skills/pr/SKILL.md)
+  app launch routes to the existing runbooks. A fresh ephemeral Codex thread
+  listed `prepare-pr-review` as enabled with networking blocked and zero model
+  turns. Automatic selection and time savings remain unmeasured.
+  [Workshop review guide](https://github.com/ianeiko/afa-ship-it/blob/step-6/.claude/skills/pr/SKILL.md)
 - **Offline quality.** Clean `d377c1e` on macOS, Python 3.12.3 and Node 24.22.2:
   `pytest --offline-ci -ra` passed 1,001 tests with 64 expected PostgreSQL or
   asset skips. `npm --prefix frontend test` passed 62 tests and
@@ -2958,6 +2960,28 @@ No live inference or hosted export ran.
   recorded seven `memory_monitor_unavailable` failures. The documented rerun
   in a shell permitting `/bin/ps` passed. Browser, corpus-backed and hosted
   checks were outside this workflow change. [Runbook](TECHNICAL_REFERENCE.md#tests-and-checks)
+
+### Local lint trial and adoption
+
+- **Ruff trial.** On macOS, the three selected rules produced zero findings in
+  ten Python files. Defaults produced 40 diagnostics with no confirmed behavior
+  defect, including intentional exception handling. The narrow check caught
+  unused imports and undefined names in valid Python fixtures. Median warm
+  command times were 10.3 ms for one file and 11.6 ms for ten (20 runs each).
+- **ESLint trial.** Two React Hooks rules produced zero findings in six sampled
+  files and caught two fixture defects that TypeScript accepted. TypeScript
+  caught the type-only control. The trial used 133 lockfile packages and a
+  TypeScript 6 parser peer alongside the project's TypeScript 7 compiler.
+  Median warm times were 387.0 ms for one file and 486.8 ms for six (12 runs
+  each). ESLint and edit-time hooks remain deferred.
+- **Adopted check.** At `92c05c1`, `npm run lint:backend` passed with Ruff 0.17.7
+  and covered all 86 tracked backend Python files. A temporary backend file
+  triggered `F401`, `F821` and `F841`. The command passed after correction and
+  preserved both fixture versions. The checksum-verified wheel was the only
+  addition to the local development environment, and `pip check` passed. The
+  socket-denied `pytest --offline-ci -ra` run passed 1,001 tests with 64 expected
+  database and asset skips. [Local lint runbook](TECHNICAL_REFERENCE.md#fast-development-feedback)
+  · [Pinned Ruff release](https://pypi.org/project/ruff/0.17.7/)
 
 ## Artifact and historical documentation map
 
