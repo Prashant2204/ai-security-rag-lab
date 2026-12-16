@@ -725,3 +725,25 @@ setup and the historical performance measurements.
 [Workflow and Ubuntu setup](TECHNICAL_REFERENCE.md#required-offline-checks) ·
 [Hosted macOS baseline](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48875464435/job/150302863211) ·
 [Ubuntu parity run](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48880007390/job/150318757531)
+
+## Phase 14 — Local development feedback and AI quality
+
+Direction approved on 2026-12-16. Implementation approval covers 14.1.
+
+| Subphase | Acceptance |
+| --- | --- |
+| 14.1 — Development workflow | Verify a lightweight local check, a shared instruction source, a short task specification and reuse of review and verification procedures. Record offline results and limitations. |
+| 14.2 — Failure to regression | Use one real B1 Advisor failure and a legitimate control to compare a focused candidate against a frozen baseline. Preserve unsuccessful results and keep fresh cases for independent review. Use a procedure that can also handle B2 and B3. |
+| 14.3 — Budgeted repetitions | Rehearse paired repetitions with mocks. Verify budget and input checks, early stops and complete attempt accounting. Obtain separate approval for any live study. |
+| 14.4 — Local release rehearsal | Verify candidate, known-good and restored candidate revisions through loopback health, readiness and synthetic browser checks. Record cleanup and recovery steps. |
+| 14.5 — Closeout | Obtain independent review, verify the reviewed revision, and record accepted results, open findings and operational limits. |
+
+### Phase 14.1 — Task specification
+
+- **Goal.** Shorten the path from an edit to useful feedback and give both coding clients the same project guidance.
+- **Starting point.** Required offline CI, browser smoke and the offline RAG skill already cover verification. The repository has one `AGENTS.md` and separate approvals for remote actions.
+- **Scope and approach.** Use Git diff checks and existing offline commands. Verify how the installed Codex and Claude Code clients load `AGENTS.md`. Trial a short PR preparation skill against the current change using revision-specific local evidence.
+- **Exclusions.** Serving, CI gates, live runs, remote Git operations, deployment, and later subphases. Evaluate hooks, lint tools and dependencies against the local trial before proposing them.
+- **Change budget.** Up to six tracked files across the existing owning documents, a navigation entry and a short skill. Explain any overage in review.
+- **Decisions to verify.** Confirm whether the installed clients need an instruction adapter and whether review preparation merits a dedicated skill. No maintainer clarification is pending for this slice.
+- **Acceptance.** The fast check catches a deliberate defect, passes after correction and leaves the fixture and index unchanged. Time it against an exploratory two-second target. Check instruction discovery in both clients and exercise skill routing and revision-bound PR evidence. Run the required offline commands and record results, expected skips and any unverified behavior.
