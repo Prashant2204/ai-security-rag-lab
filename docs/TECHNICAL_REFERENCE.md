@@ -593,6 +593,31 @@ same ID. The worker keeps its slot until the operation finishes.
 
 ## Tests and checks
 
+### Fast development feedback
+
+Run the unstaged and staged checks before the scoped tests. These Git commands
+report whitespace errors and conflict markers on changed lines. New files are
+covered once staged. Run formatting explicitly on the files in scope.
+
+```sh
+git diff --check
+git diff --cached --check
+```
+
+Use `npm --prefix frontend run typecheck` when a TypeScript edit needs a quick
+type check. Run the applicable [offline checks](#required-offline-checks) before
+handoff. For browser behavior, use the [synthetic smoke](#synthetic-browser-smoke).
+For application startup, follow the [README](../README.md#getting-started).
+
+### Shared agent instructions
+
+Start from the repository root and use [AGENTS.md](../AGENTS.md) as the common
+guide. Claude Code v2.1.277 and later can load it directly. Check `/context all`
+under Memory files if a local override changes which instructions load. For
+sessions without native support, Claude Code supports an `@AGENTS.md` import in
+`CLAUDE.md`. Open the linked skill files from `AGENTS.md` when the client does
+not list them. [Claude Code instruction loading](https://code.claude.com/docs/en/memory#agentsmd)
+
 ### Required offline checks
 
 GitHub Actions runs **Offline quality checks** on pull requests and pushes to `main`

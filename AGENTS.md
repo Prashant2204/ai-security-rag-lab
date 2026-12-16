@@ -8,6 +8,11 @@
 - Check existing functionality before introducing new code.
 - Do not refactor unrelated functionality without approval.
 - Ask for approval before changing agreed architectural decisions.
+- For substantive changes, use a short [task specification](docs/PROGRESS.md#phase-141--task-specification)
+  and the [fast development checks](docs/TECHNICAL_REFERENCE.md#fast-development-feedback).
+- Use [offline RAG verification](.agents/skills/offline-rag-verification/SKILL.md) for retrieval
+  or assessment replay, and [prepare PR review](.agents/skills/prepare-pr-review/SKILL.md)
+  for a local review handoff.
 
 ## Code quality
 
