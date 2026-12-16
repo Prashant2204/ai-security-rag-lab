@@ -728,8 +728,8 @@ setup and the historical performance measurements.
 
 ## Phase 14 — Local development feedback and AI quality
 
-Direction approved on 2026-12-16. Implementation approval covers 14.1 and the
-Phase 14.2 offline experiment.
+Direction approved on 2026-12-16. Implementation approval covers 14.1 through
+the Phase 14.3 offline rehearsal.
 
 | Subphase | Acceptance |
 | --- | --- |
@@ -786,6 +786,23 @@ The candidate recovered two groups in the lexical pool without improving S1's
 packed evidence, so the serving baseline was retained. The runbook and existing
 verification skill now cover turning observed failures into matched regressions.
 Ruff passed. The retained backend passed 1,001 socket-denied tests with 64 expected
-asset and database skips. Phase 14.3 awaits separate authorization.
+asset and database skips.
 [Results and preserved artifacts](EVALUATION.md#phase-142--contextual-applicability-regression)
 · [B1 remains open](../BACKLOG.md#b1--contextual-applicability-and-semantic-citation-support)
+
+### Phase 14.3 — Task specification
+
+- **Goal.** Rehearse a matched comparison on the same frozen Judge cases, with
+  one evaluation per arm by default and a configurable repeat count.
+- **Scope.** Add a paired mode to the offline replay command. Reuse Judge scoring
+  and packet identities. Deterministic and variable scripts use the same serial
+  schedule, alternating which arm goes first between repeats.
+- **Acceptance.** Bind both input files by digest and validate both arms before
+  execution. Verify at most 64 planned attempts and eight repeats, reservation
+  and reported-token limits, a run deadline, stop reasons and zero provider calls.
+  Account for every slot and separate disagreements among valid pairs from failed
+  or unexecuted attempts. Report per-case outcomes, consistency, local latency and
+  available mock usage.
+- **Exclusions and change budget.** One offline runner, synthetic fixtures and
+  focused tests. Reuse existing dependencies and owning documents. Live inference,
+  serving changes, Judge recalibration and Phase 14.4 are out of scope.
