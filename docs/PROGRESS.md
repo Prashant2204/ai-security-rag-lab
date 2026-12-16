@@ -747,3 +747,11 @@ Direction approved on 2026-12-16. Implementation approval covers 14.1.
 - **Change budget.** Up to six tracked files across the existing owning documents, a navigation entry and a short skill. Explain any overage in review.
 - **Decisions to verify.** Confirm whether the installed clients need an instruction adapter and whether review preparation merits a dedicated skill. No maintainer clarification is pending for this slice.
 - **Acceptance.** The fast check catches a deliberate defect, passes after correction and leaves the fixture and index unchanged. Time it against an exploratory two-second target. Check instruction discovery in both clients and exercise skill routing and revision-bound PR evidence. Run the required offline commands and record results, expected skips and any unverified behavior.
+
+### Phase 14.1 — Local implementation complete
+
+Added the manual diff checks and a local PR preparation skill. Both clients loaded
+the shared guide directly. The trial used existing commands and left hooks,
+formatters and new dependencies outside the implementation. Offline verification
+passed on the implementation revision. Phase 14.2 awaits maintainer review of 14.1.
+[Workflow verification](EVALUATION.md#phase-141--development-workflow-verification)

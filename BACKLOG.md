@@ -191,9 +191,9 @@ expand it, invent a corrected notice or assume a source license is project autho
 
 ## B10 — Agent Skills and Progressive Context Disclosure
 
-**Status: offline RAG verification skill available.** The repository-scoped skill
-links to the existing runbooks. The broader items below remain
-exploratory until repetition or a product need justifies them.
+**Status: offline RAG verification and local PR preparation skills available.**
+Both reuse existing runbooks. The broader items below remain exploratory until
+repetition or a product need justifies them.
 
 - Convert stable, repeated development workflows into reusable task-specific skills,
   for example security reviews, RAG evaluation, technical debt reviews and release validation.
@@ -212,7 +212,8 @@ exploratory until repetition or a product need justifies them.
 
 A future proposal should identify a repeated task, reuse opportunity, activation boundary,
 validation method and required permissions. Application code owns security enforcement.
-[Phase 12.5 skill scope](docs/EVALUATION.md#phase-125--skills-trial-and-integration-verification)
+[Phase 12.5 skill scope](docs/EVALUATION.md#phase-125--skills-trial-and-integration-verification) ·
+[Phase 14.1 workflow trial](docs/EVALUATION.md#phase-141--development-workflow-verification)
 
 ## B11 — GraphRAG and Knowledge Graph Exploration
 

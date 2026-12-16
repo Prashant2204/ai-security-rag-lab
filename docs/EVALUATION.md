@@ -2934,6 +2934,31 @@ No live inference or hosted export ran.
 [Progress and decisions](PROGRESS.md#phase-135--final-local-closeout) ·
 [Residual dependency risks](../BACKLOG.md#b18--dependency-advisory-maintenance)
 
+## Phase 14.1 — Development workflow verification
+
+- **Fast feedback.** In a disposable repository, `git diff --check` detected
+  unstaged trailing whitespace and a conflict marker. `git diff --cached --check`
+  still detected staged whitespace after the worktree was corrected. Both passed
+  with clean content and preserved fixture and index bytes. Over 20 warm one-file
+  runs, the two checks took 36.8 ms median and 63.8 ms maximum on this Mac.
+  The two-second target was exploratory. This trial supports the manual check.
+- **Client discovery.** Local prompt inspection in Codex CLI 0.178.0-alpha.5 loaded
+  the exact repository `AGENTS.md` once and listed both repository skills. Claude
+  Code 2.1.348 listed `AGENTS.md` under Memory files in a fresh isolated session
+  using `/context all`. Both inspections used local context without a model turn.
+- **Review handoff.** The new skill passed frontmatter validation. A walkthrough
+  used it to prepare this change's local review with revision-specific evidence.
+  A recorded Judge replay routes to the existing RAG skill, and a UI smoke or
+  app launch routes to the existing runbooks. Fresh-session skill selection and
+  time savings remain unmeasured. [Workshop review guide](https://github.com/ianeiko/afa-ship-it/blob/step-6/.claude/skills/pr/SKILL.md)
+- **Offline quality.** Clean `d377c1e` on macOS, Python 3.12.3 and Node 24.22.2:
+  `pytest --offline-ci -ra` passed 1,001 tests with 64 expected PostgreSQL or
+  asset skips. `npm --prefix frontend test` passed 62 tests and
+  `npm --prefix frontend run build` passed. The first sandboxed backend run
+  recorded seven `memory_monitor_unavailable` failures. The documented rerun
+  in a shell permitting `/bin/ps` passed. Browser, corpus-backed and hosted
+  checks were outside this workflow change. [Runbook](TECHNICAL_REFERENCE.md#tests-and-checks)
+
 ## Artifact and historical documentation map
 
 The following paths are **private local evidence**, not distribution links or current
