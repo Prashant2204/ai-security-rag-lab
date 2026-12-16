@@ -6,6 +6,7 @@
     "eval:offline": "cd backend && sh evaluation/replay.sh",
     "frontend": "npm --prefix frontend run dev",
     "backend": "cd backend && .venv/bin/python -m run_local",
+    "lint:backend": "cd backend && .venv/bin/ruff check --no-fix --no-cache .",
     "db": "docker compose --env-file backend/.env up -d --wait db"
   }
 }

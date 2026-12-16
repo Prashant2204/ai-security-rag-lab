@@ -604,6 +604,11 @@ git diff --check
 git diff --cached --check
 ```
 
+After the [pinned development install](../README.md#install-the-pinned-dependencies),
+use `npm run lint:backend` from the repository root for Python changes. It runs
+Ruff over `backend/` with `F401`, `F821` and `F841` for unused imports, undefined
+names and unused local assignments. It reports findings without fixes or a cache.
+
 Use `npm --prefix frontend run typecheck` when a TypeScript edit needs a quick
 type check. Run the applicable [offline checks](#required-offline-checks) before
 handoff. For browser behavior, use the [synthetic smoke](#synthetic-browser-smoke).
