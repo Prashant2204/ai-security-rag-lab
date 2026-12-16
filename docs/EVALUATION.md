@@ -2983,6 +2983,44 @@ No live inference or hosted export ran.
   database and asset skips. [Local lint runbook](TECHNICAL_REFERENCE.md#fast-development-feedback)
   · [Pinned Ruff release](https://pypi.org/project/ruff/0.17.7/)
 
+## Phase 14.2 — Contextual applicability regression
+
+The recorded Phase 6 S1 answer applied PR-bot and tool controls to a read-only
+public-manual assistant. The archived assessment failed applicability despite
+verified citations. The current offline baseline reproduced an upstream evidence
+gap on the exact question and empty history. The four original source-first groups
+were absent from both candidate pools, and three of the selected chunks were in
+the AISVS code-review section. This identifies a retrieval coverage gap. The
+archived answer also generalized the specialized evidence it received. Earlier
+compact and risk-facet probes missed the same labels on a smaller corpus.
+[Archived assessment](#final-phase-6-semantic-assessment) · [Earlier retrieval probes](#negative-compact-query-and-risk-facet-experiments)
+
+The private dataset froze S1 and 40 controls from the Phase 9.1, 10.1 and 10.4
+records before the candidate. A socket-denied wrapper reused the existing baseline
+evaluator and observed the candidate ranks. Both arms used the same pinned local
+corpus, encoder, tokenizer, prompt, source scope, schema and user input. The
+candidate appended a search-only hint about retrieved documents and untrusted input
+for broad security questions about explicitly read-only document assistants. Both
+arms delivered identical original question and history fields to generation.
+
+| Measure | Baseline | Candidate |
+| --- | --- | --- |
+| S1 direct trust-boundary groups in the lexical pool | 0/3 | 2/3 in one chunk at rank 17 |
+| S1 groups in the final five and packed | 0/4 | 0/4 |
+| Verified interactive packed passages, all cases | 273 | 273 |
+| Matched controls with unchanged ranks and outcomes | 40/40 | 40/40 |
+| S1 reserved tokens | 4,732 | 4,802 |
+| Maximum reserved tokens, interactive scope | 5,142 | 5,142 |
+| External network attempts and provider calls | 0 | 0 |
+
+All 200 ranked results per scope passed provenance in each arm. The privacy control
+stopped at the same stage and code. The candidate passed 287 targeted tests, with
+two expected asset skips. Its first fixture for the token limit was corrected to
+fit the original query budget. The candidate failed the required gain in packed
+evidence. The serving baseline was retained. The controls are previously frozen
+regression cases. These offline results do not establish changed Advisor answers
+or coverage of equivalent unlabelled passages. [Matched replay procedure](TECHNICAL_REFERENCE.md#failure-to-regression-workflow)
+
 ## Artifact and historical documentation map
 
 The following paths are **private local evidence**, not distribution links or current
@@ -2995,6 +3033,7 @@ reproduction requires their recorded code/environment and separate live approval
 | Evidence | Preserved location / historical code context |
 | --- | --- |
 | Phase 13.5 local evidence | `data/evaluation/phase13-5.kjZTXLZ1/`. Revision-bound summary, check logs, paired adapters and measurements, and private replay results. `pre-fix/` preserves the initial resource comparisons and the failed adapter launch. |
+| Phase 14.2 local B1 evidence | `data/evaluation/phase14-2.7h1cyd3_/`. Frozen cases and lock, socket-denied replay wrapper, both reports, rejected patch, gate report and artifact hashes in `evidence.json`. Baseline revision `6b6d0cf`. |
 | Frozen retrieval labels and pilot | `backend/evaluation/retrieval-v1.json`, `backend/evaluation/phase7-1.json`; production evaluator in `backend/app/embeddings/evaluation.py`; original baseline milestone `03d44ca` |
 | Frozen baseline report | `data/retrieval/evaluation-v1.json`; keep new outputs under different ignored names. SQL/memory milestone `388aafa`; full baseline methodology at [7afab22](https://github.com/Prashant2204/ai-security-rag-lab/blob/7afab22/backend/evaluation/README.md) |
 | Phase 3.5 initial failed case | `data/evaluation/phase3-5/case-1/`: attempt/audit/assessment and source/attribution ledger; no verified-result file or rejected output |

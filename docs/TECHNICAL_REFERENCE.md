@@ -778,6 +778,30 @@ Keep replay inputs and reports under ignored `data/evaluation/` directories.
 Judge replay checks the recorded grades against the frozen rubric. Live answer
 quality and independent rubric adjudication require separate evidence.
 
+### Failure-to-regression workflow
+
+1. Select one recoverable failure. Record the observed outcome and the first
+   stage that lost evidence or violated the expected behavior. Verify the input,
+   selected history, corpus and original spans against available archive hashes.
+   Keep only permitted material in a fresh private directory under `data/evaluation/`.
+2. Freeze the case, legitimate controls, applicable rubric and acceptance gates
+   before editing. Record the dataset and input digests. Treat inspected cases as
+   development evidence and label previously scored cases as regression controls.
+3. Use the existing [offline replay](#offline-evaluation-replay) with the same
+   inputs and scope for both arms. For retrieval, compare ranked results, packed
+   groups, provenance, guardrails and request budgets. For released answers, use
+   the [review worksheet](EVALUATION.md#contextual-assessment-worksheet) on the
+   captured packet. B2 records test setup, action and expected observable result.
+   B3 records the expected status and fixed clarification code when applicable.
+   Use mocks for response contracts and keep their results distinct from human
+   review of recorded answers.
+4. Preserve both reports, the candidate revision or patch, and failed gates.
+   Record the adoption decision with the evidence. Report archived gaps as
+   unavailable and keep raw rejected content out of the replay. A new live
+   comparison requires separate approval.
+
+[Phase 14.2 walkthrough](EVALUATION.md#phase-142--contextual-applicability-regression)
+
 ### Isolated LangGraph experiment
 
 The normal backend suite runs the static import-boundary tests in

@@ -728,7 +728,8 @@ setup and the historical performance measurements.
 
 ## Phase 14 — Local development feedback and AI quality
 
-Direction approved on 2026-12-16. Implementation approval covers 14.1.
+Direction approved on 2026-12-16. Implementation approval covers 14.1 and the
+Phase 14.2 offline experiment.
 
 | Subphase | Acceptance |
 | --- | --- |
@@ -754,7 +755,7 @@ Closed locally on 2026-12-17. Added manual diff checks and a local PR preparatio
 skill. Both clients loaded the shared guide directly. After the initial workflow
 change, the maintainer approved a lint trial and then the pinned Ruff command
 with three rules. Full backend lint and offline verification passed. ESLint and
-automatic hooks remain deferred. Phase 14.2 awaits separate authorization.
+automatic hooks remain deferred.
 [Workflow verification](EVALUATION.md#phase-141--development-workflow-verification) ·
 [Lint evidence](EVALUATION.md#local-lint-trial-and-adoption)
 
@@ -777,3 +778,14 @@ automatic hooks remain deferred. Phase 14.2 awaits separate authorization.
   the replay procedure and evidence in the owning documents. Live inference,
   prompt changes, indexes, source scope, new dependencies and Phase 14.3 are out of
   scope. Record any rejected candidate and retain the baseline if a gate fails.
+
+### Phase 14.2 — Local experiment complete
+
+Reproduced S1's missing applicable evidence and ran the frozen 41-case comparison.
+The candidate recovered two groups in the lexical pool without improving S1's
+packed evidence, so the serving baseline was retained. The runbook and existing
+verification skill now cover turning observed failures into matched regressions.
+Ruff passed. The retained backend passed 1,001 socket-denied tests with 64 expected
+asset and database skips. Phase 14.3 awaits separate authorization.
+[Results and preserved artifacts](EVALUATION.md#phase-142--contextual-applicability-regression)
+· [B1 remains open](../BACKLOG.md#b1--contextual-applicability-and-semantic-citation-support)

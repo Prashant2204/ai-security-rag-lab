@@ -33,6 +33,10 @@ recommendations. Include coverage of relevant, supported controls in the same
 claim-level review.
 [Manual observations](docs/EVALUATION.md#manual-user-acceptance-and-phase-125-closeout)
 
+Phase 14.2 reproduced the read-only S1 evidence gap. A search-only candidate put
+two relevant groups into the lexical pool and added zero packed groups. The
+serving baseline was retained. [Matched comparison](docs/EVALUATION.md#phase-142--contextual-applicability-regression)
+
 Completion requires claim-level review on independent cases showing that advice
 respects original user constraints, corrections and source conditions, including
 no uploads, no tools, read-only operation and human approval. A real passage ID,
