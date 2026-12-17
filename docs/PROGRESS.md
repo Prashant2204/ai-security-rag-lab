@@ -18,7 +18,8 @@ acceptance remain open.
 [Post-merge Ubuntu CI](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48896897688) ·
 [Security boundaries and limitations](SECURITY.md)
 
-The local Phase 14 candidate is ready for independent review.
+The maintainer approved the independent Phase 14 review and both findings are
+closed locally. Publication awaits authorization.
 [Phase 14.5 handoff](#phase-145--independent-review-handoff)
 
 Current architecture, operations and permissions are owned by
@@ -732,7 +733,7 @@ setup and the historical performance measurements.
 ## Phase 14 — Local development feedback and AI quality
 
 Direction approved on 2026-12-16. The maintainer approved the subphases in
-sequence through local closeout. Independent review is pending.
+sequence through local closeout and accepted the independent review of `adbabdd`.
 
 | Subphase | Acceptance |
 | --- | --- |
@@ -872,10 +873,15 @@ worktrees, the earlier branches and the `v0.1.0` tag were preserved.
 | 14.3 — Paired offline Judge replay | `43f2d08` | 3 |
 | 14.4 — Local release and rollback rehearsal | `0906b79` | 3 |
 
-The closeout corrected the all-ineligible paired report and verified the exact
-budget boundary. Review the paired gates, the rollback procedure and the evidence
-for preserving the B1 baseline. Public previews and live inference remain outside
-the approved scope. Response caching and Advisor tool calling remain exploratory.
-Independent review and hosted checks are pending.
+The initial closeout corrected the all-ineligible paired report and verified the
+exact budget boundary. The independent review approved `adbabdd` for local use
+and identified two low-severity findings. The follow-up commits are `7c29003` for
+usage observation accounting and `8fcb691` for duplicate JSON key rejection.
+Ruff and the full offline backend suite passed on the corrected code. All four
+frozen replays matched their earlier reports apart from local timing.
+
+B1 remains open with the serving baseline retained. Public previews and live
+inference remain outside the approved scope. Response caching and Advisor tool
+calling remain exploratory. Publication authorization and hosted checks are pending.
 [Closeout verification](EVALUATION.md#phase-145--local-review-verification) ·
-[Open work](../BACKLOG.md)
+[Review follow-up](EVALUATION.md#independent-review-follow-up) · [Open work](../BACKLOG.md)

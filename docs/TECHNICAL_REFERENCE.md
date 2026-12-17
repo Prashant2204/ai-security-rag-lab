@@ -849,7 +849,8 @@ npm --silent run eval:offline -- paired \
   --repetitions 3 > "$report_dir/paired.json" 2> "$report_dir/paired.stderr"
 ```
 
-For a new replay, freeze both input digests first. The script binds to one Judge
+For a new replay, freeze both input digests first. The runner rejects duplicate
+JSON object keys at any depth in either input. The script binds to one Judge
 reference digest and maps every verified case ID to steps in each arm. Supply one
 reusable step or one step per planned repeat. Assessment steps use the same packet
 digest in both arms. Steps can include simulated token usage, delay or failure.
@@ -868,9 +869,10 @@ The report includes claim and rubric matches for each valid slot. Consistency
 compares normalized assessments within an arm and is unknown until it has two
 valid results. Disagreements compare pairs with two valid results. Ineligible
 reference cases remain visible. If all cases are ineligible, supply empty arms.
-The report completes with zero attempts and retains each case outcome. Missing usage
-stays unknown and the aggregate is a lower bound from available fields. Latency
-measures local replay and scoring.
+The report completes with zero attempts and retains each case outcome.
+`mock_usage_observations` counts attempts with at least one reported token value,
+including zero. Missing usage stays unknown and the aggregate is a lower bound
+from available fields. Latency measures local replay and scoring.
 [Verification results](EVALUATION.md#phase-143--paired-offline-evaluation-verification)
 
 ### Failure-to-regression workflow

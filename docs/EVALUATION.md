@@ -3108,8 +3108,26 @@ from Phase 14. Runtime requirements, frontend lock, serving code, migrations and
 CI workflows match local `main`. The 14.3 full suite remains evidence for its
 tested revision. The narrow reporting fix was checked with the targeted suite.
 Frontend tests, builds and the rollback smoke were reused from Phase 14.4 because
-the frontend and verifier files are identical. Hosted CI and security scans have
-no result for the final candidate. [Review handoff](PROGRESS.md#phase-145--independent-review-handoff)
+the frontend and verifier files are identical. Hosted CI and security scans were
+outside the local review. [Review handoff](PROGRESS.md#phase-145--independent-review-handoff)
+
+### Independent review follow-up
+
+The maintainer approved the independent review of `adbabdd` and its two follow-up
+fixes. `7c29003` counts an observation only when at least one token field has a
+reported value, including zero. `8fcb691` rejects duplicate JSON keys at any depth
+in the reference or script after digest checks and before scheduling. Regression
+tests cover all-null usage, explicit zero, a duplicate reference key, and an
+escaped duplicate nested in a script assessment.
+
+Ruff passed after each correction. The patch committed as `8fcb691` passed 49
+targeted offline tests. The full socket-denied backend suite at that revision
+passed 1,028 tests with 64 expected PostgreSQL and pinned asset skips. The four
+clean CLI replays matched the archived default, repeated, budget-stop and
+all-ineligible reports apart from local timings. They recorded zero provider
+calls and network attempts.
+All eight frozen B1 artifact hashes matched again. The serving code, dependency
+pins, and browser verifier are identical to the reviewed revision.
 
 ## Artifact and historical documentation map
 
@@ -3127,6 +3145,7 @@ reproduction requires their recorded code/environment and separate live approval
 | Phase 14.3 paired mock evidence | `data/evaluation/phase14-3.56yq1u79/`. Default, repeated and budget-stop reports include input digests. Companion stderr files record the clean checkout identity. |
 | Phase 14.4 local release evidence | `data/evaluation/phase14-4.PTHklnFP/`. Revision and verifier hashes, build manifests, browser logs, negative control, cleanup checks and active-checkout identity. |
 | Phase 14.5 review evidence | `data/evaluation/phase14-5.OWGKJwAK/`. Targeted test and pin checks, prior evidence audit and four revision-bound replay reports. |
+| Phase 14.5 review follow-up | `data/evaluation/phase14-review-fixes.jRKJXgOq/`. Regression results before and after each fix, Ruff and offline suite results, and four clean replay receipts. |
 | Frozen retrieval labels and pilot | `backend/evaluation/retrieval-v1.json`, `backend/evaluation/phase7-1.json`; production evaluator in `backend/app/embeddings/evaluation.py`; original baseline milestone `03d44ca` |
 | Frozen baseline report | `data/retrieval/evaluation-v1.json`; keep new outputs under different ignored names. SQL/memory milestone `388aafa`; full baseline methodology at [7afab22](https://github.com/Prashant2204/ai-security-rag-lab/blob/7afab22/backend/evaluation/README.md) |
 | Phase 3.5 initial failed case | `data/evaluation/phase3-5/case-1/`: attempt/audit/assessment and source/attribution ledger; no verified-result file or rejected output |
