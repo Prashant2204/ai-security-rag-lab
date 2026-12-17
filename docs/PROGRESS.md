@@ -845,3 +845,17 @@ runbook separates code rollback from database, corpus and configuration recovery
 Phase 14.5 awaits approval.
 [Rehearsal evidence](EVALUATION.md#phase-144--local-release-and-rollback-rehearsal) ·
 [Release runbook](TECHNICAL_REFERENCE.md#local-release-and-rollback-rehearsal)
+
+### Phase 14.5 — Task specification
+
+- **Goal.** Prepare one local candidate containing the approved Phase 14 work for
+  independent review. Preserve prior branch tips, worktrees, the release tag and
+  the archived results, including the rejected B1 candidate.
+- **Checks.** Verify ancestry, working-tree state, installed pins and the diff
+  against local `main`. Audit paired input binding, stop and budget accounting,
+  and the rollback receipts. Reuse earlier checks where the covered code matches.
+- **Scope.** Fix the paired report for a frozen reference with no eligible cases,
+  verify the exact budget boundary, and synchronize the owning guidance and backlog.
+  Record the Playwright exception and open risks for the independent reviewer.
+- **Exclusions.** Live inference, public deployment, hosted checks, other serving
+  changes and remote Git operations. Independent approval remains a separate step.
