@@ -98,8 +98,15 @@ try {
     join(directory, 'vite-cache')], frontend, env);
   await waitFor(base + '/__browser_smoke', async response => (await response.json()).run_id === runId);
   await waitFor(base, async response => (await response.text()).includes('<div id="root"></div>'));
-  const ready = await fetch(base + '/ready', { signal: AbortSignal.timeout(1000) });
-  assert.deepEqual(await ready.json(), { status: 'ready', generation_enabled: false });
+  for (const [path, expected] of [
+    ['/health', { status: 'ok' }],
+    ['/ready', { status: 'ready', generation_enabled: false }],
+  ]) {
+    const response = await fetch(base + path, { signal: AbortSignal.timeout(1000), redirect: 'error' });
+    assert.equal(response.status, 200, `${path}: unexpected HTTP status`);
+    assert.deepEqual(await response.json(), expected, `${path}: unexpected response`);
+    console.log(`${path}: HTTP 200 ${JSON.stringify(expected)}`);
+  }
 
   browser = await chromium.launch({ channel: 'chrome', args: ['--disable-background-networking'] });
   const context = await browser.newContext({ serviceWorkers: 'block' });
