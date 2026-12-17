@@ -240,6 +240,13 @@ async def compare(reference: judge.ReferenceSet, reference_sha: str, script: Scr
             "mock_usage_observations": usage_observations, "cases": reports}
 
 
+def _unique_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise PlanError("duplicate_json_key")
+    return obj
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference", required=True, type=Path)
@@ -255,8 +262,10 @@ def main(argv=None) -> int:
         reference_sha, script_sha = args.pop("sha256"), args.pop("script_sha256")
         if digest(reference) != reference_sha or digest(script) != script_sha:
             raise PlanError("input_digest_mismatch")
-        result = asyncio.run(compare(judge.ReferenceSet.model_validate_json(reference), reference_sha,
-                                     Script.model_validate_json(script), Limits.model_validate(args)))
+        reference_data = json.loads(reference.decode("utf-8"), object_pairs_hook=_unique_json_object)
+        script_data = json.loads(script.decode("utf-8"), object_pairs_hook=_unique_json_object)
+        result = asyncio.run(compare(judge.ReferenceSet.model_validate(reference_data), reference_sha,
+                                     Script.model_validate(script_data), Limits.model_validate(args)))
     except PlanError as error:
         print(json.dumps({"error": str(error)}))
         return 1

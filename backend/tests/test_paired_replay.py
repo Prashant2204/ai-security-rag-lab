@@ -216,6 +216,32 @@ def test_cli_refuses_digest_drift(flag, capsys):
     assert json.loads(capsys.readouterr().out) == {"error": "input_digest_mismatch"}
 
 
+@pytest.mark.parametrize(("flag", "digest_flag", "member", "duplicate"), [
+    ("--reference", "--sha256", b'"schema_version": 1',
+     b'"schema_version": 2, "schema_version": 1'),
+    ("--script", "--script-sha256", b'"applicability": "pass"',
+     rb'"applicability": "fail", "\u0061pplicability": "pass"'),
+], ids=("reference-root", "script-nested-escaped"))
+def test_cli_refuses_duplicate_json_keys(flag, digest_flag, member, duplicate, tmp_path, capsys, monkeypatch):
+    args = cli_args()
+    path_index = args.index(flag) + 1
+    original = Path(args[path_index])
+    content = original.read_bytes()
+    assert member in content
+    edited = content.replace(member, duplicate, 1)
+    fixture = tmp_path / original.name
+    fixture.write_bytes(edited)
+    args[path_index] = str(fixture)
+    args[args.index(digest_flag) + 1] = digest(edited)
+
+    def forbidden(*args):
+        pytest.fail("duplicate input key started a replay")
+
+    monkeypatch.setattr(paired, "_replay", forbidden)
+    assert paired.main(args) == 1
+    assert json.loads(capsys.readouterr().out) == {"error": "duplicate_json_key"}
+
+
 @pytest.mark.parametrize(("flag", "value"), [
     ("--repetitions", "9"), ("--max-attempts", "65"), ("--deadline-ms", "30001"),
 ])
