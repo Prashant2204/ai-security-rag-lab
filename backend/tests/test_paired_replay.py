@@ -172,6 +172,19 @@ def test_partial_token_usage_preserves_unknowns_and_counts_known_subsets():
     assert report["mock_reported_tokens_lower_bound"] == 134
 
 
+@pytest.mark.parametrize(("total_tokens", "observations"), [(None, 1), (0, 2)])
+def test_usage_observations_require_at_least_one_reported_count(total_tokens, observations):
+    data = json.loads(SCRIPT.read_bytes())
+    step = data["baseline"]["variable"][0]
+    usage = dict.fromkeys(step["mock_usage"])
+    usage["total_tokens"] = total_tokens
+    step["mock_usage"] = usage
+    report = run(data)
+    assert report["cases"][1]["runs"][0]["baseline"]["mock_usage"] == usage
+    assert report["mock_usage_observations"] == observations
+    assert report["mock_reported_tokens_lower_bound"] == 100
+
+
 def test_run_deadline_stops_pending_script(monkeypatch):
     async def blocked(step):
         await asyncio.Future()

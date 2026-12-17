@@ -202,8 +202,10 @@ async def compare(reference: judge.ReferenceSet, reference_sha: str, script: Scr
                 usage = _usage_lower_bound(step.mock_usage)
                 reported += usage
                 if step.mock_usage is not None:
-                    row["mock_usage"] = step.mock_usage.model_dump()
-                    usage_observations += 1
+                    usage_fields = step.mock_usage.model_dump()
+                    row["mock_usage"] = usage_fields
+                    if any(count is not None for count in usage_fields.values()):
+                        usage_observations += 1
                 if usage > step.mock_reserved_tokens or reported > limits.max_reported_tokens:
                     raise Stop("reported_budget_violation")
                 if step.mock_failure:
