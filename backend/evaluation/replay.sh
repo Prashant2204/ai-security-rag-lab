@@ -2,9 +2,9 @@
 set -eu
 
 case "${1-}" in
-  baseline|judge) procedure=$1; shift ;;
+  baseline|judge|paired) procedure=$1; shift ;;
   *)
-    printf '%s\n' 'Usage: npm --silent run eval:offline -- {baseline|judge} [options]' >&2
+    printf '%s\n' 'Usage: npm --silent run eval:offline -- {baseline|judge|paired} [options]' >&2
     exit 2
     ;;
 esac

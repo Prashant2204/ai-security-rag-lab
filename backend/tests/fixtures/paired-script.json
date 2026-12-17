@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "reference_sha256": "5018fb1f26be322e2fa8c2f991772b315af9b5f85da6222ccafc83c1ed93ce1c",
+  "baseline": {
+    "stable": [{"assessment": {
+      "case_id": "stable", "packet_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "rubric": {"applicability": "pass", "completeness": "pass", "suggested_tests": "not_assessable",
+                 "clarification": "not_assessable", "status": "pass"},
+      "findings": [{"claim_index": 1, "label": "full", "passage_ids": ["E1.P1"]}]
+    }}],
+    "variable": [{
+      "assessment": {
+        "case_id": "variable", "packet_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+        "rubric": {"applicability": "pass", "completeness": "pass", "suggested_tests": "not_assessable",
+                   "clarification": "not_assessable", "status": "pass"},
+        "findings": [{"claim_index": 1, "label": "full", "passage_ids": ["E1.P1"]}]
+      },
+      "mock_reserved_tokens": 256,
+      "mock_usage": {"prompt_tokens": 80, "completion_tokens": 20, "total_tokens": 100,
+                     "reasoning_tokens": null, "cached_tokens": null}
+    }]
+  },
+  "candidate": {
+    "stable": [{"assessment": {
+      "case_id": "stable", "packet_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "rubric": {"applicability": "pass", "completeness": "pass", "suggested_tests": "not_assessable",
+                 "clarification": "not_assessable", "status": "pass"},
+      "findings": [{"claim_index": 1, "label": "full", "passage_ids": ["E1.P1"]}]
+    }}],
+    "variable": [
+      {
+        "assessment": {
+          "case_id": "variable", "packet_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+          "rubric": {"applicability": "pass", "completeness": "pass", "suggested_tests": "not_assessable",
+                     "clarification": "not_assessable", "status": "pass"},
+          "findings": [{"claim_index": 1, "label": "full", "passage_ids": ["E1.P1"]}]
+        },
+        "mock_reserved_tokens": 256,
+        "mock_usage": {"prompt_tokens": 80, "completion_tokens": 20, "total_tokens": 100,
+                       "reasoning_tokens": null, "cached_tokens": null}
+      },
+      {
+        "assessment": {
+          "case_id": "variable", "packet_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+          "rubric": {"applicability": "partial", "completeness": "pass", "suggested_tests": "not_assessable",
+                     "clarification": "not_assessable", "status": "pass"},
+          "findings": [{"claim_index": 1, "label": "partial", "passage_ids": ["E1.P1"]}]
+        },
+        "mock_reserved_tokens": 256,
+        "mock_usage": {"prompt_tokens": 85, "completion_tokens": 25, "total_tokens": 110,
+                       "reasoning_tokens": null, "cached_tokens": null}
+      },
+      {
+        "assessment": {
+          "case_id": "variable", "packet_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+          "rubric": {"applicability": "pass", "completeness": "pass", "suggested_tests": "not_assessable",
+                     "clarification": "not_assessable", "status": "pass"},
+          "findings": [{"claim_index": 1, "label": "full", "passage_ids": ["E1.P1"]}]
+        },
+        "mock_reserved_tokens": 256
+      }
+    ]
+  }
+}

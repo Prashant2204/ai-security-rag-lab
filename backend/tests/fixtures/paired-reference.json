@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "split": "development",
+  "cases": [
+    {
+      "case_id": "stable",
+      "outcome": "verified",
+      "packed_coverage": "complete",
+      "packet_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "claims": [{"label": "full", "cited_passage_ids": ["E1.P1"]}],
+      "rubric": {
+        "applicability": "pass", "completeness": "pass", "suggested_tests": "not_assessable",
+        "clarification": "not_assessable", "status": "pass"
+      }
+    },
+    {
+      "case_id": "variable",
+      "outcome": "verified",
+      "packed_coverage": "complete",
+      "packet_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "claims": [{"label": "full", "cited_passage_ids": ["E1.P1"]}],
+      "rubric": {
+        "applicability": "pass", "completeness": "pass", "suggested_tests": "not_assessable",
+        "clarification": "not_assessable", "status": "pass"
+      }
+    },
+    {"case_id": "unavailable", "outcome": "unavailable", "packed_coverage": "unknown"}
+  ]
+}
