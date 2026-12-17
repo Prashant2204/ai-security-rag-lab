@@ -3082,6 +3082,35 @@ They leave schema downgrade, production bundle serving, and database, corpus and
 configuration recovery untested.
 [Release and recovery runbook](TECHNICAL_REFERENCE.md#local-release-and-rollback-rehearsal)
 
+## Phase 14.5 — Local review verification
+
+The B1 manifest matched all eight recorded hashes, including the rejected patch
+and both reports. The packed-evidence gate remained failed. The Phase 14.3 reports
+identified the expected frozen inputs and checkout. The Phase 14.4 verifier blob, three
+build manifests, health and readiness responses, browser results and cleanup
+receipts matched the recorded revisions. Playwright 1.62.1 came from installed local
+tooling and is absent from the project manifest and lock. The fresh setup guidance
+keeps Playwright 1.58.2.
+
+The new all-ineligible test reproduced `unmatched_cases` before the fix. The
+patch committed as `784bdbd` passed 45 socket-denied tests across paired replay,
+Judge scoring, serving import boundaries and health. This includes 23 paired
+tests for case and packet binding, attempt and token caps, deadline, denied network,
+missing usage and failure accounting. Ruff and the launcher and browser verifier
+syntax checks passed. The clean public CLI matched all three Phase 14.3 reports
+apart from local timings. The added all-ineligible replay returned one unavailable
+case and zero attempts. Each of the four runs recorded zero network attempts and
+zero provider calls.
+
+Installed metadata matched 72 runtime Python pins, five development pins and
+13 direct frontend pins. `pip check` passed. Ruff is the only dependency addition
+from Phase 14. Runtime requirements, frontend lock, serving code, migrations and
+CI workflows match local `main`. The 14.3 full suite remains evidence for its
+tested revision. The narrow reporting fix was checked with the targeted suite.
+Frontend tests, builds and the rollback smoke were reused from Phase 14.4 because
+the frontend and verifier files are identical. Hosted CI and security scans have
+no result for the final candidate. [Review handoff](PROGRESS.md#phase-145--independent-review-handoff)
+
 ## Artifact and historical documentation map
 
 The following paths are **private local evidence**, not distribution links or current
@@ -3097,6 +3126,7 @@ reproduction requires their recorded code/environment and separate live approval
 | Phase 14.2 local B1 evidence | `data/evaluation/phase14-2.7h1cyd3_/`. Frozen cases and lock, socket-denied replay wrapper, both reports, rejected patch, gate report and artifact hashes in `evidence.json`. Baseline revision `6b6d0cf`. |
 | Phase 14.3 paired mock evidence | `data/evaluation/phase14-3.56yq1u79/`. Default, repeated and budget-stop reports include input digests. Companion stderr files record the clean checkout identity. |
 | Phase 14.4 local release evidence | `data/evaluation/phase14-4.PTHklnFP/`. Revision and verifier hashes, build manifests, browser logs, negative control, cleanup checks and active-checkout identity. |
+| Phase 14.5 review evidence | `data/evaluation/phase14-5.OWGKJwAK/`. Targeted test and pin checks, prior evidence audit and four revision-bound replay reports. |
 | Frozen retrieval labels and pilot | `backend/evaluation/retrieval-v1.json`, `backend/evaluation/phase7-1.json`; production evaluator in `backend/app/embeddings/evaluation.py`; original baseline milestone `03d44ca` |
 | Frozen baseline report | `data/retrieval/evaluation-v1.json`; keep new outputs under different ignored names. SQL/memory milestone `388aafa`; full baseline methodology at [7afab22](https://github.com/Prashant2204/ai-security-rag-lab/blob/7afab22/backend/evaluation/README.md) |
 | Phase 3.5 initial failed case | `data/evaluation/phase3-5/case-1/`: attempt/audit/assessment and source/attribution ledger; no verified-result file or rejected output |

@@ -178,7 +178,9 @@ requirements. Target any missing forced-parent-termination/recovery coverage pre
 malformed, escaping, nonregular, FIFO and symlink pointer tests already exist, so generic
 "add corrupt-pointer tests" is stale. Historical dependency warnings need current
 confirmation before being treated as an active defect. Broader platform/install checks
-must report the environment actually exercised.
+must report the environment actually exercised. Phase 14.4 rehearsed code rollback.
+Database, corpus and configuration recovery still require separate verification.
+[Local recovery runbook](docs/TECHNICAL_REFERENCE.md#local-release-and-rollback-rehearsal)
 
 ## B9 — Public service and source-release prerequisites
 

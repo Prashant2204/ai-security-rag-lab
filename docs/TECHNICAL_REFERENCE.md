@@ -714,8 +714,10 @@ npm --prefix frontend run test:browser
 
 Keep port 4173 free for the temporary Vite process. FastAPI uses a free loopback
 port and Vite retargets the normal proxy rules for the test. The browser check
-requires zero external page requests. The existing negative control should exit
-at the Analyst/chart agreement assertion:
+requires zero external page requests. Phase 14.4 verified installed Playwright
+1.62.1 when the offline cache lacked 1.58.2. The command above keeps the documented
+pin for a fresh setup. The negative control should exit at the Analyst/chart
+agreement assertion:
 
 ```sh
 npm --prefix frontend run test:browser -- --negative-control
@@ -858,14 +860,17 @@ reservations and reported usage. Use `--max-attempts`, `--max-reserved-tokens` a
 `--max-reported-tokens` to tighten each budget. `--deadline-ms` defaults to 10,000
 and accepts up to 30,000. It covers the scheduled run and can cancel a pending
 mock delay. Invalid plans are rejected before execution. A stop returns exit status
-1 with completed, failed and unexecuted slots preserved. The runner has zero
-retries and uses only frozen scripts.
+1 with completed, failed and unexecuted slots preserved. A scripted usage overrun
+is retained as a failed slot. The runner has zero retries, uses only frozen scripts,
+and blocks Python socket connection attempts during execution.
 
 The report includes claim and rubric matches for each valid slot. Consistency
 compares normalized assessments within an arm and is unknown until it has two
 valid results. Disagreements compare pairs with two valid results. Ineligible
-reference cases remain visible. Missing usage stays unknown and the aggregate is a
-lower bound from available fields. Latency measures local replay and scoring.
+reference cases remain visible. If all cases are ineligible, supply empty arms.
+The report completes with zero attempts and retains each case outcome. Missing usage
+stays unknown and the aggregate is a lower bound from available fields. Latency
+measures local replay and scoring.
 [Verification results](EVALUATION.md#phase-143--paired-offline-evaluation-verification)
 
 ### Failure-to-regression workflow

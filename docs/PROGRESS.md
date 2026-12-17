@@ -18,8 +18,8 @@ acceptance remain open.
 [Post-merge Ubuntu CI](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48896897688) ·
 [Security boundaries and limitations](SECURITY.md)
 
-Phase 14.4 is complete in the isolated local worktree.
-[Phase 14.4 closeout](#phase-144--local-closeout)
+The local Phase 14 candidate is ready for independent review.
+[Phase 14.5 handoff](#phase-145--independent-review-handoff)
 
 Current architecture, operations and permissions are owned by
 [SYSTEM_DESIGN](SYSTEM_DESIGN.md), [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md),
@@ -731,8 +731,8 @@ setup and the historical performance measurements.
 
 ## Phase 14 — Local development feedback and AI quality
 
-Direction approved on 2026-12-16. Implementation approval covers 14.1 through
-the Phase 14.3 offline rehearsal.
+Direction approved on 2026-12-16. The maintainer approved the subphases in
+sequence through local closeout. Independent review is pending.
 
 | Subphase | Acceptance |
 | --- | --- |
@@ -842,7 +842,6 @@ Built and verified `43f2d08`, rolled the isolated checkout back to `v0.1.0`, and
 restored and reverified `43f2d08`. All stages passed health, readiness and the
 browser smoke. The active checkout, data and release tag stayed in place. The
 runbook separates code rollback from database, corpus and configuration recovery.
-Phase 14.5 awaits approval.
 [Rehearsal evidence](EVALUATION.md#phase-144--local-release-and-rollback-rehearsal) ·
 [Release runbook](TECHNICAL_REFERENCE.md#local-release-and-rollback-rehearsal)
 
@@ -859,3 +858,24 @@ Phase 14.5 awaits approval.
   Record the Playwright exception and open risks for the independent reviewer.
 - **Exclusions.** Live inference, public deployment, hosted checks, other serving
   changes and remote Git operations. Independent approval remains a separate step.
+
+### Phase 14.5 — Independent review handoff
+
+The branch `codex/phase-14-5-closeout` contains the unmodified commit sequence
+from local `main` at `f2d9cbf` through the four approved subphase tips. Both
+worktrees, the earlier branches and the `v0.1.0` tag were preserved.
+
+| Approved subphase | Tip | Commits in subphase |
+| --- | --- | ---: |
+| 14.1 — Development workflow and Ruff | `e1ba712` | 5 |
+| 14.2 — B1 regression walkthrough and retained baseline | `b6e46cd` | 2 |
+| 14.3 — Paired offline Judge replay | `43f2d08` | 3 |
+| 14.4 — Local release and rollback rehearsal | `0906b79` | 3 |
+
+The closeout corrected the all-ineligible paired report and verified the exact
+budget boundary. Review the paired gates, the rollback procedure and the evidence
+for preserving the B1 baseline. Public previews and live inference remain outside
+the approved scope. Response caching and Advisor tool calling remain exploratory.
+Independent review and hosted checks are pending.
+[Closeout verification](EVALUATION.md#phase-145--local-review-verification) ·
+[Open work](../BACKLOG.md)
