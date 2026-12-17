@@ -73,7 +73,7 @@ def _schedule(reference: judge.ReferenceSet, reference_sha: str, script: Script,
     arms = {name: getattr(script, name) for name in ARMS}
     if script.reference_sha256 != reference_sha:
         raise PlanError("reference_digest_mismatch")
-    if not eligible or any(arm.keys() != eligible.keys() for arm in arms.values()):
+    if any(arm.keys() != eligible.keys() for arm in arms.values()):
         raise PlanError("unmatched_cases")
     if len(eligible) * limits.repetitions * len(ARMS) > limits.max_attempts:
         raise PlanError("attempt_budget_exceeded")

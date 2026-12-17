@@ -47,6 +47,37 @@ def test_default_cli_uses_one_attempt_per_arm(capsys, monkeypatch):
     assert report["ineligible_cases"] == 1 and "synthetic-key-must-never-be-read" not in output
 
 
+def test_cli_reports_all_ineligible_cases_without_attempts(tmp_path, capsys, monkeypatch):
+    frozen_reference = json.loads(REFERENCE.read_bytes())
+    frozen_reference["cases"] = [case for case in frozen_reference["cases"] if case["outcome"] != "verified"]
+    reference = tmp_path / "reference.json"
+    reference.write_text(json.dumps(frozen_reference))
+    reference_sha = digest(reference.read_bytes())
+    script = tmp_path / "script.json"
+    script.write_text(json.dumps({"schema_version": 1, "reference_sha256": reference_sha,
+                                  "baseline": {}, "candidate": {}}))
+
+    def forbidden(*args):
+        pytest.fail("ineligible reference started an attempt")
+
+    monkeypatch.setattr(paired, "_replay", forbidden)
+    assert paired.main(["--reference", str(reference), "--sha256", reference_sha,
+                        "--script", str(script), "--script-sha256", digest(script.read_bytes())]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["status"] == "complete" and report["ineligible_cases"] == 1
+    assert report["attempts"] == report["scheduled_attempts"] == report["unexecuted_attempts"] == 0
+    assert report["provider_calls"] == report["network_attempts"] == 0
+    assert [(case["reference_outcome"], case["runs"]) for case in report["cases"]] == [("unavailable", [])]
+
+
+def test_exact_attempt_and_token_admission_limits_can_be_used():
+    report = run(max_attempts=4, max_reserved_tokens=512, max_reported_tokens=356)
+    assert report["status"] == "complete"
+    assert report["attempts"] == report["valid_attempts"] == 4
+    assert report["mock_reserved_tokens"] == 512
+    assert report["mock_reported_tokens_lower_bound"] == 200
+
+
 def test_repeated_output_comparison_preserves_pair_order_and_unknown_usage():
     report = run(repetitions=3)
     stable, variable, _ = report["cases"]
