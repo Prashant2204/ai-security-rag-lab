@@ -8,6 +8,14 @@
 - Check existing functionality before introducing new code.
 - Do not refactor unrelated functionality without approval.
 - Ask for approval before changing agreed architectural decisions.
+- For substantive changes, use a short [task specification](docs/PROGRESS.md#phase-141--task-specification)
+  and the [fast development checks](docs/TECHNICAL_REFERENCE.md#fast-development-feedback).
+- Run `npm run lint:backend` for Python changes after the pinned development install.
+- Use [offline RAG verification](.agents/skills/offline-rag-verification/SKILL.md) for retrieval
+  or assessment replay, and [prepare PR review](.agents/skills/prepare-pr-review/SKILL.md)
+  for a local review handoff.
+- Use the [local release and rollback rehearsal](docs/TECHNICAL_REFERENCE.md#local-release-and-rollback-rehearsal)
+  for release checks. Record the exact revision and recovery scope.
 
 ## Code quality
 
@@ -24,6 +32,7 @@
 - Treat user input, retrieved documents and external responses as untrusted.
 - Enforce security boundaries through application code, not prompts alone.
 - Never expose secrets.
+- Obtain separate approval for live inference and for public deployment.
 - Do not transmit sensitive information without authorization.
 - Follow least-privilege principles.
 

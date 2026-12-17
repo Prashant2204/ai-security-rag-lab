@@ -593,6 +593,36 @@ same ID. The worker keeps its slot until the operation finishes.
 
 ## Tests and checks
 
+### Fast development feedback
+
+Run the unstaged and staged checks before the scoped tests. These Git commands
+report whitespace errors and conflict markers on changed lines. New files are
+covered once staged. Run formatting explicitly on the files in scope.
+
+```sh
+git diff --check
+git diff --cached --check
+```
+
+After the [pinned development install](../README.md#install-the-pinned-dependencies),
+use `npm run lint:backend` from the repository root for Python changes. It runs
+Ruff over `backend/` with `F401`, `F821` and `F841` for unused imports, undefined
+names and unused local assignments. It reports findings without fixes or a cache.
+
+Use `npm --prefix frontend run typecheck` when a TypeScript edit needs a quick
+type check. Run the applicable [offline checks](#required-offline-checks) before
+handoff. For browser behavior, use the [synthetic smoke](#synthetic-browser-smoke).
+For application startup, follow the [README](../README.md#getting-started).
+
+### Shared agent instructions
+
+Start from the repository root and use [AGENTS.md](../AGENTS.md) as the common
+guide. Claude Code v2.1.277 and later can load it directly. Check `/context all`
+under Memory files if a local override changes which instructions load. For
+sessions without native support, Claude Code supports an `@AGENTS.md` import in
+`CLAUDE.md`. Open the linked skill files from `AGENTS.md` when the client does
+not list them. [Claude Code instruction loading](https://code.claude.com/docs/en/memory#agentsmd)
+
 ### Required offline checks
 
 GitHub Actions runs **Offline quality checks** on pull requests and pushes to `main`
@@ -684,12 +714,67 @@ npm --prefix frontend run test:browser
 
 Keep port 4173 free for the temporary Vite process. FastAPI uses a free loopback
 port and Vite retargets the normal proxy rules for the test. The browser check
-requires zero external page requests. The existing negative control should exit
-at the Analyst/chart agreement assertion:
+requires zero external page requests. Phase 14.4 verified installed Playwright
+1.62.1 when the offline cache lacked 1.58.2. The command above keeps the documented
+pin for a fresh setup. The negative control should exit at the Analyst/chart
+agreement assertion:
 
 ```sh
 npm --prefix frontend run test:browser -- --negative-control
 ```
+
+### Local release and rollback rehearsal
+
+Create a separate checkout with `git worktree add --detach <new-path> <candidate>`.
+Record the candidate SHA, a known-good release SHA, the verifier revision and the
+dependency pins. If both revisions share runtime requirements and the frontend
+lockfile, copy the installed `backend/.venv` and `frontend/node_modules` to the new
+worktree on the same host. For different pins, use the matching
+[pinned install](../README.md#install-the-pinned-dependencies) in each isolated environment.
+Keep existing environment files, assets and data outside the rehearsal. Export
+`PLAYWRIGHT_MODULE` for the installed [browser tooling](#synthetic-browser-smoke),
+set `report_dir` to a new private directory outside the rehearsal checkout, and
+leave loopback port 4173 free.
+
+This example runs from the isolated worktree. The same browser verifier follows
+each checked-out revision's frontend, API and synthetic fixtures.
+
+```sh
+(
+  set -eu
+  candidate=$(git rev-parse '43f2d08^{commit}')
+  known_good=$(git rev-parse 'v0.1.0^{commit}')
+  verifier=$(git rev-parse 'ec66ab7^{commit}')
+  driver=frontend/node_modules/.release-smoke.mjs
+  git show "$verifier:frontend/scripts/check-browser.mjs" > "$driver"
+  unset GROQ_API_KEY LANGCHAIN_API_KEY LANGSMITH_API_KEY
+  export HF_HUB_OFFLINE=1 LOCAL_LIVE_INFERENCE_ENABLED=false
+  export LANGSMITH_TRACING=false LANGCHAIN_TRACING_V2=false
+  for stage in candidate rollback restored; do
+    test -z "$(git --no-optional-locks status --porcelain)"
+    revision=$candidate
+    if [ "$stage" = rollback ]; then revision=$known_good; fi
+    git switch --detach "$revision"
+    git rev-parse HEAD > "$report_dir/$stage.revision"
+    npm --prefix frontend run build > "$report_dir/$stage.build.log" 2>&1
+    node "$driver" > "$report_dir/$stage.browser.log" 2>&1
+  done
+)
+```
+
+A failure stops the sequence. Preserve the logs, confirm the fixture's Vite and
+FastAPI listeners have exited and its temporary directory is gone, then retry in
+a fresh report directory. Verify the restored SHA and the active checkout status
+before removing rehearsal-only files. The browser smoke uses Vite's development
+proxy and a synthetic readiness resource. The separate build checks compilation
+and bundling. [Rehearsal evidence](EVALUATION.md#phase-144--local-release-and-rollback-rehearsal)
+
+| Recovery scope | Procedure |
+| --- | --- |
+| Application code | Stop the affected application processes, select the recorded compatible revision and dependencies, rebuild, and restart on loopback. Preserve existing volumes and configuration. Run the health/readiness and browser checks, then use the corpus-backed [proxy smoke](#local-asset-and-evaluation-checks) before returning a corpus-backed app to use. |
+| Database | Check the applied migration ledger against the target code. A schema mismatch blocks a code-only rollback. Verify a private backup by restoring it to a disposable database before separately approving any restore of active data. [Migration contract](#migrate-and-import) |
+| Corpus | Identify the last verified source snapshots and embedding fingerprint. Verify their hashes and provenance, then deliberately reactivate the matching retained corpus through the import path. Validate database readback and readiness against the original snapshots. [Import and activation](#migrate-and-import) |
+| Configuration | Recover the reviewed local settings from a trusted copy, check process overrides and compatible database roles, and start with inference disabled. Handle database password rotation separately from changes to the environment file. [Local configuration](#configure-and-start) |
 
 ### Local asset and evaluation checks
 
@@ -705,11 +790,11 @@ checks separately from retrieval metrics and live answer effectiveness.
 
 ### Offline evaluation replay
 
-From the repository root, use `npm --silent run eval:offline` with `baseline` or
-`judge` and the existing evaluator flags. The launcher uses the pinned backend
-environment, disables generation and tracing, and records the checkout SHA and
-working-tree status on stderr. Create a private output directory before either
-replay and save stderr with the report to preserve that identity.
+From the repository root, use `npm --silent run eval:offline` with `baseline`,
+`judge` or `paired`. The launcher uses the pinned backend environment, disables
+generation and tracing, and records the checkout SHA and working-tree status on
+stderr. Create a private output directory before each replay and save stderr with
+the report to preserve that identity.
 
 ```sh
 report_dir=$(mktemp -d "$PWD/data/evaluation/replay.XXXXXXXX")
@@ -747,6 +832,72 @@ printf '%s  %s\n' "$reference_sha" "$reference" "$assessments_sha" "$assessments
 Keep replay inputs and reports under ignored `data/evaluation/` directories.
 Judge replay checks the recorded grades against the frozen rubric. Live answer
 quality and independent rubric adjudication require separate evidence.
+
+### Paired mock evaluation
+
+Use the tracked synthetic fixtures to rehearse repeated Judge comparisons. Run
+from the repository root with a fresh `report_dir` as above. Omit `--repetitions`
+for one run per arm.
+
+```sh
+fixtures="$PWD/backend/tests/fixtures"
+npm --silent run eval:offline -- paired \
+  --reference "$fixtures/paired-reference.json" \
+  --sha256 5018fb1f26be322e2fa8c2f991772b315af9b5f85da6222ccafc83c1ed93ce1c \
+  --script "$fixtures/paired-script.json" \
+  --script-sha256 dba06efa80636bd13e71839a93cbac0cf782d492f3d0bf868c6de4d6324ee6af \
+  --repetitions 3 > "$report_dir/paired.json" 2> "$report_dir/paired.stderr"
+```
+
+For a new replay, freeze both input digests first. The runner rejects duplicate
+JSON object keys at any depth in either input. The script binds to one Judge
+reference digest and maps every verified case ID to steps in each arm. Supply one
+reusable step or one step per planned repeat. Assessment steps use the same packet
+digest in both arms. Steps can include simulated token usage, delay or failure.
+
+The runner executes serially and alternates the first arm between repeats. The
+ceilings are eight repeats, 64 attempted slots and 48,000 tokens each for mock
+reservations and reported usage. Use `--max-attempts`, `--max-reserved-tokens` and
+`--max-reported-tokens` to tighten each budget. `--deadline-ms` defaults to 10,000
+and accepts up to 30,000. It covers the scheduled run and can cancel a pending
+mock delay. Invalid plans are rejected before execution. A stop returns exit status
+1 with completed, failed and unexecuted slots preserved. A scripted usage overrun
+is retained as a failed slot. The runner has zero retries, uses only frozen scripts,
+and blocks Python socket connection attempts during execution.
+
+The report includes claim and rubric matches for each valid slot. Consistency
+compares normalized assessments within an arm and is unknown until it has two
+valid results. Disagreements compare pairs with two valid results. Ineligible
+reference cases remain visible. If all cases are ineligible, supply empty arms.
+The report completes with zero attempts and retains each case outcome.
+`mock_usage_observations` counts attempts with at least one reported token value,
+including zero. Missing usage stays unknown and the aggregate is a lower bound
+from available fields. Latency measures local replay and scoring.
+[Verification results](EVALUATION.md#phase-143--paired-offline-evaluation-verification)
+
+### Failure-to-regression workflow
+
+1. Select one recoverable failure. Record the observed outcome and the first
+   stage that lost evidence or violated the expected behavior. Verify the input,
+   selected history, corpus and original spans against available archive hashes.
+   Keep only permitted material in a fresh private directory under `data/evaluation/`.
+2. Freeze the case, legitimate controls, applicable rubric and acceptance gates
+   before editing. Record the dataset and input digests. Treat inspected cases as
+   development evidence and label previously scored cases as regression controls.
+3. Use the existing [offline replay](#offline-evaluation-replay) with the same
+   inputs and scope for both arms. For retrieval, compare ranked results, packed
+   groups, provenance, guardrails and request budgets. For released answers, use
+   the [review worksheet](EVALUATION.md#contextual-assessment-worksheet) on the
+   captured packet. B2 records test setup, action and expected observable result.
+   B3 records the expected status and fixed clarification code when applicable.
+   Use mocks for response contracts and keep their results distinct from human
+   review of recorded answers.
+4. Preserve both reports, the candidate revision or patch, and failed gates.
+   Record the adoption decision with the evidence. Report archived gaps as
+   unavailable and keep raw rejected content out of the replay. A new live
+   comparison requires separate approval.
+
+[Phase 14.2 walkthrough](EVALUATION.md#phase-142--contextual-applicability-regression)
 
 ### Isolated LangGraph experiment
 

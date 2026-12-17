@@ -33,6 +33,10 @@ recommendations. Include coverage of relevant, supported controls in the same
 claim-level review.
 [Manual observations](docs/EVALUATION.md#manual-user-acceptance-and-phase-125-closeout)
 
+Phase 14.2 reproduced the read-only S1 evidence gap. A search-only candidate put
+two relevant groups into the lexical pool and added zero packed groups. The
+serving baseline was retained. [Matched comparison](docs/EVALUATION.md#phase-142--contextual-applicability-regression)
+
 Completion requires claim-level review on independent cases showing that advice
 respects original user constraints, corrections and source conditions, including
 no uploads, no tools, read-only operation and human approval. A real passage ID,
@@ -137,6 +141,9 @@ turn. A paired suite-wide comparison and a RAG/non-RAG comparison remain open.
 The older proposed 50-case evaluation and 95%/98% targets remain historical proposals.
 Any broader run needs its own cases, acceptance definitions and approved
 provider, source and quota scope. Use the existing deterministic and manual methods.
+Phase 14.3 rehearsed budgeted paired Judge comparisons using frozen scripts.
+Live generation variability remains open.
+[Paired rehearsal](docs/EVALUATION.md#phase-143--paired-offline-evaluation-verification)
 
 Assess token/latency variability, provider errors, context costs and shared-quota failure
 behaviour if justified by a concrete need. Phase 11 retained early cooldown,
@@ -171,7 +178,9 @@ requirements. Target any missing forced-parent-termination/recovery coverage pre
 malformed, escaping, nonregular, FIFO and symlink pointer tests already exist, so generic
 "add corrupt-pointer tests" is stale. Historical dependency warnings need current
 confirmation before being treated as an active defect. Broader platform/install checks
-must report the environment actually exercised.
+must report the environment actually exercised. Phase 14.4 rehearsed code rollback.
+Database, corpus and configuration recovery still require separate verification.
+[Local recovery runbook](docs/TECHNICAL_REFERENCE.md#local-release-and-rollback-rehearsal)
 
 ## B9 — Public service and source-release prerequisites
 
@@ -191,9 +200,9 @@ expand it, invent a corrected notice or assume a source license is project autho
 
 ## B10 — Agent Skills and Progressive Context Disclosure
 
-**Status: offline RAG verification skill available.** The repository-scoped skill
-links to the existing runbooks. The broader items below remain
-exploratory until repetition or a product need justifies them.
+**Status: offline RAG verification and local PR preparation skills available.**
+Both reuse existing runbooks. The broader items below remain exploratory until
+repetition or a product need justifies them.
 
 - Convert stable, repeated development workflows into reusable task-specific skills,
   for example security reviews, RAG evaluation, technical debt reviews and release validation.
@@ -212,7 +221,8 @@ exploratory until repetition or a product need justifies them.
 
 A future proposal should identify a repeated task, reuse opportunity, activation boundary,
 validation method and required permissions. Application code owns security enforcement.
-[Phase 12.5 skill scope](docs/EVALUATION.md#phase-125--skills-trial-and-integration-verification)
+[Phase 12.5 skill scope](docs/EVALUATION.md#phase-125--skills-trial-and-integration-verification) ·
+[Phase 14.1 workflow trial](docs/EVALUATION.md#phase-141--development-workflow-verification)
 
 ## B11 — GraphRAG and Knowledge Graph Exploration
 

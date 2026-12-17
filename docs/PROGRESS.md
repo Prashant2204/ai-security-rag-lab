@@ -18,6 +18,10 @@ acceptance remain open.
 [Post-merge Ubuntu CI](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48896897688) ·
 [Security boundaries and limitations](SECURITY.md)
 
+The maintainer approved the independent Phase 14 review and both findings are
+closed locally. Publication awaits authorization.
+[Phase 14.5 handoff](#phase-145--independent-review-handoff)
+
 Current architecture, operations and permissions are owned by
 [SYSTEM_DESIGN](SYSTEM_DESIGN.md), [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md),
 [SECURITY](SECURITY.md) and [SOURCES](SOURCES.md). All unresolved work and future
@@ -725,3 +729,159 @@ setup and the historical performance measurements.
 [Workflow and Ubuntu setup](TECHNICAL_REFERENCE.md#required-offline-checks) ·
 [Hosted macOS baseline](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48875464435/job/150302863211) ·
 [Ubuntu parity run](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48880007390/job/150318757531)
+
+## Phase 14 — Local development feedback and AI quality
+
+Direction approved on 2026-12-16. The maintainer approved the subphases in
+sequence through local closeout and accepted the independent review of `adbabdd`.
+
+| Subphase | Acceptance |
+| --- | --- |
+| 14.1 — Development workflow | Verify a lightweight local check, a shared instruction source, a short task specification and reuse of review and verification procedures. Record offline results and limitations. |
+| 14.2 — Failure to regression | Use one real B1 Advisor failure and a legitimate control to compare a focused candidate against a frozen baseline. Preserve unsuccessful results and keep fresh cases for independent review. Use a procedure that can also handle B2 and B3. |
+| 14.3 — Budgeted repetitions | Rehearse paired repetitions with mocks. Verify budget and input checks, early stops and complete attempt accounting. Obtain separate approval for any live study. |
+| 14.4 — Local release rehearsal | Verify candidate, known-good and restored candidate revisions through loopback health, readiness and synthetic browser checks. Record cleanup and recovery steps. |
+| 14.5 — Closeout | Obtain independent review, verify the reviewed revision, and record accepted results, open findings and operational limits. |
+
+### Phase 14.1 — Task specification
+
+- **Goal.** Shorten the path from an edit to useful feedback and give both coding clients the same project guidance.
+- **Starting point.** Required offline CI, browser smoke and the offline RAG skill already cover verification. The repository has one `AGENTS.md` and separate approvals for remote actions.
+- **Scope and approach.** Use Git diff checks and existing offline commands. Verify how the installed Codex and Claude Code clients load `AGENTS.md`. Trial a short PR preparation skill against the current change using revision-specific local evidence.
+- **Exclusions.** Serving, CI gates, live runs, remote Git operations, deployment, and later subphases. Evaluate hooks, lint tools and dependencies against the local trial before proposing them.
+- **Change budget.** Up to six tracked files across the existing owning documents, a navigation entry and a short skill. Explain any overage in review.
+- **Decisions to verify.** Confirm whether the installed clients need an instruction adapter and whether review preparation merits a dedicated skill. No maintainer clarification is pending for this slice.
+- **Acceptance.** The fast check catches a deliberate defect, passes after correction and leaves the fixture and index unchanged. Time it against an exploratory two-second target. Check instruction discovery in both clients and exercise skill routing and revision-bound PR evidence. Run the required offline commands and record results, expected skips and any unverified behavior.
+
+### Phase 14.1 — Local closeout
+
+Closed locally on 2026-12-17. Added manual diff checks and a local PR preparation
+skill. Both clients loaded the shared guide directly. After the initial workflow
+change, the maintainer approved a lint trial and then the pinned Ruff command
+with three rules. Full backend lint and offline verification passed. ESLint and
+automatic hooks remain deferred.
+[Workflow verification](EVALUATION.md#phase-141--development-workflow-verification) ·
+[Lint evidence](EVALUATION.md#local-lint-trial-and-adoption)
+
+### Phase 14.2 — Task specification
+
+- **Goal and evidence.** Revisit the verified Phase 6 S1 answer, where PR-bot and
+  tool controls were applied to a read-only public-manual assistant. The archive
+  preserves the input, citations, assessment and four source-first labels.
+  [Original scenario and worksheet](EVALUATION.md#exact-development-scenarios)
+- **Approach.** Check which stage first loses applicability. Freeze the original
+  case and labels, known working controls and the evaluation inputs before editing
+  behavior. Evaluate one narrow retrieval-input change if the evidence points to
+  retrieval. Keep the question and history delivered to generation intact.
+- **Acceptance.** Pack at least one additional direct trust-boundary group among
+  S1 A1–A3. Preserve every group already packed on the selected case and frozen
+  controls, all expected guardrail outcomes, and verified original provenance and
+  scope within existing request limits. Treat the archived answer as historical
+  evidence and name the limits of an offline packing result.
+- **Change budget and exclusions.** One retrieval change and focused tests, with
+  the replay procedure and evidence in the owning documents. Live inference,
+  prompt changes, indexes, source scope, new dependencies and Phase 14.3 are out of
+  scope. Record any rejected candidate and retain the baseline if a gate fails.
+
+### Phase 14.2 — Local experiment complete
+
+Reproduced S1's missing applicable evidence and ran the frozen 41-case comparison.
+The candidate recovered two groups in the lexical pool without improving S1's
+packed evidence, so the serving baseline was retained. The runbook and existing
+verification skill now cover turning observed failures into matched regressions.
+Ruff passed. The retained backend passed 1,001 socket-denied tests with 64 expected
+asset and database skips.
+[Results and preserved artifacts](EVALUATION.md#phase-142--contextual-applicability-regression)
+· [B1 remains open](../BACKLOG.md#b1--contextual-applicability-and-semantic-citation-support)
+
+### Phase 14.3 — Task specification
+
+- **Goal.** Rehearse a matched comparison on the same frozen Judge cases, with
+  one evaluation per arm by default and a configurable repeat count.
+- **Scope.** Add a paired mode to the offline replay command. Reuse Judge scoring
+  and packet identities. Deterministic and variable scripts use the same serial
+  schedule, alternating which arm goes first between repeats.
+- **Acceptance.** Bind both input files by digest and validate both arms before
+  execution. Verify at most 64 planned attempts and eight repeats, reservation
+  and reported-token limits, a run deadline, stop reasons and zero provider calls.
+  Account for every slot and separate disagreements among valid pairs from failed
+  or unexecuted attempts. Report per-case outcomes, consistency, local latency and
+  available mock usage.
+- **Exclusions and change budget.** One offline runner, synthetic fixtures and
+  focused tests. Reuse existing dependencies and owning documents. Live inference,
+  serving changes, Judge recalibration and Phase 14.4 are out of scope.
+
+### Phase 14.3 — Local closeout
+
+The offline launcher now supports matched Judge replays, with one run per arm by
+default. The deterministic and variable fixtures verified reporting and stop
+accounting with zero provider calls. Ruff and the socket-denied backend suite
+passed. B1 remains open.
+[Paired verification](EVALUATION.md#phase-143--paired-offline-evaluation-verification) ·
+[Runbook](TECHNICAL_REFERENCE.md#paired-mock-evaluation)
+
+### Phase 14.4 — Task specification
+
+- **Goal.** Rehearse a local code release, rollback and restoration with the
+  approved Phase 14.3 candidate `43f2d08` and known-good tag `v0.1.0`.
+- **Scope.** Use a separate Git worktree, compatible installed pins and the same
+  synthetic browser verifier at each revision. Make health and readiness
+  explicit through the loopback proxy. Build the frontend separately at each stage.
+- **Acceptance.** Record the exact revision and build result for candidate →
+  known-good → candidate. At each stage require HTTP 200 for `/health` and
+  `/ready`, disabled live generation, a passing Chrome smoke and zero external
+  page requests. Stop on failure, retain its log, and verify fixture cleanup and
+  the active checkout identity afterward.
+- **Exclusions and change budget.** One small smoke check change and updates to
+  the existing runbook and evidence. Document database, corpus and configuration
+  recovery separately. Use no active data, migrations, live inference, public
+  deployment or Phase 14.5 work.
+
+### Phase 14.4 — Local closeout
+
+Built and verified `43f2d08`, rolled the isolated checkout back to `v0.1.0`, and
+restored and reverified `43f2d08`. All stages passed health, readiness and the
+browser smoke. The active checkout, data and release tag stayed in place. The
+runbook separates code rollback from database, corpus and configuration recovery.
+[Rehearsal evidence](EVALUATION.md#phase-144--local-release-and-rollback-rehearsal) ·
+[Release runbook](TECHNICAL_REFERENCE.md#local-release-and-rollback-rehearsal)
+
+### Phase 14.5 — Task specification
+
+- **Goal.** Prepare one local candidate containing the approved Phase 14 work for
+  independent review. Preserve prior branch tips, worktrees, the release tag and
+  the archived results, including the rejected B1 candidate.
+- **Checks.** Verify ancestry, working-tree state, installed pins and the diff
+  against local `main`. Audit paired input binding, stop and budget accounting,
+  and the rollback receipts. Reuse earlier checks where the covered code matches.
+- **Scope.** Fix the paired report for a frozen reference with no eligible cases,
+  verify the exact budget boundary, and synchronize the owning guidance and backlog.
+  Record the Playwright exception and open risks for the independent reviewer.
+- **Exclusions.** Live inference, public deployment, hosted checks, other serving
+  changes and remote Git operations. Independent approval remains a separate step.
+
+### Phase 14.5 — Independent review handoff
+
+The branch `codex/phase-14-5-closeout` contains the unmodified commit sequence
+from local `main` at `f2d9cbf` through the four approved subphase tips. Both
+worktrees, the earlier branches and the `v0.1.0` tag were preserved.
+
+| Approved subphase | Tip | Commits in subphase |
+| --- | --- | ---: |
+| 14.1 — Development workflow and Ruff | `e1ba712` | 5 |
+| 14.2 — B1 regression walkthrough and retained baseline | `b6e46cd` | 2 |
+| 14.3 — Paired offline Judge replay | `43f2d08` | 3 |
+| 14.4 — Local release and rollback rehearsal | `0906b79` | 3 |
+
+The initial closeout corrected the all-ineligible paired report and verified the
+exact budget boundary. The independent review approved `adbabdd` for local use
+and identified two low-severity findings. The follow-up commits are `7c29003` for
+usage observation accounting and `8fcb691` for duplicate JSON key rejection.
+Ruff and the full offline backend suite passed on the corrected code. All four
+frozen replays matched their earlier reports apart from local timing.
+
+B1 remains open with the serving baseline retained. Public previews and live
+inference remain outside the approved scope. Response caching and Advisor tool
+calling remain exploratory. Publication authorization and hosted checks are pending.
+[Closeout verification](EVALUATION.md#phase-145--local-review-verification) ·
+[Review follow-up](EVALUATION.md#independent-review-follow-up) · [Open work](../BACKLOG.md)

@@ -2934,6 +2934,201 @@ No live inference or hosted export ran.
 [Progress and decisions](PROGRESS.md#phase-135--final-local-closeout) ·
 [Residual dependency risks](../BACKLOG.md#b18--dependency-advisory-maintenance)
 
+## Phase 14.1 — Development workflow verification
+
+- **Fast feedback.** In a disposable repository, `git diff --check` detected
+  unstaged trailing whitespace and a conflict marker. `git diff --cached --check`
+  still detected staged whitespace after the worktree was corrected. Both passed
+  with clean content and preserved fixture and index bytes. Over 20 warm one-file
+  runs, the two checks took 36.8 ms median and 63.8 ms maximum on this Mac.
+  The two-second target was exploratory. This trial supports the manual check.
+- **Client discovery.** Local prompt inspection in Codex CLI 0.178.0-alpha.5 loaded
+  the exact repository `AGENTS.md` once and listed both repository skills. Claude
+  Code 2.1.348 listed `AGENTS.md` under Memory files in a fresh isolated session
+  using `/context all`. Both inspections used local context without a model turn.
+- **Review handoff.** The new skill passed frontmatter validation. A walkthrough
+  used it to prepare this change's local review with revision-specific evidence.
+  A recorded Judge replay routes to the existing RAG skill, and a UI smoke or
+  app launch routes to the existing runbooks. A fresh ephemeral Codex thread
+  listed `prepare-pr-review` as enabled with networking blocked and zero model
+  turns. Automatic selection and time savings remain unmeasured.
+  [Workshop review guide](https://github.com/ianeiko/afa-ship-it/blob/step-6/.claude/skills/pr/SKILL.md)
+- **Offline quality.** Clean `d377c1e` on macOS, Python 3.12.3 and Node 24.22.2:
+  `pytest --offline-ci -ra` passed 1,001 tests with 64 expected PostgreSQL or
+  asset skips. `npm --prefix frontend test` passed 62 tests and
+  `npm --prefix frontend run build` passed. The first sandboxed backend run
+  recorded seven `memory_monitor_unavailable` failures. The documented rerun
+  in a shell permitting `/bin/ps` passed. Browser, corpus-backed and hosted
+  checks were outside this workflow change. [Runbook](TECHNICAL_REFERENCE.md#tests-and-checks)
+
+### Local lint trial and adoption
+
+- **Ruff trial.** On macOS, the three selected rules produced zero findings in
+  ten Python files. Defaults produced 40 diagnostics with no confirmed behavior
+  defect, including intentional exception handling. The narrow check caught
+  unused imports and undefined names in valid Python fixtures. Median warm
+  command times were 10.3 ms for one file and 11.6 ms for ten (20 runs each).
+- **ESLint trial.** Two React Hooks rules produced zero findings in six sampled
+  files and caught two fixture defects that TypeScript accepted. TypeScript
+  caught the type-only control. The trial used 133 lockfile packages and a
+  TypeScript 6 parser peer alongside the project's TypeScript 7 compiler.
+  Median warm times were 387.0 ms for one file and 486.8 ms for six (12 runs
+  each). ESLint and edit-time hooks remain deferred.
+- **Adopted check.** At `92c05c1`, `npm run lint:backend` passed with Ruff 0.17.7
+  and covered all 86 tracked backend Python files. A temporary backend file
+  triggered `F401`, `F821` and `F841`. The command passed after correction and
+  preserved both fixture versions. The checksum-verified wheel was the only
+  addition to the local development environment, and `pip check` passed. The
+  socket-denied `pytest --offline-ci -ra` run passed 1,001 tests with 64 expected
+  database and asset skips. [Local lint runbook](TECHNICAL_REFERENCE.md#fast-development-feedback)
+  · [Pinned Ruff release](https://pypi.org/project/ruff/0.17.7/)
+
+## Phase 14.2 — Contextual applicability regression
+
+The recorded Phase 6 S1 answer applied PR-bot and tool controls to a read-only
+public-manual assistant. The archived assessment failed applicability despite
+verified citations. The current offline baseline reproduced an upstream evidence
+gap on the exact question and empty history. The four original source-first groups
+were absent from both candidate pools, and three of the selected chunks were in
+the AISVS code-review section. This identifies a retrieval coverage gap. The
+archived answer also generalized the specialized evidence it received. Earlier
+compact and risk-facet probes missed the same labels on a smaller corpus.
+[Archived assessment](#final-phase-6-semantic-assessment) · [Earlier retrieval probes](#negative-compact-query-and-risk-facet-experiments)
+
+The private dataset froze S1 and 40 controls from the Phase 9.1, 10.1 and 10.4
+records before the candidate. A socket-denied wrapper reused the existing baseline
+evaluator and observed the candidate ranks. Both arms used the same pinned local
+corpus, encoder, tokenizer, prompt, source scope, schema and user input. The
+candidate appended a search-only hint about retrieved documents and untrusted input
+for broad security questions about explicitly read-only document assistants. Both
+arms delivered identical original question and history fields to generation.
+
+| Measure | Baseline | Candidate |
+| --- | --- | --- |
+| S1 direct trust-boundary groups in the lexical pool | 0/3 | 2/3 in one chunk at rank 17 |
+| S1 groups in the final five and packed | 0/4 | 0/4 |
+| Verified interactive packed passages, all cases | 273 | 273 |
+| Matched controls with unchanged ranks and outcomes | 40/40 | 40/40 |
+| S1 reserved tokens | 4,732 | 4,802 |
+| Maximum reserved tokens, interactive scope | 5,142 | 5,142 |
+| External network attempts and provider calls | 0 | 0 |
+
+All 200 ranked results per scope passed provenance in each arm. The privacy control
+stopped at the same stage and code. The candidate passed 287 targeted tests, with
+two expected asset skips. Its first fixture for the token limit was corrected to
+fit the original query budget. The candidate failed the required gain in packed
+evidence. The serving baseline was retained. The controls are previously frozen
+regression cases. These offline results do not establish changed Advisor answers
+or coverage of equivalent unlabelled passages. [Matched replay procedure](TECHNICAL_REFERENCE.md#failure-to-regression-workflow)
+
+## Phase 14.3 — Paired offline evaluation verification
+
+The public offline command ran at clean revision `47f7cb7` with the tracked synthetic
+reference and script. Both arms used the same reference cases, packet digests and
+Judge scoring. The fixture has one deterministic case, one scripted variable case
+and one unavailable case. The latter was visible and ineligible in every report.
+
+| Run | Valid pairs | Valid / failed / unexecuted slots | Disagreements | Mock reserved / known reported tokens |
+| --- | ---: | --- | --- | --- |
+| Default, one repeat | 2 | 4 / 0 / 0 | 0 | 512 / 200 |
+| Three repeats | 6 | 12 / 0 / 0 | Variable case, repeat 2 | 1,536 / at least 510 |
+| 300-token reported cap | 1 | 3 / 0 / 1 | 0 among valid pairs | 256 / 100 |
+
+The deterministic case and variable baseline held the same normalized assessments
+over three repeats. The variable candidate had two distinct outcomes. On repeat 2
+its claim match was 0/1, compared with 1/1 for the baseline. Five of six mock
+dispatches supplied usage. Local replay latency across the three runs ranged from
+0.037 to 0.223 ms per started slot. The 300-token run exited with
+`reported_budget_exhausted` before starting the final slot. All three reports
+recorded zero network attempts and zero provider calls.
+
+Ruff and the launcher syntax check passed. The socket-denied backend suite passed
+1,022 tests with 64 expected PostgreSQL and pinned asset skips. Its 21 paired
+regression tests cover input drift, invalid assessments and usage, rate limits,
+deadline, network denial, and accounting for failed and unexecuted slots.
+The rehearsal verifies scheduling, scoring and report accounting with scripts.
+It leaves real model variability, provider latency, quota and answer quality open.
+[Runbook](TECHNICAL_REFERENCE.md#paired-mock-evaluation) · [Open evaluation coverage](../BACKLOG.md#b7--evaluation-coverage-and-operational-variability)
+
+## Phase 14.4 — Local release and rollback rehearsal
+
+The isolated worktree used the same verifier at `ec66ab7` throughout. The approved
+Phase 14.3 candidate and `v0.1.0` have identical serving code, browser fixture inputs,
+runtime requirements, frontend lockfile and database migrations. All three builds
+produced identical SHA-256 manifests for their three output files.
+
+| Stage | Checked-out revision | Build | Proxy health and readiness | Chrome smoke | Snapshot p95 (30 reads) |
+| --- | --- | --- | --- | --- | ---: |
+| Candidate | `43f2d08` | Pass | 200 / 200 | Pass | 6.57 ms |
+| Known-good rollback | `v0.1.0` at `1aee055` | Pass | 200 / 200 | Pass | 4.55 ms |
+| Restored candidate | `43f2d08` | Pass | 200 / 200 | Pass | 5.52 ms |
+
+Readiness reported `generation_enabled: false` throughout. Chrome passed Advisor
+citation and reset, Live snapshot publication, and dashboard–Analyst agreement
+with zero external page requests. The Advisor and Analyst used synthetic
+transports. Both listeners stopped and the fixture directory was removed after
+each stage. The negative control expected 99 ms from the Analyst against the
+fixture's 42 ms. It failed the verifier and passed the same cleanup checks.
+The active checkout SHA and status and the release tag
+matched before and after the rehearsal.
+
+The run used macOS 26.5.2 arm64, Python 3.12.3, Node 24.22.2, Chrome 159 and installed
+Playwright 1.62.1. The offline cache could not supply Playwright 1.58.2. Ruff,
+the verifier syntax check and all 62 frontend unit tests passed.
+
+The browser tested Vite's development proxy with in-memory fixtures. These
+results establish code switching and restart checks for the selected revisions.
+They leave schema downgrade, production bundle serving, and database, corpus and
+configuration recovery untested.
+[Release and recovery runbook](TECHNICAL_REFERENCE.md#local-release-and-rollback-rehearsal)
+
+## Phase 14.5 — Local review verification
+
+The B1 manifest matched all eight recorded hashes, including the rejected patch
+and both reports. The packed-evidence gate remained failed. The Phase 14.3 reports
+identified the expected frozen inputs and checkout. The Phase 14.4 verifier blob, three
+build manifests, health and readiness responses, browser results and cleanup
+receipts matched the recorded revisions. Playwright 1.62.1 came from installed local
+tooling and is absent from the project manifest and lock. The fresh setup guidance
+keeps Playwright 1.58.2.
+
+The new all-ineligible test reproduced `unmatched_cases` before the fix. The
+patch committed as `784bdbd` passed 45 socket-denied tests across paired replay,
+Judge scoring, serving import boundaries and health. This includes 23 paired
+tests for case and packet binding, attempt and token caps, deadline, denied network,
+missing usage and failure accounting. Ruff and the launcher and browser verifier
+syntax checks passed. The clean public CLI matched all three Phase 14.3 reports
+apart from local timings. The added all-ineligible replay returned one unavailable
+case and zero attempts. Each of the four runs recorded zero network attempts and
+zero provider calls.
+
+Installed metadata matched 72 runtime Python pins, five development pins and
+13 direct frontend pins. `pip check` passed. Ruff is the only dependency addition
+from Phase 14. Runtime requirements, frontend lock, serving code, migrations and
+CI workflows match local `main`. The 14.3 full suite remains evidence for its
+tested revision. The narrow reporting fix was checked with the targeted suite.
+Frontend tests, builds and the rollback smoke were reused from Phase 14.4 because
+the frontend and verifier files are identical. Hosted CI and security scans were
+outside the local review. [Review handoff](PROGRESS.md#phase-145--independent-review-handoff)
+
+### Independent review follow-up
+
+The maintainer approved the independent review of `adbabdd` and its two follow-up
+fixes. `7c29003` counts an observation only when at least one token field has a
+reported value, including zero. `8fcb691` rejects duplicate JSON keys at any depth
+in the reference or script after digest checks and before scheduling. Regression
+tests cover all-null usage, explicit zero, a duplicate reference key, and an
+escaped duplicate nested in a script assessment.
+
+Ruff passed after each correction. The patch committed as `8fcb691` passed 49
+targeted offline tests. The full socket-denied backend suite at that revision
+passed 1,028 tests with 64 expected PostgreSQL and pinned asset skips. The four
+clean CLI replays matched the archived default, repeated, budget-stop and
+all-ineligible reports apart from local timings. They recorded zero provider
+calls and network attempts.
+All eight frozen B1 artifact hashes matched again. The serving code, dependency
+pins, and browser verifier are identical to the reviewed revision.
+
 ## Artifact and historical documentation map
 
 The following paths are **private local evidence**, not distribution links or current
@@ -2946,6 +3141,11 @@ reproduction requires their recorded code/environment and separate live approval
 | Evidence | Preserved location / historical code context |
 | --- | --- |
 | Phase 13.5 local evidence | `data/evaluation/phase13-5.kjZTXLZ1/`. Revision-bound summary, check logs, paired adapters and measurements, and private replay results. `pre-fix/` preserves the initial resource comparisons and the failed adapter launch. |
+| Phase 14.2 local B1 evidence | `data/evaluation/phase14-2.7h1cyd3_/`. Frozen cases and lock, socket-denied replay wrapper, both reports, rejected patch, gate report and artifact hashes in `evidence.json`. Baseline revision `6b6d0cf`. |
+| Phase 14.3 paired mock evidence | `data/evaluation/phase14-3.56yq1u79/`. Default, repeated and budget-stop reports include input digests. Companion stderr files record the clean checkout identity. |
+| Phase 14.4 local release evidence | `data/evaluation/phase14-4.PTHklnFP/`. Revision and verifier hashes, build manifests, browser logs, negative control, cleanup checks and active-checkout identity. |
+| Phase 14.5 review evidence | `data/evaluation/phase14-5.OWGKJwAK/`. Targeted test and pin checks, prior evidence audit and four revision-bound replay reports. |
+| Phase 14.5 review follow-up | `data/evaluation/phase14-review-fixes.jRKJXgOq/`. Regression results before and after each fix, Ruff and offline suite results, and four clean replay receipts. |
 | Frozen retrieval labels and pilot | `backend/evaluation/retrieval-v1.json`, `backend/evaluation/phase7-1.json`; production evaluator in `backend/app/embeddings/evaluation.py`; original baseline milestone `03d44ca` |
 | Frozen baseline report | `data/retrieval/evaluation-v1.json`; keep new outputs under different ignored names. SQL/memory milestone `388aafa`; full baseline methodology at [7afab22](https://github.com/Prashant2204/ai-security-rag-lab/blob/7afab22/backend/evaluation/README.md) |
 | Phase 3.5 initial failed case | `data/evaluation/phase3-5/case-1/`: attempt/audit/assessment and source/attribution ledger; no verified-result file or rejected output |
