@@ -18,8 +18,8 @@ acceptance remain open.
 [Post-merge Ubuntu CI](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48896897688) ·
 [Security boundaries and limitations](SECURITY.md)
 
-Phase 14.3 is complete on the local development branch.
-[Phase 14.3 closeout](#phase-143--local-closeout)
+Phase 14.4 is complete in the isolated local worktree.
+[Phase 14.4 closeout](#phase-144--local-closeout)
 
 Current architecture, operations and permissions are owned by
 [SYSTEM_DESIGN](SYSTEM_DESIGN.md), [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md),
@@ -815,7 +815,7 @@ asset and database skips.
 The offline launcher now supports matched Judge replays, with one run per arm by
 default. The deterministic and variable fixtures verified reporting and stop
 accounting with zero provider calls. Ruff and the socket-denied backend suite
-passed. B1 remains open, and Phase 14.4 awaits approval.
+passed. B1 remains open.
 [Paired verification](EVALUATION.md#phase-143--paired-offline-evaluation-verification) ·
 [Runbook](TECHNICAL_REFERENCE.md#paired-mock-evaluation)
 
@@ -835,3 +835,13 @@ passed. B1 remains open, and Phase 14.4 awaits approval.
   the existing runbook and evidence. Document database, corpus and configuration
   recovery separately. Use no active data, migrations, live inference, public
   deployment or Phase 14.5 work.
+
+### Phase 14.4 — Local closeout
+
+Built and verified `43f2d08`, rolled the isolated checkout back to `v0.1.0`, and
+restored and reverified `43f2d08`. All stages passed health, readiness and the
+browser smoke. The active checkout, data and release tag stayed in place. The
+runbook separates code rollback from database, corpus and configuration recovery.
+Phase 14.5 awaits approval.
+[Rehearsal evidence](EVALUATION.md#phase-144--local-release-and-rollback-rehearsal) ·
+[Release runbook](TECHNICAL_REFERENCE.md#local-release-and-rollback-rehearsal)

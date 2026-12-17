@@ -721,6 +721,59 @@ at the Analyst/chart agreement assertion:
 npm --prefix frontend run test:browser -- --negative-control
 ```
 
+### Local release and rollback rehearsal
+
+Create a separate checkout with `git worktree add --detach <new-path> <candidate>`.
+Record the candidate SHA, a known-good release SHA, the verifier revision and the
+dependency pins. If both revisions share runtime requirements and the frontend
+lockfile, copy the installed `backend/.venv` and `frontend/node_modules` to the new
+worktree on the same host. For different pins, use the matching
+[pinned install](../README.md#install-the-pinned-dependencies) in each isolated environment.
+Keep existing environment files, assets and data outside the rehearsal. Export
+`PLAYWRIGHT_MODULE` for the installed [browser tooling](#synthetic-browser-smoke),
+set `report_dir` to a new private directory outside the rehearsal checkout, and
+leave loopback port 4173 free.
+
+This example runs from the isolated worktree. The same browser verifier follows
+each checked-out revision's frontend, API and synthetic fixtures.
+
+```sh
+(
+  set -eu
+  candidate=$(git rev-parse '43f2d08^{commit}')
+  known_good=$(git rev-parse 'v0.1.0^{commit}')
+  verifier=$(git rev-parse 'ec66ab7^{commit}')
+  driver=frontend/node_modules/.release-smoke.mjs
+  git show "$verifier:frontend/scripts/check-browser.mjs" > "$driver"
+  unset GROQ_API_KEY LANGCHAIN_API_KEY LANGSMITH_API_KEY
+  export HF_HUB_OFFLINE=1 LOCAL_LIVE_INFERENCE_ENABLED=false
+  export LANGSMITH_TRACING=false LANGCHAIN_TRACING_V2=false
+  for stage in candidate rollback restored; do
+    test -z "$(git --no-optional-locks status --porcelain)"
+    revision=$candidate
+    if [ "$stage" = rollback ]; then revision=$known_good; fi
+    git switch --detach "$revision"
+    git rev-parse HEAD > "$report_dir/$stage.revision"
+    npm --prefix frontend run build > "$report_dir/$stage.build.log" 2>&1
+    node "$driver" > "$report_dir/$stage.browser.log" 2>&1
+  done
+)
+```
+
+A failure stops the sequence. Preserve the logs, confirm the fixture's Vite and
+FastAPI listeners have exited and its temporary directory is gone, then retry in
+a fresh report directory. Verify the restored SHA and the active checkout status
+before removing rehearsal-only files. The browser smoke uses Vite's development
+proxy and a synthetic readiness resource. The separate build checks compilation
+and bundling. [Rehearsal evidence](EVALUATION.md#phase-144--local-release-and-rollback-rehearsal)
+
+| Recovery scope | Procedure |
+| --- | --- |
+| Application code | Stop the affected application processes, select the recorded compatible revision and dependencies, rebuild, and restart on loopback. Preserve existing volumes and configuration. Run the health/readiness and browser checks, then use the corpus-backed [proxy smoke](#local-asset-and-evaluation-checks) before returning a corpus-backed app to use. |
+| Database | Check the applied migration ledger against the target code. A schema mismatch blocks a code-only rollback. Verify a private backup by restoring it to a disposable database before separately approving any restore of active data. [Migration contract](#migrate-and-import) |
+| Corpus | Identify the last verified source snapshots and embedding fingerprint. Verify their hashes and provenance, then deliberately reactivate the matching retained corpus through the import path. Validate database readback and readiness against the original snapshots. [Import and activation](#migrate-and-import) |
+| Configuration | Recover the reviewed local settings from a trusted copy, check process overrides and compatible database roles, and start with inference disabled. Handle database password rotation separately from changes to the environment file. [Local configuration](#configure-and-start) |
+
 ### Local asset and evaluation checks
 
 With the pinned model and tokenizer already present, run

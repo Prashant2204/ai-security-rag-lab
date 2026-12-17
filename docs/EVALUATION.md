@@ -3050,6 +3050,38 @@ The rehearsal verifies scheduling, scoring and report accounting with scripts.
 It leaves real model variability, provider latency, quota and answer quality open.
 [Runbook](TECHNICAL_REFERENCE.md#paired-mock-evaluation) · [Open evaluation coverage](../BACKLOG.md#b7--evaluation-coverage-and-operational-variability)
 
+## Phase 14.4 — Local release and rollback rehearsal
+
+The isolated worktree used the same verifier at `ec66ab7` throughout. The approved
+Phase 14.3 candidate and `v0.1.0` have identical serving code, browser fixture inputs,
+runtime requirements, frontend lockfile and database migrations. All three builds
+produced identical SHA-256 manifests for their three output files.
+
+| Stage | Checked-out revision | Build | Proxy health and readiness | Chrome smoke | Snapshot p95 (30 reads) |
+| --- | --- | --- | --- | --- | ---: |
+| Candidate | `43f2d08` | Pass | 200 / 200 | Pass | 6.57 ms |
+| Known-good rollback | `v0.1.0` at `1aee055` | Pass | 200 / 200 | Pass | 4.55 ms |
+| Restored candidate | `43f2d08` | Pass | 200 / 200 | Pass | 5.52 ms |
+
+Readiness reported `generation_enabled: false` throughout. Chrome passed Advisor
+citation and reset, Live snapshot publication, and dashboard–Analyst agreement
+with zero external page requests. The Advisor and Analyst used synthetic
+transports. Both listeners stopped and the fixture directory was removed after
+each stage. The negative control expected 99 ms from the Analyst against the
+fixture's 42 ms. It failed the verifier and passed the same cleanup checks.
+The active checkout SHA and status and the release tag
+matched before and after the rehearsal.
+
+The run used macOS 26.5.2 arm64, Python 3.12.3, Node 24.22.2, Chrome 159 and installed
+Playwright 1.62.1. The offline cache could not supply Playwright 1.58.2. Ruff,
+the verifier syntax check and all 62 frontend unit tests passed.
+
+The browser tested Vite's development proxy with in-memory fixtures. These
+results establish code switching and restart checks for the selected revisions.
+They leave schema downgrade, production bundle serving, and database, corpus and
+configuration recovery untested.
+[Release and recovery runbook](TECHNICAL_REFERENCE.md#local-release-and-rollback-rehearsal)
+
 ## Artifact and historical documentation map
 
 The following paths are **private local evidence**, not distribution links or current
@@ -3064,6 +3096,7 @@ reproduction requires their recorded code/environment and separate live approval
 | Phase 13.5 local evidence | `data/evaluation/phase13-5.kjZTXLZ1/`. Revision-bound summary, check logs, paired adapters and measurements, and private replay results. `pre-fix/` preserves the initial resource comparisons and the failed adapter launch. |
 | Phase 14.2 local B1 evidence | `data/evaluation/phase14-2.7h1cyd3_/`. Frozen cases and lock, socket-denied replay wrapper, both reports, rejected patch, gate report and artifact hashes in `evidence.json`. Baseline revision `6b6d0cf`. |
 | Phase 14.3 paired mock evidence | `data/evaluation/phase14-3.56yq1u79/`. Default, repeated and budget-stop reports include input digests. Companion stderr files record the clean checkout identity. |
+| Phase 14.4 local release evidence | `data/evaluation/phase14-4.PTHklnFP/`. Revision and verifier hashes, build manifests, browser logs, negative control, cleanup checks and active-checkout identity. |
 | Frozen retrieval labels and pilot | `backend/evaluation/retrieval-v1.json`, `backend/evaluation/phase7-1.json`; production evaluator in `backend/app/embeddings/evaluation.py`; original baseline milestone `03d44ca` |
 | Frozen baseline report | `data/retrieval/evaluation-v1.json`; keep new outputs under different ignored names. SQL/memory milestone `388aafa`; full baseline methodology at [7afab22](https://github.com/Prashant2204/ai-security-rag-lab/blob/7afab22/backend/evaluation/README.md) |
 | Phase 3.5 initial failed case | `data/evaluation/phase3-5/case-1/`: attempt/audit/assessment and source/attribution ledger; no verified-result file or rejected output |
