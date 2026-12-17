@@ -818,3 +818,20 @@ accounting with zero provider calls. Ruff and the socket-denied backend suite
 passed. B1 remains open, and Phase 14.4 awaits approval.
 [Paired verification](EVALUATION.md#phase-143--paired-offline-evaluation-verification) ·
 [Runbook](TECHNICAL_REFERENCE.md#paired-mock-evaluation)
+
+### Phase 14.4 — Task specification
+
+- **Goal.** Rehearse a local code release, rollback and restoration with the
+  approved Phase 14.3 candidate `43f2d08` and known-good tag `v0.1.0`.
+- **Scope.** Use a separate Git worktree, compatible installed pins and the same
+  synthetic browser verifier at each revision. Make health and readiness
+  explicit through the loopback proxy. Build the frontend separately at each stage.
+- **Acceptance.** Record the exact revision and build result for candidate →
+  known-good → candidate. At each stage require HTTP 200 for `/health` and
+  `/ready`, disabled live generation, a passing Chrome smoke and zero external
+  page requests. Stop on failure, retain its log, and verify fixture cleanup and
+  the active checkout identity afterward.
+- **Exclusions and change budget.** One small smoke check change and updates to
+  the existing runbook and evidence. Document database, corpus and configuration
+  recovery separately. Use no active data, migrations, live inference, public
+  deployment or Phase 14.5 work.
