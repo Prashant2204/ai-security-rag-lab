@@ -141,6 +141,9 @@ turn. A paired suite-wide comparison and a RAG/non-RAG comparison remain open.
 The older proposed 50-case evaluation and 95%/98% targets remain historical proposals.
 Any broader run needs its own cases, acceptance definitions and approved
 provider, source and quota scope. Use the existing deterministic and manual methods.
+Phase 14.3 rehearsed budgeted paired Judge comparisons using frozen scripts.
+Live generation variability remains open.
+[Paired rehearsal](docs/EVALUATION.md#phase-143--paired-offline-evaluation-verification)
 
 Assess token/latency variability, provider errors, context costs and shared-quota failure
 behaviour if justified by a concrete need. Phase 11 retained early cooldown,

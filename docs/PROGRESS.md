@@ -18,6 +18,9 @@ acceptance remain open.
 [Post-merge Ubuntu CI](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48896897688) ·
 [Security boundaries and limitations](SECURITY.md)
 
+Phase 14.3 is complete on the local development branch.
+[Phase 14.3 closeout](#phase-143--local-closeout)
+
 Current architecture, operations and permissions are owned by
 [SYSTEM_DESIGN](SYSTEM_DESIGN.md), [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md),
 [SECURITY](SECURITY.md) and [SOURCES](SOURCES.md). All unresolved work and future
@@ -806,3 +809,12 @@ asset and database skips.
 - **Exclusions and change budget.** One offline runner, synthetic fixtures and
   focused tests. Reuse existing dependencies and owning documents. Live inference,
   serving changes, Judge recalibration and Phase 14.4 are out of scope.
+
+### Phase 14.3 — Local closeout
+
+The offline launcher now supports matched Judge replays, with one run per arm by
+default. The deterministic and variable fixtures verified reporting and stop
+accounting with zero provider calls. Ruff and the socket-denied backend suite
+passed. B1 remains open, and Phase 14.4 awaits approval.
+[Paired verification](EVALUATION.md#phase-143--paired-offline-evaluation-verification) ·
+[Runbook](TECHNICAL_REFERENCE.md#paired-mock-evaluation)

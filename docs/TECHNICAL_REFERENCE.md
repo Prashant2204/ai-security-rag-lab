@@ -735,11 +735,11 @@ checks separately from retrieval metrics and live answer effectiveness.
 
 ### Offline evaluation replay
 
-From the repository root, use `npm --silent run eval:offline` with `baseline` or
-`judge` and the existing evaluator flags. The launcher uses the pinned backend
-environment, disables generation and tracing, and records the checkout SHA and
-working-tree status on stderr. Create a private output directory before either
-replay and save stderr with the report to preserve that identity.
+From the repository root, use `npm --silent run eval:offline` with `baseline`,
+`judge` or `paired`. The launcher uses the pinned backend environment, disables
+generation and tracing, and records the checkout SHA and working-tree status on
+stderr. Create a private output directory before each replay and save stderr with
+the report to preserve that identity.
 
 ```sh
 report_dir=$(mktemp -d "$PWD/data/evaluation/replay.XXXXXXXX")
@@ -777,6 +777,43 @@ printf '%s  %s\n' "$reference_sha" "$reference" "$assessments_sha" "$assessments
 Keep replay inputs and reports under ignored `data/evaluation/` directories.
 Judge replay checks the recorded grades against the frozen rubric. Live answer
 quality and independent rubric adjudication require separate evidence.
+
+### Paired mock evaluation
+
+Use the tracked synthetic fixtures to rehearse repeated Judge comparisons. Run
+from the repository root with a fresh `report_dir` as above. Omit `--repetitions`
+for one run per arm.
+
+```sh
+fixtures="$PWD/backend/tests/fixtures"
+npm --silent run eval:offline -- paired \
+  --reference "$fixtures/paired-reference.json" \
+  --sha256 5018fb1f26be322e2fa8c2f991772b315af9b5f85da6222ccafc83c1ed93ce1c \
+  --script "$fixtures/paired-script.json" \
+  --script-sha256 dba06efa80636bd13e71839a93cbac0cf782d492f3d0bf868c6de4d6324ee6af \
+  --repetitions 3 > "$report_dir/paired.json" 2> "$report_dir/paired.stderr"
+```
+
+For a new replay, freeze both input digests first. The script binds to one Judge
+reference digest and maps every verified case ID to steps in each arm. Supply one
+reusable step or one step per planned repeat. Assessment steps use the same packet
+digest in both arms. Steps can include simulated token usage, delay or failure.
+
+The runner executes serially and alternates the first arm between repeats. The
+ceilings are eight repeats, 64 attempted slots and 48,000 tokens each for mock
+reservations and reported usage. Use `--max-attempts`, `--max-reserved-tokens` and
+`--max-reported-tokens` to tighten each budget. `--deadline-ms` defaults to 10,000
+and accepts up to 30,000. It covers the scheduled run and can cancel a pending
+mock delay. Invalid plans are rejected before execution. A stop returns exit status
+1 with completed, failed and unexecuted slots preserved. The runner has zero
+retries and uses only frozen scripts.
+
+The report includes claim and rubric matches for each valid slot. Consistency
+compares normalized assessments within an arm and is unknown until it has two
+valid results. Disagreements compare pairs with two valid results. Ineligible
+reference cases remain visible. Missing usage stays unknown and the aggregate is a
+lower bound from available fields. Latency measures local replay and scoring.
+[Verification results](EVALUATION.md#phase-143--paired-offline-evaluation-verification)
 
 ### Failure-to-regression workflow
 

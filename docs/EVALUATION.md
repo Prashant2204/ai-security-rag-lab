@@ -3021,6 +3021,35 @@ evidence. The serving baseline was retained. The controls are previously frozen
 regression cases. These offline results do not establish changed Advisor answers
 or coverage of equivalent unlabelled passages. [Matched replay procedure](TECHNICAL_REFERENCE.md#failure-to-regression-workflow)
 
+## Phase 14.3 — Paired offline evaluation verification
+
+The public offline command ran at clean revision `47f7cb7` with the tracked synthetic
+reference and script. Both arms used the same reference cases, packet digests and
+Judge scoring. The fixture has one deterministic case, one scripted variable case
+and one unavailable case. The latter was visible and ineligible in every report.
+
+| Run | Valid pairs | Valid / failed / unexecuted slots | Disagreements | Mock reserved / known reported tokens |
+| --- | ---: | --- | --- | --- |
+| Default, one repeat | 2 | 4 / 0 / 0 | 0 | 512 / 200 |
+| Three repeats | 6 | 12 / 0 / 0 | Variable case, repeat 2 | 1,536 / at least 510 |
+| 300-token reported cap | 1 | 3 / 0 / 1 | 0 among valid pairs | 256 / 100 |
+
+The deterministic case and variable baseline held the same normalized assessments
+over three repeats. The variable candidate had two distinct outcomes. On repeat 2
+its claim match was 0/1, compared with 1/1 for the baseline. Five of six mock
+dispatches supplied usage. Local replay latency across the three runs ranged from
+0.037 to 0.223 ms per started slot. The 300-token run exited with
+`reported_budget_exhausted` before starting the final slot. All three reports
+recorded zero network attempts and zero provider calls.
+
+Ruff and the launcher syntax check passed. The socket-denied backend suite passed
+1,022 tests with 64 expected PostgreSQL and pinned asset skips. Its 21 paired
+regression tests cover input drift, invalid assessments and usage, rate limits,
+deadline, network denial, and accounting for failed and unexecuted slots.
+The rehearsal verifies scheduling, scoring and report accounting with scripts.
+It leaves real model variability, provider latency, quota and answer quality open.
+[Runbook](TECHNICAL_REFERENCE.md#paired-mock-evaluation) · [Open evaluation coverage](../BACKLOG.md#b7--evaluation-coverage-and-operational-variability)
+
 ## Artifact and historical documentation map
 
 The following paths are **private local evidence**, not distribution links or current
@@ -3034,6 +3063,7 @@ reproduction requires their recorded code/environment and separate live approval
 | --- | --- |
 | Phase 13.5 local evidence | `data/evaluation/phase13-5.kjZTXLZ1/`. Revision-bound summary, check logs, paired adapters and measurements, and private replay results. `pre-fix/` preserves the initial resource comparisons and the failed adapter launch. |
 | Phase 14.2 local B1 evidence | `data/evaluation/phase14-2.7h1cyd3_/`. Frozen cases and lock, socket-denied replay wrapper, both reports, rejected patch, gate report and artifact hashes in `evidence.json`. Baseline revision `6b6d0cf`. |
+| Phase 14.3 paired mock evidence | `data/evaluation/phase14-3.56yq1u79/`. Default, repeated and budget-stop reports include input digests. Companion stderr files record the clean checkout identity. |
 | Frozen retrieval labels and pilot | `backend/evaluation/retrieval-v1.json`, `backend/evaluation/phase7-1.json`; production evaluator in `backend/app/embeddings/evaluation.py`; original baseline milestone `03d44ca` |
 | Frozen baseline report | `data/retrieval/evaluation-v1.json`; keep new outputs under different ignored names. SQL/memory milestone `388aafa`; full baseline methodology at [7afab22](https://github.com/Prashant2204/ai-security-rag-lab/blob/7afab22/backend/evaluation/README.md) |
 | Phase 3.5 initial failed case | `data/evaluation/phase3-5/case-1/`: attempt/audit/assessment and source/attribution ledger; no verified-result file or rejected output |
