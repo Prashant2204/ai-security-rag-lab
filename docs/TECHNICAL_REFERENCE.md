@@ -661,7 +661,9 @@ The job summary binds the evidence to the exact checked-out Git SHA. It records
 setup, test and build outcomes, aggregate JUnit counts, expected skip reasons and
 SHA-256 digests of the tracked pins and benchmark inputs. A skipped step with
 no report shows counts as unavailable. A passing test step must have usable
-counts. Raw JUnit stays on the runner. Run Chrome and private replays locally.
+counts. The pinned development-only XML parser rejects DTDs and entities. If it
+cannot load, the summary still reports step outcomes with JUnit counts unavailable.
+Raw JUnit stays on the runner. Run Chrome and private replays locally.
 [Phase 13.3 verification](EVALUATION.md#phase-133--continuous-verification-and-replay)
 
 On Ubuntu and macOS, extraction tests need `/bin/ps` to read child-process RSS. If a

@@ -6,5 +6,8 @@ pluggy==1.7.0
 Pygments==2.21.0
 pytest==9.2.0
 
+# CI JUnit summary parser.
+defusedxml==0.7.1
+
 # Local linting.
 ruff==0.17.7
