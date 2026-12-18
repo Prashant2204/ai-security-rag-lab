@@ -341,24 +341,23 @@ the last valid file on write failure.
 
 ## B18 — Dependency advisory maintenance
 
-**Status: residual risks accepted for the restricted local release on 2026-12-11.**
-The maintainer approved the 17-finding review and retained the scanned pins.
+**Status: P1 locally verified on 2026-12-18; 13 advisory groups remain.**
+The maintainer accepted the original 17-group residual-risk review on
+2026-12-11. P1 removes the four `orjson` groups from the candidate pins.
 Serving remains loopback-only under the trusted local operator, with the exact
 hash-verified BGE bundle, no user-supplied model or checkpoint, and LangSmith
 tracing disabled. Reassess applicability before changing any of those boundaries.
 [Trust model](docs/SECURITY.md#trust-model) ·
 [Phase 13.4 baseline](docs/EVALUATION.md#phase-134--security-scanning-and-advisory-baseline)
 
-1. **First maintenance priority — remove transitive `orjson`.** There is no
-   verified upstream `orjson` release with fixes for the four matched groups.
-   Normal serving uses other JSON paths and suppresses LangSmith tracing.
-   Evaluate LangSmith **0.16.11** or a compatible maintained successor that
-   removes `orjson`. The 0.16.11 release replaces it with `meteorjson`, which
-   has a security maintenance commitment through 2027-05-31. In a separately
-   approved change, check a clean pinned install, confirm `orjson` is absent,
-   and run the existing offline provider, trace suppression and isolated
-   SDK checks. Review the long-term serializer before the fork's support ends.
+1. **P1 — completed locally.** The candidate pins LangSmith **0.16.11** and
+   `meteorjson==3.13.0`. The isolated SDK also required `orjson`, so its
+   checksum-pinned **0.4.16** migration was included. Both candidate environments
+   passed their dependency and offline checks with `orjson` absent. Review the
+   long-term serializer before the fork's support ends on 2027-05-31.
+   [P1 verification](docs/EVALUATION.md#p1-serializer-migration-verification) ·
    [LangSmith release](https://github.com/langchain-ai/langsmith-python/releases/tag/v0.16.11) ·
+   [SDK serializer fix](https://github.com/langchain-ai/langgraph/pull/10101) ·
    [Fork support window](https://pypi.org/project/meteorjson/)
 2. **Model-loader defense in depth.** The current Sentence Transformers loader
    relies on the mandatory model lock and on the operator protecting the files

@@ -650,6 +650,13 @@ npm --prefix frontend test
 npm --prefix frontend run build
 ```
 
+When migrating an existing backend virtual environment to the P1 serializer pins,
+install the new pins first, then run `backend/.venv/bin/python -m pip uninstall -y orjson`
+and `backend/.venv/bin/python -m pip check`. A fresh pinned environment contains
+no `orjson`. For new isolated SDK rehearsals, install the current backend and
+experiment pins in a separate environment. Preserve recorded historical environments
+and reports for reproduction.
+
 The required Python tests use synthetic fixtures and mocked providers with
 outbound sockets denied. Tests that require PostgreSQL, pinned BGE weights or the
 pinned generation tokenizer report those reasons as expected skips. Unexpected
