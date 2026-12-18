@@ -780,6 +780,15 @@ verification remains pending.
 [Verification evidence](EVALUATION.md#p1-serializer-migration-verification) ·
 [Remaining maintenance](../BACKLOG.md#b18--dependency-advisory-maintenance)
 
+The local review follow-up updated both rehearsal commands to use a fresh isolated
+environment with current backend and checksum-pinned experiment dependencies.
+All documented commands were exercised. Dependency and `orjson` absence checks
+passed, LangGraph matched all 12 fixtures within its latency gate, LangSmith
+captured 12 traces and 56 local records, and nine offline tests passed. Neither
+rehearsal attempted network access. The historical Phase 12.4 directory metadata
+matched before and after the check. The new verification environment was removed.
+[Current rehearsal setup](TECHNICAL_REFERENCE.md#isolated-langgraph-experiment)
+
 ## Phase 14 — Local development feedback and AI quality
 
 Direction approved on 2026-12-16. The maintainer approved the subphases in
