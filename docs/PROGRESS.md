@@ -730,6 +730,33 @@ setup and the historical performance measurements.
 [Hosted macOS baseline](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48875464435/job/150302863211) ·
 [Ubuntu parity run](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48880007390/job/150318757531)
 
+### CI JUnit parser hardening — task specification
+
+- **Goal and scope.** Address the Semgrep XML parsing finding in the offline
+  CI summary with a pinned development-only parser. Preserve report counts,
+  private output boundaries and summary behavior after dependency failures.
+- **Acceptance.** Reject DTDs and entities, keep unavailable-report handling
+  fail-closed for passing test steps, and produce setup and test outcomes even
+  when the parser cannot be imported. Run the focused regression tests, lint,
+  dependency verification and the original Semgrep rule without suppression.
+- **Change budget.** One summary script, one development pin, focused tests and
+  a maintenance record and runbook note. Serving and remote Git operations are
+  outside scope.
+
+Verified locally on 2026-12-18 from `6357334`. The CI summary now uses
+`defusedxml==0.7.1` and rejects DTDs before processing report content. A missing
+parser preserves setup and test outcomes and fails the summary for a passing
+test step with unavailable counts. The 12 focused tests, Ruff, pinned install
+and `pip check` passed. The full offline suite passed 1,038 backend tests with
+64 expected skips, 62 frontend tests and the build. Both generated JUnit reports
+produced the expected counts and skip categories with the hardened parser.
+Semgrep 1.189.0 ran the original XML rule with suppression disabled and reduced
+the finding count from one to zero. OSV-Scanner 2.7.1 returned the same 17
+advisory groups across the same four packages for the baseline and candidate
+development manifests, with no findings for the new pin. Existing advisory
+maintenance and hosted verification remain open.
+[CI summary contract](TECHNICAL_REFERENCE.md#required-offline-checks)
+
 ## Phase 14 — Local development feedback and AI quality
 
 Direction approved on 2026-12-16. The maintainer approved the subphases in

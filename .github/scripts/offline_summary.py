@@ -4,9 +4,9 @@ import hashlib
 import os
 import subprocess
 import sys
-import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
+from xml.etree.ElementTree import ParseError
 
 
 OUTCOMES = {
@@ -32,9 +32,12 @@ TRACKED_INPUTS = (
 
 
 def read_report(path):
+    # Keep the summary available even when CI dependency installation fails.
+    from defusedxml.ElementTree import parse
+
     counts = dict.fromkeys(("passed", "failed", "errors", "skipped"), 0)
     reasons = Counter()
-    root = ET.parse(path).getroot()
+    root = parse(path, forbid_dtd=True, forbid_entities=True, forbid_external=True).getroot()
     if root.tag not in {"testsuite", "testsuites"}:
         raise ValueError("Invalid JUnit root")
     for case in root.iter("testcase"):
@@ -60,7 +63,7 @@ def summarize_tests(label, outcome, report):
     status = OUTCOMES.get(outcome, "Unavailable")
     try:
         counts, reasons = read_report(report)
-    except (OSError, ET.ParseError, ValueError):
+    except (ImportError, OSError, ParseError, ValueError):
         print(f"- {label} — {status}. JUnit counts unavailable.")
         return outcome != "success"
 
