@@ -341,42 +341,24 @@ the last valid file on write failure.
 
 ## B18 — Dependency advisory maintenance
 
-**Status: P1 locally verified on 2026-12-18; 13 advisory groups remain.**
-The maintainer accepted the original 17-group residual-risk review on
-2026-12-11. P1 removes the four `orjson` groups from the candidate pins.
-Serving remains loopback-only under the trusted local operator, with the exact
-hash-verified BGE bundle, no user-supplied model or checkpoint, and LangSmith
-tracing disabled. Reassess applicability before changing any of those boundaries.
-[Trust model](docs/SECURITY.md#trust-model) ·
-[Phase 13.4 baseline](docs/EVALUATION.md#phase-134--security-scanning-and-advisory-baseline)
+**Status: P1 merged; P2/P3 locally verified on 2026-12-20.**
+The original 17 OSV advisory groups have cleared the manifest scans after the
+serializer and model-stack migrations. Four serializer fixes and ten model-stack
+fixes have upstream confirmation. Three groups remain open for conservative
+tracking because a fixed release has not been confirmed:
 
-1. **P1 — completed locally.** The candidate pins LangSmith **0.16.11** and
-   `meteorjson==3.13.0`. The isolated SDK also required `orjson`, so its
-   checksum-pinned **0.4.16** migration was included. Both candidate environments
-   passed their dependency and offline checks with `orjson` absent. Review the
-   long-term serializer before the fork's support ends on 2027-05-31.
-   [P1 verification](docs/EVALUATION.md#p1-serializer-migration-verification) ·
-   [LangSmith release](https://github.com/langchain-ai/langsmith-python/releases/tag/v0.16.11) ·
-   [SDK serializer fix](https://github.com/langchain-ai/langgraph/pull/10101) ·
-   [Fork support window](https://pypi.org/project/meteorjson/)
-2. **Model-loader defense in depth.** The current Sentence Transformers loader
-   relies on the mandatory model lock and on the operator protecting the files
-   through startup. Version **5.6.0** warns about implicit local-code trust.
-   **6.0.0** enforces the trust check. The upgrade needs compatible Transformers,
-   Hub, Tokenizers and LangChain wrapper pins. Check CPU wheels and wrapper
-   compatibility, rebuild and import vectors for the changed embedding
-   fingerprint, and repeat the existing offline token, retrieval and resource
-   gates before accepting a candidate. Keep exact-file verification in place.
-   [5.6.0 warning](https://github.com/huggingface/sentence-transformers/releases/tag/v5.6.0#deprecation-loading-local-custom-code-without-trust_remote_code-3807) ·
-   [6.0.0 enforcement](https://github.com/huggingface/sentence-transformers/commit/626eb60)
-3. **Routine model-stack maintenance.** The other 12 findings involve checkpoint
-   and PT2 loading, unused RNN and JIT paths, or Transformers conversion, training,
-   export and model-specific paths outside the fixed BGE encoder. Confirm each
-   advisory against a candidate and rerun the pin scan. Keep PT2 deserialization,
-   GLM4 weight loading and X-CLIP conversion open until upstream fixed releases
-   are confirmed. Lookup results with an affected upper bound alone do not
-   establish a fix. Transformers **5.17.0** contains the custom-generation
-   download fix. [PT2 record](https://osv.dev/vulnerability/PYSEC-2026-139) ·
-   [GLM4 record](https://osv.dev/vulnerability/PYSEC-2025-218) ·
-   [X-CLIP record](https://osv.dev/vulnerability/PYSEC-2025-217) ·
-   [Custom-generation fix](https://github.com/huggingface/transformers/commit/cbc1651)
+| Residual group | Disposition |
+| --- | --- |
+| [PYSEC-2026-139](https://osv.dev/vulnerability/PYSEC-2026-139) · PT2 deserialization | PyTorch 2.13.0 retains pickle-loading paths; the [proposed fix](https://github.com/pytorch/pytorch/pull/176791) was closed without merging. |
+| [PYSEC-2025-217](https://osv.dev/vulnerability/PYSEC-2025-217) · X-CLIP conversion | Reassess when the vendor confirms a fixed release. |
+| [PYSEC-2025-218](https://osv.dev/vulnerability/PYSEC-2025-218) · GLM4 weight loading | Reassess when the vendor confirms a fixed release. |
+
+These paths are outside the fixed, hash-verified local BGE encoder's serving
+scope. Retain the local-operator trust boundary, safetensors-only assets and
+explicit remote-code denial. Reassess before accepting model uploads, checkpoints,
+conversion or export workloads. Review the long-term serializer before the
+meteorjson support window ends on 2027-05-31.
+[Trust model](docs/SECURITY.md#trust-model) ·
+[P1 verification](docs/EVALUATION.md#p1-serializer-migration-verification) ·
+[P2/P3 advisory and verification evidence](docs/EVALUATION.md#p2p3-model-stack-maintenance-verification) ·
+[Fork support window](https://pypi.org/project/meteorjson/)

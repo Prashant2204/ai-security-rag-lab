@@ -175,7 +175,7 @@ After acquisition, run offline preflight:
 python -m app.embeddings preflight
 ```
 
-This reads and validates the existing manifest-approved extraction/chunk snapshots without modifying them or regenerating chunks. It counts the complete assembled chunk text with the model's tokenizer, special tokens included. Input preparation matches the pinned LangChain/Sentence Transformers path: newline replacement, whitespace stripping and configured lowercasing. Query counting includes the BGE instruction. An inference-time guard verifies actual unpadded token IDs and rejects overflow or mismatches before the model forward pass. The limit is 512 tokens; no input is silently truncated or skipped.
+This reads and validates the existing manifest-approved extraction/chunk snapshots without modifying them or regenerating chunks. It counts the complete assembled chunk text with the model's tokenizer, special tokens included. Input preparation uses newline replacement, whitespace stripping and configured lowercasing. Query counting includes the BGE instruction. With Sentence Transformers 6, the guard applies the established whole-string normalization in `preprocess`, verifies actual unpadded token IDs and rejects overflow or mismatches before the model forward pass. The limit is 512 tokens; no input is silently truncated or skipped.
 
 The command also runs one synthetic batch of eight 512-token inputs to check CPU inference and report process memory. It does not generate or persist corpus embeddings. The full per-chunk report is written to ignored `data/embedding-preflight/report.json`; it includes snapshot/model hashes, runtime versions, token counts, overflowing IDs/pages and resource measurements. Exit codes: `0` all chunks fit, `2` completed preflight with overflow, `1` validation/setup/write failure. The current corpus returns exit `0` after verified TOC preprocessing.
 
@@ -633,12 +633,12 @@ See [CI configuration](../.github/workflows/ci.yml) and [recorded results](PROGR
 
 For local Ubuntu x64 verification, run this from the repository root after
 creating `backend/.venv` and before installing `requirements-dev.txt`. The official
-CPU build satisfies the same `torch==2.9.0` pin. The CI job checks the installed
+CPU build satisfies the same `torch==2.13.0` pin. The CI job checks the installed
 build and runs `pip check`.
 
 ```sh
 backend/.venv/bin/python -m pip install --only-binary=:all: --no-deps \
-  --index-url https://download.pytorch.org/whl/cpu 'torch==2.9.0+cpu'
+  'https://download-r2.pytorch.org/whl/cpu/torch-2.13.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl#sha256=4ca4a9394b0c771238a4f73590fdbbc4debad85ed0fa63d026ae1b085da7d6e2'
 ```
 
 After completing the [pinned dependency install](../README.md#install-the-pinned-dependencies),

@@ -142,16 +142,16 @@ def test_real_transformed_text_matches_langchain_and_transformer_input(toc_snaps
         captured_texts.extend(texts)
         return original_embed(instance, texts)
 
-    def capture(module, args, kwargs):
+    original_forward = real_model._transformer.auto_model.forward
+
+    def capture(*args, **kwargs):
         captured_ids.extend(row[mask.bool()].tolist() for row, mask in
                             zip(kwargs["input_ids"], kwargs["attention_mask"], strict=True))
+        return original_forward(*args, **kwargs)
 
     monkeypatch.setattr(type(real_model._hf), "embed_documents", spy)
-    handle = real_model._transformer.auto_model.register_forward_pre_hook(capture, with_kwargs=True)
-    try:
-        vectors = real_model.embed_documents([view.text for view in views])
-    finally:
-        handle.remove()
+    monkeypatch.setattr(real_model._transformer.auto_model, "forward", capture)
+    vectors = real_model.embed_documents([view.text for view in views])
     assert len(vectors) == len(chunks)
     assert captured_texts == expected_texts
     assert sorted(captured_ids) == sorted(expected_ids)
