@@ -237,28 +237,28 @@ def test_real_cpu_configuration(real_model):
     assert real_model._model.device.type == "cpu"
     assert real_model._hf.encode_kwargs["batch_size"] == BATCH_SIZE == 8
     assert real_model._model.max_seq_length == MAX_TOKENS == 512
-    assert real_model._model.get_sentence_embedding_dimension() == DIMENSIONS == 384
+    assert real_model._model.get_embedding_dimension() == DIMENSIONS == 384
     assert all(str(p.dtype) == "torch.float32" for p in real_model._model.parameters())
 
 
 @pytest.mark.parametrize("query", [False, True])
-def test_real_exact_tokens_match_forward_pass_with_unicode_newlines_and_padding(real_model, query):
+def test_real_exact_tokens_match_forward_pass_with_unicode_newlines_and_padding(real_model, query, monkeypatch):
     text = "  Héading\nLLM01:2025 / AC.1.2 — validate K and İ.\n漢字 [MASK]  "
     expected = real_model._token_ids(prepare_input(text, query=query))
     captured = []
 
-    def capture(module, args, kwargs):
+    original_forward = real_model._transformer.auto_model.forward
+
+    def capture(*args, **kwargs):
         captured.extend(row[mask.bool()].tolist() for row, mask in
                         zip(kwargs["input_ids"], kwargs["attention_mask"], strict=True))
+        return original_forward(*args, **kwargs)
 
-    handle = real_model._transformer.auto_model.register_forward_pre_hook(capture, with_kwargs=True)
-    try:
-        if query:
-            real_model.embed_query(text)
-        else:
-            real_model.embed_documents([text, "Short input"])
-    finally:
-        handle.remove()
+    monkeypatch.setattr(real_model._transformer.auto_model, "forward", capture)
+    if query:
+        real_model.embed_query(text)
+    else:
+        real_model.embed_documents([text, "Short input"])
     assert expected in captured
     assert real_model.token_count(text, query=query) == len(expected)
 
@@ -282,6 +282,8 @@ def test_real_512_accepted_513_rejected_before_inference(real_model, monkeypatch
     # Even bypassing the application precheck cannot silently truncate.
     with pytest.raises(EmbeddingError, match="^embedding_token_limit$"):
         real_model._hf.embed_documents([text + "security"])
+    with pytest.raises(EmbeddingError, match="^embedding_token_limit$"):
+        real_model._model.encode(["security"], prompt=text)
 
 
 def test_real_character_cap_does_not_imply_token_fit(real_model):

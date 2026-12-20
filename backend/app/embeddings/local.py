@@ -67,17 +67,20 @@ class LocalEmbeddings:
             if (self._model.max_seq_length != MAX_TOKENS
                     or self._tokenizer.model_max_length != MAX_TOKENS
                     or self._transformer.auto_model.config.max_position_embeddings != MAX_TOKENS
-                    or self._model.get_sentence_embedding_dimension() != DIMENSIONS
+                    or self._model.get_embedding_dimension() != DIMENSIONS
                     or self._model.device.type != "cpu"):
                 raise EmbeddingError("unexpected_model_configuration")
             self._model.eval()
-            original_tokenize = self._model.tokenize
+            original_preprocess = self._model.preprocess
 
-            def guarded_tokenize(texts, **kwargs):
+            def guarded_preprocess(inputs, prompt=None, **kwargs):
+                texts = [(prompt or "") + text for text in inputs]
                 expected = [self._token_ids(text) for text in texts]
                 if any(len(ids) > MAX_TOKENS for ids in expected):
                     raise EmbeddingError("embedding_token_limit")
-                features = original_tokenize(texts, **kwargs)
+                # ST 6 delegates case handling to the tokenizer. Apply the existing
+                # whole-string policy explicitly, including any prepended prompt.
+                features = original_preprocess([self._normalize(text) for text in texts], **kwargs)
                 for row, mask, ids in zip(features["input_ids"], features["attention_mask"],
                                           expected, strict=True):
                     if row[mask.bool()].tolist() != ids:
@@ -86,7 +89,7 @@ class LocalEmbeddings:
 
             # The guard sees the actual strings passed by SentenceTransformer.encode,
             # including any prompt. It rejects truncation before the forward pass.
-            self._model.tokenize = guarded_tokenize
+            self._model.preprocess = guarded_preprocess
         except EmbeddingError:
             raise
         except Exception:
@@ -100,13 +103,16 @@ class LocalEmbeddings:
     def configuration_fingerprint(self) -> str:
         return hashlib.sha256(canonical(self.configuration)).hexdigest()
 
-    def _token_ids(self, prepared: str) -> list[int]:
-        # Mirrors the pinned Sentence Transformers Transformer.tokenize preprocessing.
+    def _normalize(self, prepared: str) -> str:
         prepared = prepared.strip()
         if self._transformer.do_lower_case:
             prepared = prepared.lower()
+        return prepared
+
+    def _token_ids(self, prepared: str) -> list[int]:
+        # Preserve the verified text preprocessing and count without truncation.
         try:
-            return self._tokenizer(prepared, add_special_tokens=True,
+            return self._tokenizer(self._normalize(prepared), add_special_tokens=True,
                                    truncation=False, padding=False)["input_ids"]
         except Exception:
             raise EmbeddingError("embedding_tokenization_failed") from None

@@ -22,6 +22,13 @@ The maintainer approved the independent Phase 14 review and both findings are
 closed locally. Publication awaits authorization.
 [Phase 14.5 handoff](#phase-145--independent-review-handoff)
 
+P1 serializer maintenance merged on 2026-12-20 at `ae2b5a5` and passed
+post-merge CI. The subsequent combined P2/P3 model-stack maintenance cleared
+both dependency scans locally and retained the frozen retrieval results.
+[P1 merge](https://github.com/Prashant2204/ai-security-rag-lab/pull/14) ·
+[Model-stack verification](EVALUATION.md#p2p3-model-stack-maintenance-verification) ·
+[Residual advisory tracking](../BACKLOG.md#b18--dependency-advisory-maintenance)
+
 Current architecture, operations and permissions are owned by
 [SYSTEM_DESIGN](SYSTEM_DESIGN.md), [TECHNICAL_REFERENCE](TECHNICAL_REFERENCE.md),
 [SECURITY](SECURITY.md) and [SOURCES](SOURCES.md). All unresolved work and future
@@ -788,6 +795,34 @@ captured 12 traces and 56 local records, and nine offline tests passed. Neither
 rehearsal attempted network access. The historical Phase 12.4 directory metadata
 matched before and after the check. The new verification environment was removed.
 [Current rehearsal setup](TECHNICAL_REFERENCE.md#isolated-langgraph-experiment)
+
+### P2/P3 dependency security maintenance — task specification
+
+- **Goal.** Review the 13 remaining advisory groups and select the smallest
+  compatible model stack that contains verified upstream fixes.
+- **Acceptance.** Install and test the candidate in a fresh Python 3.12
+  environment before changing the serving pins. Preserve the exact token guard,
+  model lock and offline trust boundaries. Repeat the frozen retrieval benchmarks,
+  real asset and disposable PostgreSQL tests, lint, dependency checks and scans.
+- **Change budget.** Model-stack pins and their required transitives, the
+  Sentence Transformers preprocessing compatibility adjustment, focused tests,
+  the CPU wheel pin and maintenance guidance. Keep the prior environment and
+  corpus version available for rollback. Re-import only for a changed fingerprint.
+- **Stop conditions.** Require matching retrieval and citation evidence,
+  successful security controls and no new scanner findings. Escalate broader
+  compatibility changes or quality regressions. Hosted checks must pass before
+  merging. Live inference and historical artifact changes are excluded.
+
+The candidate passed the isolated installation, all 1,102 asset-backed tests
+and both frozen retrieval comparisons. The targeted Sentence Transformers 6
+preprocessing adjustment retains whole-string normalization and the final
+no-truncation guard. Ten upstream model-stack fixes were confirmed, with three
+groups retained for follow-up despite zero scanner findings.
+The new embedding fingerprint required a complete 912-vector corpus import;
+repeat import reused it and persisted retrieval matched the memory baseline.
+The old environment and prior corpus versions remain available for rollback.
+[Verification evidence](EVALUATION.md#p2p3-model-stack-maintenance-verification) ·
+[Residual disposition](../BACKLOG.md#b18--dependency-advisory-maintenance)
 
 ## Phase 14 — Local development feedback and AI quality
 

@@ -3158,6 +3158,56 @@ for both arms. Existing model-stack advisories, fork support review and hosted
 verification remain open. No live inference, hosted export or corpus re-import ran.
 [Maintenance status](../BACKLOG.md#b18--dependency-advisory-maintenance)
 
+## P2/P3 model-stack maintenance verification
+
+Reviewed on 2026-12-20 from P1's merged revision `ae2b5a5`. The isolated
+Python 3.12 candidate passed its pinned installation and `pip check` with
+Sentence Transformers 6.0.0, PyTorch 2.13.0 and Transformers 5.17.0. The
+minimum compatible wrapper, Hub and Tokenizers pins are 1.2.1, 1.5.0 and
+0.23.1 respectively. The model revision, verified assets, token policy,
+embedding dimensions, corpus sources and chunk snapshots are unchanged.
+
+| Advisory group | Verified upstream disposition |
+| --- | --- |
+| [CVE-2026-68770](https://github.com/advisories/GHSA-jhr6-gm9c-rqjv) | Sentence Transformers 6.0.0 enforces the local-code trust check; 5.6.0 introduced a warning. [Enforcement](https://github.com/huggingface/sentence-transformers/commit/626eb60) |
+| [CVE-2026-24747](https://github.com/advisories/GHSA-63cw-57p8-fm3p), [CVE-2025-2999](https://github.com/advisories/GHSA-vgrw-7cvw-pwgx), [CVE-2025-3001](https://github.com/advisories/GHSA-qfhq-4f3w-5fph), [CVE-2025-3000](https://github.com/advisories/GHSA-rrmf-rvhw-rf47) | PyTorch fixes at 2.10.0, 2.9.1, 2.10.0 and 2.13.0 respectively; the candidate covers all four. |
+| [CVE-2026-1839](https://github.com/advisories/GHSA-69w3-r845-3855), [CVE-2026-4372](https://github.com/advisories/GHSA-29pf-2h5f-8g72), [CVE-2026-5241](https://github.com/advisories/GHSA-fgcw-684q-jj6r), [CVE-2026-9856](https://github.com/advisories/GHSA-xrqw-3rrv-vx5w) | Transformers fixes at 5.0.0rc3, 5.3.0, 5.5.0 and 5.10.0 respectively. |
+| [CVE-2026-80047](https://github.com/advisories/GHSA-x9r9-c232-4q39) | Transformers 5.17.0 includes the [trust-before-download fix](https://github.com/huggingface/transformers/commit/cbc1651). |
+| [PYSEC-2026-139](https://osv.dev/vulnerability/PYSEC-2026-139), [PYSEC-2025-217](https://osv.dev/vulnerability/PYSEC-2025-217), [PYSEC-2025-218](https://osv.dev/vulnerability/PYSEC-2025-218) | No confirmed fixed release for PT2 deserialization, X-CLIP conversion or GLM4 weight loading. Track these three groups even though the affected ranges clear the scans. [Residual disposition](../BACKLOG.md#b18--dependency-advisory-maintenance) |
+
+The initial isolated model test exposed four failures. Sentence Transformers 6
+calls `preprocess` in place of `tokenize` during encoding and invokes the
+underlying model's forward method directly. Its tokenizer also handles uppercase
+special-token spellings differently from the established whole-string
+lowercasing policy. Moving the guard to the actual preprocessing path,
+explicitly applying the same normalization, and observing the actual forward
+method restored the original token checks. The prompt-inclusive overflow case
+also rejects before inference.
+
+| Local verification | Result |
+| --- | --- |
+| Isolated pinned install and Ruff | Passed |
+| Real embedding and preprocessing tests | 55 passed |
+| Socket-denied backend suite | 1,038 passed, 64 expected skips |
+| Complete asset-backed backend suite, disposable PostgreSQL | 1,102 passed, zero skips |
+| Frontend tests, type checking and build | 62 passed, build passed |
+| Frozen 40-question retrieval-v1 comparison | Same results and source spans for all 200 ranked passages, 200/200 valid provenance; held-out Hit@5 and Recall@5 both 14/15, MRR@5 0.6333 in both arms |
+| Frozen Phase 9.1 replay, 14 cases in each scope | Identical deterministic digests, ranked evidence, packed spans, token reservations and guard outcomes; 93 verified packed passages in the interactive scope; zero provider calls |
+| Persisted corpus import and retrieval | Five documents, 912 regenerated vectors for the changed fingerprint; repeated import reused the corpus. PostgreSQL retrieval matched all 40 baseline questions and their 200 ranked source spans. |
+| OSV-Scanner 2.7.1 | 13 distinct groups to zero across runtime, development, isolated SDK and npm manifests; zero new groups |
+| Trivy 0.77.0 | 10 findings to zero using the same advisory DB with `--include-dev-deps`; automatic discovery recognized the runtime Python and npm manifests. Expanded copies covering development and isolated SDK pins also returned 10 to zero. |
+
+These are offline retrieval, citation provenance and security-control results.
+The benchmark does not establish semantic correctness of new live answers.
+Historical evaluation reports retain their original environment and corpus
+identities. The changed embedding fingerprint required a new persisted corpus
+version. The previous 912-vector version and earlier corpus versions remain
+stored. The former serving environment and exact baseline pins are preserved in
+private local maintenance evidence. Restoring the matching code and environment
+allows the previous verified corpus to be reactivated using the normal import.
+[Maintenance status](../BACKLOG.md#b18--dependency-advisory-maintenance) ·
+[Import and rollback contract](TECHNICAL_REFERENCE.md#migrate-and-import)
+
 ## Artifact and historical documentation map
 
 The following paths are **private local evidence**, not distribution links or current
