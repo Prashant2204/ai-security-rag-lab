@@ -2859,8 +2859,8 @@ dispositions below use the repository's local code and component boundaries.
 
 Before accepting a model-stack change, verify the model assets, run the pinned
 offline baseline and regressions, and compare the results with the stored
-evidence. All dependency pins remain at the scanned versions. Findings and
-fix metadata may change as sources update. The scans cover Git patches and
+evidence. All dependency pins remained at the scanned versions at that checkpoint.
+Findings and fix metadata may change as sources update. The scans cover Git patches and
 known package advisories. They provide no runtime reachability proof or
 coverage of arbitrary credentials, Git LFS contents, container or OS packages.
 [Scan procedure](TECHNICAL_REFERENCE.md#pr-security-scans) ·
@@ -3128,6 +3128,35 @@ all-ineligible reports apart from local timings. They recorded zero provider
 calls and network attempts.
 All eight frozen B1 artifact hashes matched again. The serving code, dependency
 pins, and browser verifier are identical to the reviewed revision.
+
+## P1 serializer migration verification
+
+Verified locally on 2026-12-18 from `171880f`. A fresh Python 3.12 environment
+installed the complete development pins and passed `pip check` with LangSmith
+0.16.11 and meteorjson 3.13.0. Both the installed distribution and import checks
+confirmed `orjson` was absent. The active backend environment was migrated with
+only those three package changes. Model-stack pins were unchanged.
+
+The old isolated `langgraph-sdk==0.4.15` pin caused `pip check` to fail because
+it independently required `orjson`. Its upstream 0.4.16 serializer patch was
+installed using the published wheel SHA-256. The isolated candidate then passed
+`pip check` and the absence checks. The archived experiment environment was
+preserved. [SDK fix](https://github.com/langchain-ai/langgraph/pull/10101)
+
+| Check | Result |
+| --- | --- |
+| Fresh socket-denied backend suite | 1,038 passed, 64 expected local asset and PostgreSQL skips |
+| Active backend provider, Analyst, prompt and import-boundary tests | 253 passed |
+| Isolated LangSmith SDK, import-boundary and hosted-migration mock tests | 27 passed |
+| Synthetic LangGraph parity | 12 matching fixtures, 1,650 measured observations per engine, 1.63 ms added p95 (10 ms gate), zero network attempts |
+| Ruff, frontend tests and TypeScript/Vite build | Passed, 62 frontend tests |
+| OSV-Scanner 2.7.1 | 17 to 13 groups in the development manifest; four `orjson` groups removed, zero new groups; isolated manifest returned zero findings |
+| Trivy 0.77.0 | 10 runtime findings in both arms, zero npm findings, with `--include-dev-deps`; the report recognized only the runtime Python and npm manifests |
+
+The targeted comparison used the same OSV service and Trivy vulnerability database
+for both arms. Existing model-stack advisories, fork support review and hosted
+verification remain open. No live inference, hosted export or corpus re-import ran.
+[Maintenance status](../BACKLOG.md#b18--dependency-advisory-maintenance)
 
 ## Artifact and historical documentation map
 

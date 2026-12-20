@@ -650,6 +650,13 @@ npm --prefix frontend test
 npm --prefix frontend run build
 ```
 
+When migrating an existing backend virtual environment to the P1 serializer pins,
+install the new pins first, then run `backend/.venv/bin/python -m pip uninstall -y orjson`
+and `backend/.venv/bin/python -m pip check`. A fresh pinned environment contains
+no `orjson`. For new isolated SDK rehearsals, install the current backend and
+experiment pins in a separate environment. Preserve recorded historical environments
+and reports for reproduction.
+
 The required Python tests use synthetic fixtures and mocked providers with
 outbound sockets denied. Tests that require PostgreSQL, pinned BGE weights or the
 pinned generation tokenizer report those reasons as expected skips. Unexpected
@@ -908,20 +915,37 @@ The normal backend suite runs the static import-boundary tests in
 standard imports from the offline evaluation package or LangGraph. Synthetic
 fixtures exercise the rejection without editing serving code.
 
-The approved macOS experiment uses a separate Python 3.12 environment under
-ignored `data/evaluation/phase12-4-langgraph/`. Start with the same backend
-versions in that environment and install the five
-[experiment-only wheel pins](../backend/evaluation/requirements-langgraph.txt)
-there with `pip install --no-deps --only-binary=:all: --require-hashes -r` and
-`pip check`. The original run copied the serving environment's package files
-into a new virtual environment before installing LangGraph. Run the experiment
-from `backend/` once the isolated environment is ready.
+For new macOS rehearsals, create a fresh Python 3.12 environment with the current
+[backend development pins](../backend/requirements-dev.txt) and the
+[checksum-pinned experiment packages](../backend/evaluation/requirements-langgraph.txt).
+Keep the historical `data/evaluation/phase12-4-langgraph/.venv` and its reports
+for reproducing the recorded Phase 12.4 results.
+
+Run the setup from the repository root in one terminal. The new directory is
+ignored by Git. Continue only after installation, dependency and serializer
+checks succeed. The setup changes into `backend/` and keeps the two path
+variables available for either rehearsal in the same terminal.
+
+```sh
+mkdir -p data/evaluation &&
+rehearsal_dir=$(mktemp -d "$PWD/data/evaluation/langgraph-rehearsal.XXXXXXXX") &&
+python3.12 -m venv "$rehearsal_dir/.venv" &&
+rehearsal_python="$rehearsal_dir/.venv/bin/python" &&
+"$rehearsal_python" -m pip install --no-deps --only-binary=:all: -r backend/requirements-dev.txt &&
+"$rehearsal_python" -m pip install --no-deps --only-binary=:all: --require-hashes -r backend/evaluation/requirements-langgraph.txt &&
+"$rehearsal_python" -m pip check &&
+"$rehearsal_python" -B -c 'from importlib.util import find_spec; assert find_spec("orjson") is None, "orjson must be absent"' &&
+cd backend &&
+printf 'Rehearsal environment: %s\n' "$rehearsal_dir"
+```
+
+From `backend/` in the same terminal, use the fresh interpreter.
 
 ```sh
 env -u GROQ_API_KEY -u LANGSMITH_API_KEY -u LANGCHAIN_API_KEY \
   HF_HUB_OFFLINE=1 LOCAL_LIVE_INFERENCE_ENABLED=false \
   LANGSMITH_TRACING=false LANGCHAIN_TRACING_V2=false \
-  ../data/evaluation/phase12-4-langgraph/.venv/bin/python -B \
+  "$rehearsal_python" -B \
   -m evaluation.langgraph_experiment --repetitions 150
 ```
 
@@ -937,8 +961,9 @@ These skills are developer procedures. Application code enforces the experiment'
 data and export boundaries. [Upstream skill migration](https://github.com/langchain-ai/langsmith-skills#where-each-skill-went)
 
 The rehearsal reads three non-secret destination settings from the ignored
-`data/evaluation/phase12-4-langgraph/.env.langsmith` file. Create the file with
-these settings when reproducing the experiment on another machine.
+`data/evaluation/phase12-4-langgraph/.env.langsmith` file. Reuse the existing
+configuration. If the file is absent on another machine, create it with these
+settings.
 
 ```dotenv
 LANGSMITH_ENDPOINT=https://eu.api.smith.langchain.com
@@ -946,14 +971,18 @@ LANGSMITH_AGENT_ID=ai-security-rag-lab-experiment
 LANGSMITH_AGENT_ENVIRONMENT=local
 ```
 
-Run from `backend/` using the isolated environment and save the local capture
-under a fresh name. The subshell refuses to overwrite an existing output file.
+Use the fresh environment from the [isolated LangGraph setup](#isolated-langgraph-experiment).
+From `backend/` in the same terminal, save the local capture in the new rehearsal
+directory. The subshell refuses to overwrite an existing output file.
 
 ```sh
 (
   set -C
-  ../data/evaluation/phase12-4-langgraph/.venv/bin/python -B \
-    -m evaluation.langsmith_experiment > ../data/evaluation/phase12-4-langgraph/langsmith-rehearsal.json
+  env -u GROQ_API_KEY -u LANGSMITH_API_KEY -u LANGCHAIN_API_KEY \
+    HF_HUB_OFFLINE=1 LOCAL_LIVE_INFERENCE_ENABLED=false \
+    LANGSMITH_TRACING=false LANGCHAIN_TRACING_V2=false \
+    "$rehearsal_python" -B \
+    -m evaluation.langsmith_experiment > "$rehearsal_dir/langsmith-rehearsal.json"
 )
 ```
 
@@ -962,8 +991,17 @@ the SDK payload through an in-memory transport using a dummy credential. The
 destination settings verify serialization. Hosted delivery is separately
 approved per experiment. [Hosted pilot record](EVALUATION.md#phase-124--hosted-langsmith-experiment)
 
-Run `-m pytest evaluation/test_langsmith_experiment.py tests/test_import_boundary.py`
-with the isolated Python executable to check the rehearsal and serving boundary.
+From `backend/`, use the same interpreter to check the rehearsal and serving
+boundary.
+
+```sh
+env -u GROQ_API_KEY -u LANGSMITH_API_KEY -u LANGCHAIN_API_KEY \
+  HF_HUB_OFFLINE=1 LOCAL_LIVE_INFERENCE_ENABLED=false \
+  LANGSMITH_TRACING=false LANGCHAIN_TRACING_V2=false \
+  "$rehearsal_python" -B -m pytest --offline-ci -ra \
+  evaluation/test_langsmith_experiment.py tests/test_import_boundary.py
+```
+
 When the private hosted pilot scripts are available, include
 `../data/evaluation/phase12-4-langgraph/test_hosted_migration.py` in the same
 invocation. It uses socket-denied fixtures for v2 rules pagination, project

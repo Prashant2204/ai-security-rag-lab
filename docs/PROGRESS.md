@@ -757,6 +757,38 @@ development manifests, with no findings for the new pin. Existing advisory
 maintenance and hosted verification remain open.
 [CI summary contract](TECHNICAL_REFERENCE.md#required-offline-checks)
 
+### P1 dependency maintenance — task specification
+
+- **Goal and scope.** Replace LangSmith's `orjson` dependency with the approved
+  `langsmith==0.16.11` and `meteorjson==3.13.0` pins. Model-stack pins, corpus,
+  serving behavior and historical evaluation evidence are outside this change.
+  The isolated LangGraph SDK also requires `orjson` at its old pin, so use its
+  compatible, checksum-pinned `0.4.16` serializer fix.
+- **Acceptance.** Verify a fresh pinned install without `orjson`, run the
+  offline backend suite, Ruff, isolated LangSmith SDK and import-boundary tests,
+  and compare dependency advisory groups with the saved baseline.
+- **Change budget.** Runtime and isolated SDK serializer pins and the existing
+  maintenance, progress and evaluation guidance. Remote Git operations and live
+  inference are excluded.
+
+Verified locally on 2026-12-18. Fresh and active serving environments and the
+isolated candidate resolve without `orjson`. The full offline suite and isolated
+SDK regression checks passed. OSV returned 13 remaining advisory groups, four
+fewer than the baseline, and Trivy returned the same ten model-stack findings.
+Model-stack pins and historical experiment artifacts were preserved. Hosted
+verification remains pending.
+[Verification evidence](EVALUATION.md#p1-serializer-migration-verification) ·
+[Remaining maintenance](../BACKLOG.md#b18--dependency-advisory-maintenance)
+
+The local review follow-up updated both rehearsal commands to use a fresh isolated
+environment with current backend and checksum-pinned experiment dependencies.
+All documented commands were exercised. Dependency and `orjson` absence checks
+passed, LangGraph matched all 12 fixtures within its latency gate, LangSmith
+captured 12 traces and 56 local records, and nine offline tests passed. Neither
+rehearsal attempted network access. The historical Phase 12.4 directory metadata
+matched before and after the check. The new verification environment was removed.
+[Current rehearsal setup](TECHNICAL_REFERENCE.md#isolated-langgraph-experiment)
+
 ## Phase 14 — Local development feedback and AI quality
 
 Direction approved on 2026-12-16. The maintainer approved the subphases in
