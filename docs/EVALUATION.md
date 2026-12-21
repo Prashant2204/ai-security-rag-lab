@@ -3208,6 +3208,78 @@ allows the previous verified corpus to be reactivated using the normal import.
 [Maintenance status](../BACKLOG.md#b18--dependency-advisory-maintenance) ·
 [Import and rollback contract](TECHNICAL_REFERENCE.md#migrate-and-import)
 
+## P2/P3 release and rollback rehearsal
+
+On 2026-12-21, a detached local worktree rehearsed the merged P2/P3 release,
+rollback to P1 and restoration of P2/P3. The two revisions used identical
+frontend sources, lockfile, browser fixture and database migrations. Both
+used their own copied and verified Python 3.12.3 environment, under macOS
+26.5.2 arm64, Node 24.22.2, Chrome 159.0.8154.112 and Playwright 1.58.2.
+The browser verifier SHA-256 was
+`1006e7f848c9e75d61264e461fe069e8334cfe277e4284785a810b1bc118f9ee`
+at both revisions.
+
+| Runtime | Exact revision | Sentence Transformers / PyTorch / Transformers | Verified Python pins |
+| --- | --- | --- | ---: |
+| P2/P3 | `81965988ed461ca65540bd70a7a0f23be78392b8` | 6.0.0 / 2.13.0 / 5.17.0 | 83 |
+| P1 | `ae2b5a5718f894f8b94da5a1bff310fb05450474` | 5.1.2 / 2.9.0 / 4.57.1 | 78 |
+
+The rehearsal cloned the existing local PostgreSQL database into a disposable
+database containing all four retained corpus versions. The worktree used
+private copies of the approved model, tokenizer and processed snapshots.
+Each stage verified the pinned model and embedding fingerprint, checked the
+applied migration ledger against that revision, and used
+`python -m app.storage import` to validate and activate the matching retained
+corpus.
+
+| Runtime | Corpus ID | Embedding configuration fingerprint |
+| --- | --- | --- |
+| P2/P3 | `334befa98590c020e9570704cd62bd792ed5e709f0e1e4120769f9dd62974533` | `af5679a5777d211e04e883c7d39e52da9410947ad893318ea41ab483c49d35a6` |
+| P1 | `3974dc7db80c3b18bac95b200f6841dc4e3922b8a5856e7b078f89a2c17c7e18` | `a04a90f66a1c237caa109dcaf3b6896f8318b7573cd0703356a89ce7b8184271` |
+
+| Stage | Dependency and build checks | Retained corpus | Real proxy health / readiness | Chrome smoke | Snapshot p95 (30 reads) |
+| --- | --- | --- | --- | --- | ---: |
+| Candidate, `8196598` | Pass | 5 documents, 912 vectors, reused | 200 / 200 | Pass | 3.36 ms |
+| Rollback, `ae2b5a5` | Pass | 5 documents, 912 vectors, reused | 200 / 200 | Pass | 3.01 ms |
+| Restored, `8196598` | Pass | 5 documents, 912 vectors, reused | 200 / 200 | Pass | 4.58 ms |
+
+All three imports returned `reused: true`, with exactly one matching active
+corpus in the clone. All three builds produced the same SHA-256 manifest for
+their three output files. The real FastAPI/Vite integration check also verified
+frontend HTML, two disabled-generation responses (503) and invalid-request
+rejection (422). Readiness reported `generation_enabled: false` throughout.
+Chrome exercised the Advisor, dashboard and Performance Analyst against the
+synthetic fixture with zero external page requests. The local browser transport
+used mock responses; live inference was disabled for the full rehearsal.
+
+The first attempt stopped during the private dependency checker because
+`psycopg[binary]` was interpreted as a distribution name. The checker was
+corrected to parse requirement extras, the first clone was dropped, and the
+retry completed all three stages using a fresh clone and report directory.
+The original inventory and migration ledger matched before and after the
+rehearsal, including all four retained corpus versions. The retry clone
+returned to the original P2/P3 corpus and was dropped. All rehearsal listeners
+and browser fixture directories were cleaned up, the original database
+returned to its previous stopped state, and both checkouts ended clean at
+`8196598`. Local `main` matched `origin/main`.
+
+The archived summary, per-stage pin and build manifests, import receipts,
+integration and browser logs, corpus inventories and cleanup results are
+covered by 37 evidence-file SHA-256 entries. The evidence manifest itself
+has SHA-256
+`906ef2c1d725308022e30e76b94af52955aee1141b51e60e26d5e57dac9e48ef`.
+See the [private evidence map](#artifact-and-historical-documentation-map).
+
+Coverage establishes local code/environment switching, compatible retained
+corpus reactivation within a disposable database, and offline proxy and browser
+behavior. Backup restoration, schema downgrade, active-data recovery,
+configuration recovery and production bundle serving remain untested. The
+timing results measure local snapshot reads. Live-answer quality and public
+deployment readiness remain open. The
+[residual dependency advisories](../BACKLOG.md#b18--dependency-advisory-maintenance)
+still require follow-up.
+[Release and recovery runbook](TECHNICAL_REFERENCE.md#local-release-and-rollback-rehearsal)
+
 ## Artifact and historical documentation map
 
 The following paths are **private local evidence**, not distribution links or current
@@ -3219,6 +3291,7 @@ reproduction requires their recorded code/environment and separate live approval
 
 | Evidence | Preserved location / historical code context |
 | --- | --- |
+| P2/P3 release and rollback rehearsal | `data/evaluation/p2-p3-release-rehearsal.iNOqPgNL/`. Initial failed pin check and cleanup receipts. `attempt-2/` contains the successful `summary.json`, `evidence-sha256.json`, all three revision-bound stage receipts, build manifests, logs and before/after corpus and migration inventories. The P1 and P2/P3 original environment and evaluation preservation record is in `data/evaluation/p2-p3-maintenance.QLNIEIuH/`. |
 | Phase 13.5 local evidence | `data/evaluation/phase13-5.kjZTXLZ1/`. Revision-bound summary, check logs, paired adapters and measurements, and private replay results. `pre-fix/` preserves the initial resource comparisons and the failed adapter launch. |
 | Phase 14.2 local B1 evidence | `data/evaluation/phase14-2.7h1cyd3_/`. Frozen cases and lock, socket-denied replay wrapper, both reports, rejected patch, gate report and artifact hashes in `evidence.json`. Baseline revision `6b6d0cf`. |
 | Phase 14.3 paired mock evidence | `data/evaluation/phase14-3.56yq1u79/`. Default, repeated and budget-stop reports include input digests. Companion stderr files record the clean checkout identity. |

@@ -341,7 +341,7 @@ the last valid file on write failure.
 
 ## B18 — Dependency advisory maintenance
 
-**Status: P1 merged; P2/P3 locally verified on 2026-12-20.**
+**Status: P1 and P2/P3 merged on 2026-12-20. Local rollback rehearsal verified on 2026-12-21.**
 The original 17 OSV advisory groups have cleared the manifest scans after the
 serializer and model-stack migrations. Four serializer fixes and ten model-stack
 fixes have upstream confirmation. Three groups remain open for conservative
@@ -361,4 +361,5 @@ meteorjson support window ends on 2027-05-31.
 [Trust model](docs/SECURITY.md#trust-model) ·
 [P1 verification](docs/EVALUATION.md#p1-serializer-migration-verification) ·
 [P2/P3 advisory and verification evidence](docs/EVALUATION.md#p2p3-model-stack-maintenance-verification) ·
+[Release and rollback rehearsal](docs/EVALUATION.md#p2p3-release-and-rollback-rehearsal) ·
 [Fork support window](https://pypi.org/project/meteorjson/)

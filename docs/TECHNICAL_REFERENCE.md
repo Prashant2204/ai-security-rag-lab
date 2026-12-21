@@ -736,17 +736,22 @@ npm --prefix frontend run test:browser -- --negative-control
 
 Create a separate checkout with `git worktree add --detach <new-path> <candidate>`.
 Record the candidate SHA, a known-good release SHA, the verifier revision and the
-dependency pins. If both revisions share runtime requirements and the frontend
-lockfile, copy the installed `backend/.venv` and `frontend/node_modules` to the new
-worktree on the same host. For different pins, use the matching
-[pinned install](../README.md#install-the-pinned-dependencies) in each isolated environment.
-Keep existing environment files, assets and data outside the rehearsal. Export
+dependency pins. Copy the installed `frontend/node_modules` on the same host
+when the frontend lockfile matches. Prepare a separate copy of the exact
+compatible Python environment for each distinct set of pins, or create it
+through the [pinned install](../README.md#install-the-pinned-dependencies).
+Before starting each revision, place its copied environment at
+`backend/.venv`, verify the installed runtime and development pins, and run
+`python -m pip check` with that environment's interpreter. Preserve existing
+environment files, assets and data in their original locations. Export
 `PLAYWRIGHT_MODULE` for the installed [browser tooling](#synthetic-browser-smoke),
 set `report_dir` to a new private directory outside the rehearsal checkout, and
 leave loopback port 4173 free.
 
-This example runs from the isolated worktree. The same browser verifier follows
-each checked-out revision's frontend, API and synthetic fixtures.
+This historical same-pins example runs from the isolated worktree. The same
+browser verifier follows each checked-out revision's frontend, API and synthetic
+fixtures. For differing pins, select the matching Python environment at every
+revision switch before running the build and smoke checks.
 
 ```sh
 (
@@ -784,6 +789,64 @@ and bundling. [Rehearsal evidence](EVALUATION.md#phase-144--local-release-and-ro
 | Database | Check the applied migration ledger against the target code. A schema mismatch blocks a code-only rollback. Verify a private backup by restoring it to a disposable database before separately approving any restore of active data. [Migration contract](#migrate-and-import) |
 | Corpus | Identify the last verified source snapshots and embedding fingerprint. Verify their hashes and provenance, then deliberately reactivate the matching retained corpus through the import path. Validate database readback and readiness against the original snapshots. [Import and activation](#migrate-and-import) |
 | Configuration | Recover the reviewed local settings from a trusted copy, check process overrides and compatible database roles, and start with inference disabled. Handle database password rotation separately from changes to the environment file. [Local configuration](#configure-and-start) |
+
+#### Corpus-aware rollback with differing embedding fingerprints
+
+The [P2/P3 rehearsal](EVALUATION.md#p2p3-release-and-rollback-rehearsal) verified
+the release, P1 rollback and release restoration using different dependency
+pins and their matching retained corpora in a disposable local database.
+
+1. Record the original corpus inventory, active ID and migration ledger. Clone
+   the local database containing both verified corpora to a uniquely named
+   disposable database using a local administrator connection to a separate
+   maintenance database when the source has no open sessions. Keep the existing
+   data volume and database intact. Use the existing database roles and pass the
+   disposable `DATABASE_NAME` and required local credentials only to the backend
+   and import processes. Keep credentials out of logs and the worktree.
+2. Copy the approved local model bundle, tokenizer and processed snapshots into
+   the worktree. At each revision, use the matching verified environment,
+   compare the applied migration ledger with its migration files, and verify
+   the model lock and embedding configuration fingerprint against the retained
+   corpus. Before every import, set `rehearsal_db` to the independently recorded
+   name of the disposable clone. From `backend/`, use the matching interpreter
+   and the same scoped importer configuration for both commands below. The
+   check queries the effective database through the importer's connection helper.
+   A missing name, mismatch or connection/query failure must stop the rehearsal
+   before import.
+
+   ```sh
+   .venv/bin/python - "$rehearsal_db" <<'PY' && .venv/bin/python -m app.storage import
+   import sys
+   from app.storage.database import connect
+
+   expected = sys.argv[1]
+   if not expected:
+       raise SystemExit("disposable_database_name_missing")
+   with connect() as connection:
+       actual = connection.execute("SELECT current_database() AS name").fetchone()["name"]
+   if actual != expected:
+       raise SystemExit("disposable_database_mismatch")
+   print("Verified disposable database target")
+   PY
+   ```
+
+   Before starting the application, require `reused: true`, the recorded
+   corpus ID and expected counts, and exactly one active matching corpus.
+3. Keep ports 8000, 5173 and 4173 free for the rehearsal. Build the frontend,
+   start FastAPI and Vite on loopback with inference disabled, and run
+   `npm --prefix frontend run test:integration` from the rehearsal root to verify
+   health, corpus-backed readiness and disabled-generation responses. Stop
+   those listeners, then run the [synthetic browser smoke](#synthetic-browser-smoke).
+   Repeat for the rollback and restored release with the matching environment.
+4. Verify the restored clone inventory and active corpus, remove the disposable
+   database, and compare the original inventory and migration ledger with the
+   before snapshot. Return the database service to its prior running or stopped
+   state. Keep the revision-bound logs, pin checks, import receipts, build
+   manifests and evidence hashes in a private report directory.
+
+This procedure covers retained-corpus activation with a compatible schema.
+Backup restoration, schema downgrade and active-data recovery require their own
+rehearsal.
 
 ### Local asset and evaluation checks
 

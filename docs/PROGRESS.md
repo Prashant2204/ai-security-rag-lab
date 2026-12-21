@@ -11,8 +11,8 @@ checks** passed. [Merged PR](https://github.com/Prashant2204/ai-security-rag-lab
 [Post-merge CI](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48841448435/job/150203372741) ·
 [Acceptance evidence](EVALUATION.md#phase-135--final-local-closeout-verification)
 
-The latest recorded [post-release maintenance](#post-release-maintenance)
-reached `c296cf4` on `main` on 2026-12-12 and passed the required Ubuntu
+The 2026-12-12 [post-release maintenance checkpoint](#post-release-maintenance)
+reached `c296cf4` on `main` and passed the required Ubuntu
 offline checks. Public-service readiness and comprehensive quality and security
 acceptance remain open.
 [Post-merge Ubuntu CI](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/48896897688) ·
@@ -22,11 +22,16 @@ The maintainer approved the independent Phase 14 review and both findings are
 closed locally. Publication awaits authorization.
 [Phase 14.5 handoff](#phase-145--independent-review-handoff)
 
-P1 serializer maintenance merged on 2026-12-20 at `ae2b5a5` and passed
-post-merge CI. The subsequent combined P2/P3 model-stack maintenance cleared
-both dependency scans locally and retained the frozen retrieval results.
+P1 serializer maintenance merged on 2026-12-20 at `ae2b5a5`. PR #15 merged
+the combined P2/P3 model-stack maintenance at `8196598` that day after
+the local dependency, retrieval and hosted checks passed. Post-merge CI
+passed for both releases. On 2026-12-21, a local isolated release rehearsal
+verified P2/P3, rollback to P1 and P2/P3 restoration with their matching
+retained corpora, disabled-generation readiness and synthetic Chrome smoke.
 [P1 merge](https://github.com/Prashant2204/ai-security-rag-lab/pull/14) ·
+[P2/P3 merge](https://github.com/Prashant2204/ai-security-rag-lab/pull/15) ·
 [Model-stack verification](EVALUATION.md#p2p3-model-stack-maintenance-verification) ·
+[Release rehearsal](EVALUATION.md#p2p3-release-and-rollback-rehearsal) ·
 [Residual advisory tracking](../BACKLOG.md#b18--dependency-advisory-maintenance)
 
 Current architecture, operations and permissions are owned by
@@ -727,6 +732,8 @@ the [current checkpoint](#current-checkpoint).
 | 2026-12-11 | [#9](https://github.com/Prashant2204/ai-security-rag-lab/pull/9) · `e142cb1` | Moved the required offline checks to Ubuntu 24.04 x64 using the official PyTorch CPU build. |
 | 2026-12-11 | [#8](https://github.com/Prashant2204/ai-security-rag-lab/pull/8) · `ba0e0b7` | Added the attributed live Advisor screenshot and clarified the diagram’s security checks and LangChain adapters. |
 | 2026-12-12 | [#10](https://github.com/Prashant2204/ai-security-rag-lab/pull/10) · `c296cf4` | Pinned the CPU wheel SHA-256 without changing dependency versions and clarified what citation verification establishes. |
+| 2026-12-20 | [#14](https://github.com/Prashant2204/ai-security-rag-lab/pull/14) · `ae2b5a5` | P1 serializer migration and isolated rehearsal dependency setup. |
+| 2026-12-20 | [#15](https://github.com/Prashant2204/ai-security-rag-lab/pull/15) · `8196598` | P2/P3 model-stack upgrades, exact token guard compatibility and advisory consolidation. [Post-merge CI](https://github.com/Prashant2204/ai-security-rag-lab/actions/runs/50682319966) |
 
 The required **Offline quality checks** workflow uses the standard Ubuntu 24.04
 x64 runner. The Ubuntu run matched the macOS baseline with 1,001 backend passes,
@@ -823,6 +830,19 @@ repeat import reused it and persisted retrieval matched the memory baseline.
 The old environment and prior corpus versions remain available for rollback.
 [Verification evidence](EVALUATION.md#p2p3-model-stack-maintenance-verification) ·
 [Residual disposition](../BACKLOG.md#b18--dependency-advisory-maintenance)
+
+### P2/P3 release and rollback verification
+
+The 2026-12-21 rehearsal passed all three stages at `8196598` → `ae2b5a5`
+→ `8196598` in a detached worktree. Each stage reused its matching verified
+912-vector corpus within a disposable database, passed the migration ledger,
+pinned dependency, build, real proxy health and readiness, and synthetic
+Chrome checks. The disposable database and listeners were cleaned up, the
+original corpus was preserved, and local main ended clean and synchronized.
+The rehearsal covers retained-corpus recovery on the shared schema. Backup
+restoration, schema downgrade and active-data recovery remain untested.
+[Exact revisions, results and evidence](EVALUATION.md#p2p3-release-and-rollback-rehearsal) ·
+[Recovery runbook](TECHNICAL_REFERENCE.md#local-release-and-rollback-rehearsal)
 
 ## Phase 14 — Local development feedback and AI quality
 
