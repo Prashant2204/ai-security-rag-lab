@@ -807,10 +807,31 @@ pins and their matching retained corpora in a disposable local database.
    the worktree. At each revision, use the matching verified environment,
    compare the applied migration ledger with its migration files, and verify
    the model lock and embedding configuration fingerprint against the retained
-   corpus. From `backend/`, run `python -m app.storage import` using the matching
-   interpreter and disposable database configuration. Require
-   `reused: true`, the recorded corpus ID and expected counts, and exactly one
-   active matching corpus before starting the application.
+   corpus. Before every import, set `rehearsal_db` to the independently recorded
+   name of the disposable clone. From `backend/`, use the matching interpreter
+   and the same scoped importer configuration for both commands below. The
+   check queries the effective database through the importer's connection helper.
+   A missing name, mismatch or connection/query failure must stop the rehearsal
+   before import.
+
+   ```sh
+   .venv/bin/python - "$rehearsal_db" <<'PY' && .venv/bin/python -m app.storage import
+   import sys
+   from app.storage.database import connect
+
+   expected = sys.argv[1]
+   if not expected:
+       raise SystemExit("disposable_database_name_missing")
+   with connect() as connection:
+       actual = connection.execute("SELECT current_database() AS name").fetchone()["name"]
+   if actual != expected:
+       raise SystemExit("disposable_database_mismatch")
+   print("Verified disposable database target")
+   PY
+   ```
+
+   Before starting the application, require `reused: true`, the recorded
+   corpus ID and expected counts, and exactly one active matching corpus.
 3. Keep ports 8000, 5173 and 4173 free for the rehearsal. Build the frontend,
    start FastAPI and Vite on loopback with inference disabled, and run
    `npm --prefix frontend run test:integration` from the rehearsal root to verify
